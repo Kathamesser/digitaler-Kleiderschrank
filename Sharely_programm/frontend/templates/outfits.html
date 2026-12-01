@@ -163,7 +163,8 @@
   }
 
   // Karte für ein Outfit: oben bis zu vier Teile als Kacheln (bei mehr steht „+n“ auf der vierten),
-  // unten Name und Anzahl der Teile
+  // unten Name und Anzahl der Teile. Das Herz oben rechts ist ein eigener Knopf (Wunsch Katha, 01.12.2026):
+  // ein Klick darauf schaltet Favorit um, ohne das Outfit zu öffnen – wie bei den Kleidungsstücken.
   function outfitKarte(o) {
     const karte = document.createElement("button");
     karte.type = "button";
@@ -171,9 +172,11 @@
     const teile = document.createElement("div");
     teile.className = "outfit-teile";
     const liste = teileVon(o);
+    // Das Herz sitzt auf der Kachel oben rechts (der zweiten; hat das Outfit nur noch ein Teil, auf der ersten)
+    const herzKachel = Math.min(1, liste.length - 1);
     liste.slice(0, 4).forEach((k, i) => {
       const kachel = teilKachel(k);
-      if (i === 1) kachel.insertAdjacentHTML("beforeend", `<span class="abzeichen rechts">${o.favorit ? SYMBOL.herzVoll : SYMBOL.herz}</span>`);
+      if (i === herzKachel) kachel.append(herzKnopf(o));
       if (i === 3 && liste.length > 4) kachel.insertAdjacentHTML("beforeend", `<span class="mehr-teile">+${liste.length - 4}</span>`);
       teile.append(kachel);
     });
@@ -185,6 +188,49 @@
     karte.append(teile, fuss);
     karte.onclick = () => zeigeDetail(o);
     return karte;
+  }
+
+  // Herz-Knopf für eine Outfit-Karte. Kein <button> im Karten-Knopf (ungültiges HTML), deshalb
+  // span mit role="button", per Tastatur bedienbar – wie in kleidungsKarte() (gemeinsam.js).
+  function herzKnopf(o) {
+    const herz = document.createElement("span");
+    herz.className = "abzeichen rechts herz-knopf";
+    herz.setAttribute("role", "button");
+    herz.tabIndex = 0;
+    herzZeigen(herz, o.favorit); // aus gemeinsam.js: Symbol und Beschriftung für Bildschirmleser
+    const umschalten = (e) => {
+      e.preventDefault();
+      e.stopPropagation(); // nicht zusätzlich das Detailfenster öffnen
+      favoritUmschalten(o);
+    };
+    herz.onclick = umschalten;
+    herz.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") umschalten(e); };
+    return herz;
+  }
+
+  // Favorit umschalten (Herz auf der Karte und im Detailfenster): sofort anzeigen, dann speichern;
+  // klappt das nicht, zurück und Fehler zeigen. „speichert“ verhindert Doppelklicks während des Speicherns.
+  const speichert = new Set();
+  async function favoritUmschalten(o) {
+    if (speichert.has(o.id)) return;
+    speichert.add(o.id);
+    const anzeigen = () => { zeichne(); if (offen === o) detailHerzZeigen(); };
+    o.favorit = !o.favorit;
+    anzeigen();
+    try {
+      const antwort = await api(`/outfits/${encodeURIComponent(o.id)}/favorit`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ favorit: o.favorit }),
+      });
+      if (!antwort.ok) throw new Error(fehlerText(await antwort.json()));
+    } catch (fehler) {
+      o.favorit = !o.favorit;
+      anzeigen();
+      zeigeMeldung(meldung, fehler.message, "fehler");
+    } finally {
+      speichert.delete(o.id);
+    }
   }
 
   // ---------- Filter-Fenster ----------
@@ -285,31 +331,8 @@
     herz.innerHTML = offen.favorit ? SYMBOL.herzVoll : SYMBOL.herz;
     herz.setAttribute("aria-label", offen.favorit ? "Favorit entfernen" : "Als Favorit markieren");
   }
-  // Herz: sofort umschalten, dann speichern; klappt das nicht, zurück und Fehler zeigen
-  document.getElementById("d-herz").onclick = async () => {
-    const o = offen;
-    const herz = document.getElementById("d-herz");
-    if (herz.dataset.speichert) return; // Doppelklick, solange noch gespeichert wird
-    herz.dataset.speichert = "1";
-    o.favorit = !o.favorit;
-    detailHerzZeigen();
-    zeichne();
-    try {
-      const antwort = await api(`/outfits/${encodeURIComponent(o.id)}/favorit`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ favorit: o.favorit }),
-      });
-      if (!antwort.ok) throw new Error(fehlerText(await antwort.json()));
-    } catch (fehler) {
-      o.favorit = !o.favorit;
-      if (offen === o) detailHerzZeigen();
-      zeichne();
-      zeigeMeldung(meldung, fehler.message, "fehler");
-    } finally {
-      delete herz.dataset.speichert;
-    }
-  };
+  // Herz im Detailfenster: dieselbe Funktion wie das Herz auf der Karte
+  document.getElementById("d-herz").onclick = () => favoritUmschalten(offen);
 
   // Eine Zeile „Name: Wert“ in die Tabelle des Detailfensters hängen (optional mit Symbol)
   function zeile(dl, name, inhalt, symbol) {
