@@ -6,7 +6,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sharely – Hauptmenü</title>
-  <link rel="stylesheet" href="../static/css/stil.css?v=4">
+  <link rel="stylesheet" href="../static/css/stil.css?v=5">
   <script src="../static/js/gemeinsam.js?v=2"></script>
   <script src="../static/js/beispieldaten.js?v=2"></script>
 </head>
@@ -64,6 +64,30 @@
   // und oben vier Zahlen (eigene Teile, Wunschartikel, verliehen, geliehen), die aus der
   // Kleidungsliste des Backends gezählt werden.
   seitenkopf((nutzer) => `Hallo ${nutzer.nutzername}!`);
+
+  // Nur auf dem Handy: „Hallo …!“ steht in einer Zeile zwischen Logo und Profilbild.
+  // Ist der Name zu lang dafür, wird die Schrift Schritt für Schritt kleiner, bis alles passt –
+  // höchstens bis zur Mindestgröße; was dann noch zu lang ist, schneidet stil.css mit „…“ ab.
+  const HANDY = window.matchMedia("(max-width: 767px)");
+  function begruessungEinpassen() {
+    const h1 = document.querySelector(".seitenkopf h1");
+    if (!h1) return;
+    h1.style.fontSize = ""; // erst zurück auf die Größe aus stil.css
+    if (!HANDY.matches) return; // Desktop/Tablet: nichts tun
+    let groesse = parseFloat(getComputedStyle(h1).fontSize); // in Pixeln
+    const MINDESTENS = 14;
+    // scrollWidth = Breite des ganzen Textes, clientWidth = Platz, den die Überschrift hat
+    while (h1.scrollWidth > h1.clientWidth && groesse > MINDESTENS) {
+      groesse -= 1;
+      h1.style.fontSize = groesse + "px";
+    }
+  }
+  // Der Name kommt erst vom Backend: neu einpassen, sobald sich der Text ändert, und bei
+  // geänderter Fensterbreite (z. B. Handy gedreht)
+  new MutationObserver(begruessungEinpassen).observe(document.querySelector(".seitenkopf h1"), { childList: true, characterData: true, subtree: true });
+  window.addEventListener("resize", begruessungEinpassen);
+  begruessungEinpassen();
+  document.fonts.ready.then(begruessungEinpassen); // Schriftart lädt nach und ist breiter als die Ersatzschrift
 
   // Beispieldaten, bis Leihvorgänge und Neuigkeiten ein Backend haben: offene Anfragen + ungelesene Neuigkeiten
   const neu = LEIHANFRAGEN_BEISPIEL.length + NEUIGKEITEN_BEISPIEL.filter((n) => !n.gelesen).length;
