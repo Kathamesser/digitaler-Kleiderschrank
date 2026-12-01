@@ -859,6 +859,10 @@ a.menue-zeile { text-decoration: none; }
   .wortmarke, .nutzer-chip .name { display: none; }
   .nutzer-chip { padding: 0; background: none; box-shadow: none; }
   .nutzer-chip .initiale { width: 52px; height: 52px; font-size: 1.3rem; }
+  /* Nur Startseite (Hauptmenü): „Hallo …!“ mittig in derselben Zeile wie Logo und Profilbild
+     statt in einer eigenen Zeile darunter – spart Platz, man muss weniger scrollen */
+  .seite:has(.hauptmenue) > .seitenkopf { grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 10px; margin-bottom: 14px; }
+  .seite:has(.hauptmenue) > .seitenkopf h1 { grid-column: auto; grid-row: auto; text-align: center; font-size: 1.5rem; line-height: 1.15; overflow-wrap: anywhere; }
 
   .hauptmenue .panel { padding: 16px 14px 16px; border-radius: 22px; }
   .panel h2 { font-size: 1.2rem; margin-bottom: 14px; gap: 10px; }
