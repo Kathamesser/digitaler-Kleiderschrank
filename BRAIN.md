@@ -182,6 +182,8 @@ Gute Zusammenarbeit! 🤝
 
 ## Log (neueste Einträge oben)
 
+- **01.12.2026 · Katha/Claude(Laptop.Code):** Auf Kathas Wunsch Abstand über und unter „Hallo …“ (Startseite Handy) noch etwas größer: `clamp(16px, 4,4dvh, 40px)`, bei ≤ 680 px Höhe je 16 px. `stil.css?v=15`. Geprüft bei 390×780, 412×700, 375×640, 375×560.
+
 - **01.12.2026 · Katha/Claude(Laptop.Code):** Auf Kathas Wunsch Startseite Handy: mehr und gleich großer Abstand über „Hallo …“ (zum Logo) und darunter (zu „Mein Kleiderschrank“), `row-gap` = `margin-bottom` = `clamp(14px, 3,4dvh, 30px)`, bei niedrigen Bildschirmen (≤ 680 px) je 12 px; die Kacheln werden dadurch automatisch etwas niedriger. `stil.css?v=14`. Geprüft bei 390×780, 412×700, 375×640, 375×560.
 
 - **01.12.2026 · Katha/Claude(Laptop.Code):** Auf Kathas Wunsch Inhalt der Kacheln auf der Startseite (Handy) zentriert: Zahlenkarten und Outfits-Karte jetzt Flex mit Umbruch (`flex-direction: row`, Symbol + Zahl als Paar mittig, Beschriftung in eigener Zeile zentriert; mit Raster rückten Symbol und Zahl auseinander, weil der Text die Spaltenbreite bestimmte). Avatar-Kachel war schon mittig. `stil.css?v=13`. Geprüft bei 390×780, 375×560 und Tablet 800 px (unverändert).
