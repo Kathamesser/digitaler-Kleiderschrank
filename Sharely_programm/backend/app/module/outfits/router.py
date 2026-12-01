@@ -1,7 +1,7 @@
 """HTTP-Endpunkte des Moduls outfits.
 
-Aufgabe: Outfits aus Kleidungsstücken zusammenstellen, anzeigen, als Favorit markieren, löschen
-(umgesetzt 01.12.2026, Wunsch Katha). Bearbeiten und „heute getragen“ kommen später.
+Aufgabe: Outfits aus Kleidungsstücken zusammenstellen, anzeigen, als Favorit markieren, bearbeiten,
+löschen (umgesetzt 01.12.2026, Wunsch Katha). „Heute getragen“ kommt später.
 Grundlage: User Story 3 und 4, Konzeption 1.3, Wireframes 9–12.
 
 Hier nur Anfragen entgegennehmen, prüfen lassen (schemas.py) und an service.py
@@ -12,6 +12,7 @@ Adressen in dieser Datei (alle mit /api/outfits davor):
 - POST   ""                 neues Outfit anlegen (JSON)
 - GET    ""                 alle eigenen Outfits, neueste zuerst
 - GET    "/{id}"            ein Outfit
+- PUT    "/{id}"            Outfit bearbeiten (dieselben Felder wie beim Anlegen, alle werden ersetzt)
 - PATCH  "/{id}/favorit"    nur das Herz (Favorit) umschalten
 - DELETE "/{id}"            Outfit löschen (die Kleidungsstücke bleiben)
 """
@@ -57,6 +58,22 @@ async def outfit_anzeigen(outfit_id: str, nutzer_id: Nutzer) -> OutfitAntwort:
         return await service.eins(outfit_id, nutzer_id)
     except service.NichtGefunden:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Outfit nicht gefunden.")
+
+
+@router.put("/{outfit_id}")
+async def outfit_aendern(outfit_id: str, angaben: OutfitNeu, nutzer_id: Nutzer) -> OutfitAntwort:
+    """Outfit bearbeiten. Dieselben Felder wie beim Anlegen; alle Angaben werden ersetzt
+    (fehlende Felder wie `favorit` sind danach false). 404 bei fremden/unbekannten Outfits,
+    422, wenn ein Teil fehlt oder jemand anderem gehört."""
+    try:
+        return await service.aendern(outfit_id, nutzer_id, angaben)
+    except service.NichtGefunden:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Outfit nicht gefunden.")
+    except service.FremdesTeil:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "Mindestens ein Kleidungsstück gibt es nicht (mehr) in deinem Schrank.",
+        )
 
 
 class FavoritAnfrage(BaseModel):

@@ -75,6 +75,12 @@ async def aendern(outfit_id: str, nutzer_id: str, daten: dict) -> dict | None:
     oid = _oid(outfit_id)
     if oid is None:
         return None
+    # Verweise wie beim Anlegen als ObjectId speichern (nur, wenn sie mitgeschickt werden)
+    daten = dict(daten)
+    if "kategorie_ids" in daten:
+        daten["kategorie_ids"] = [ObjectId(k) for k in daten["kategorie_ids"]]
+    if "teile" in daten:
+        daten["teile"] = [{**t, "kleidungsstueck_id": ObjectId(t["kleidungsstueck_id"])} for t in daten["teile"]]
     dokument = await _collection().find_one_and_update(
         {"_id": oid, "nutzer_id": ObjectId(nutzer_id)},
         {"$set": daten},

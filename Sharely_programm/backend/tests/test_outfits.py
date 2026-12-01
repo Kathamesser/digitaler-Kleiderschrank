@@ -147,6 +147,32 @@ def test_favorit_und_privat(client, schrank):
     assert client.patch(f"/api/outfits/{o['id']}/favorit", json={}).status_code == 422
 
 
+def test_bearbeiten(client, schrank):
+    a, b, c = schrank["eigene"]
+    o = anlegen(client, [a, b], favorit=True).json()
+    antwort = client.put(f"/api/outfits/{o['id']}", json={"name": " Abend ", "teile": [c, a], "privat": True, "favorit": True})
+    assert antwort.status_code == 200
+    neu = antwort.json()
+    assert neu["id"] == o["id"]
+    assert neu["name"] == "Abend"
+    assert [t["kleidungsstueck_id"] for t in neu["teile"]] == [c, a]
+    assert [t["position"] for t in neu["teile"]] == [0, 1]
+    assert neu["privat"] is True and neu["favorit"] is True
+    assert neu["erstellt_am"] == o["erstellt_am"]
+    assert neu["geaendert_am"] is not None
+    assert client.get(f"/api/outfits/{o['id']}").json()["name"] == "Abend"
+
+
+def test_bearbeiten_mit_denselben_regeln_wie_anlegen(client, schrank):
+    a, b, _ = schrank["eigene"]
+    o = anlegen(client, [a, b]).json()
+    adresse = f"/api/outfits/{o['id']}"
+    assert client.put(adresse, json={"name": "x", "teile": [a]}).status_code == 422
+    assert client.put(adresse, json={"name": "  ", "teile": [a, b]}).status_code == 422
+    assert client.put(adresse, json={"name": "x", "teile": [a, schrank["fremd"]]}).status_code == 422
+    assert client.get(adresse).json()["name"] == "Büro"  # nichts geändert
+
+
 def test_loeschen(client, schrank):
     a, b, _ = schrank["eigene"]
     o = anlegen(client, [a, b]).json()
@@ -162,6 +188,7 @@ def test_fremde_oder_unbekannte_outfits_geben_404(client, schrank):
     for adresse in (f"/api/outfits/{o['id']}", "/api/outfits/keine-id", f"/api/outfits/{ObjectId()}"):
         assert client.get(adresse).status_code == 404
         assert client.patch(f"{adresse}/favorit", json={"favorit": True}).status_code == 404
+        assert client.put(adresse, json={"name": "x", "teile": [a, b]}).status_code == 404
         assert client.delete(adresse).status_code == 404
     assert client.get("/api/outfits").json() == []
     assert o["id"] in client.speicher  # das fremde Outfit ist nicht gelöscht

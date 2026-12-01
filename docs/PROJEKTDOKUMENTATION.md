@@ -373,6 +373,7 @@ Fertig: GLB-Rohling, Regler-Zuordnung, Figur-Datenmodell, Zentimeter-Messung. N�
 | `POST /api/outfits` | Outfit aus mindestens zwei eigenen Kleidungsstücken speichern (Name Pflicht) |
 | `GET /api/outfits` | alle eigenen Outfits, neueste zuerst |
 | `GET /api/outfits/{id}` | ein Outfit |
+| `PUT /api/outfits/{id}` | Outfit bearbeiten (seit 01.12.2026): dieselben Felder und Regeln wie beim Anlegen, alle werden ersetzt |
 | `PATCH /api/outfits/{id}/favorit` | Herz setzen |
 | `DELETE /api/outfits/{id}` | Outfit löschen, die Kleidungsstücke bleiben |
 
@@ -380,7 +381,8 @@ Fertig: GLB-Rohling, Regler-Zuordnung, Figur-Datenmodell, Zentimeter-Messung. N�
 - **Sicherheit:** Beim Anlegen prüft der Service jedes Teil gegen den Schrank des Nutzers. Fremde oder unbekannte Teile ergeben 422, damit niemand fremde Kleidungsstücke in sein Outfit holen kann. Jede Datenbankabfrage enthält die `nutzer_id`.
 - **Gelöschte Kleidungsstücke:** Wird ein Teil gelöscht, nimmt `kleidung` es aus allen Outfits heraus. Ein Outfit, das nur noch aus diesem Teil bestand, wird mitgelöscht, weil die Prüfregel mindestens ein Teil verlangt (erst die leeren Outfits löschen, dann das Teil aus den übrigen entfernen).
 - **Frontend:** „Outfit speichern“ schickt das Outfit ans Backend und führt mit einer Bestätigung in die Garderobe. Die Garderobe (`outfits.html`) zeigt statt der Beispieldaten die echten Outfits mit den Fotos der Teile (bis zu vier je Karte, bei mehr „+n“), Herz und Löschen gehen ans Backend, jedes Teil im Detailfenster führt zu seiner Detailansicht. Die Startseite zeigt die echte Zahl der Outfits.
-- **Noch offen:** Outfit bearbeiten, Kategorien (kommen mit dem Modul Kategorien, bis dahin wie beim Kleidungsstück gesperrt), Privat beim Anlegen wählen, Outfits der Freunde (`freund-garderobe.html` nutzt weiter Beispieldaten, das Modul `freunde` hat noch kein Backend).
+- **Outfit bearbeiten (01.12.2026, Wunsch Katha):** „Bearbeiten“ im Detailfenster der Garderobe öffnet dieselbe Seite wie „Outfit erstellen“ mit `?id=…` (wie beim Kleidungsstück). Die Teile des Outfits sind schon ausgewählt, Name und Privat ausgefüllt; Teile lassen sich hinzufügen und herausnehmen. Gespeichert wird per `PUT` (ganzes Outfit ersetzen, wie `PUT /api/kleidung/{id}`), Herz und Kategorien schickt die Seite unverändert mit. Die bisherige Reihenfolge der Teile bleibt, neue Teile kommen hinten dran. Ein fremdes Outfit gibt immer 404, fremde Teile 422. Im Speichern-Fenster gibt es dafür jetzt auch beim Anlegen den Schalter „Privat“.
+- **Noch offen:** Kategorien (kommen mit dem Modul Kategorien, bis dahin wie beim Kleidungsstück gesperrt), Outfits der Freunde (`freund-garderobe.html` nutzt weiter Beispieldaten, das Modul `freunde` hat noch kein Backend).
 - **Geprüft:** 11 neue Tests (`tests/test_outfits.py`), alle 135 Tests grün; dazu ein Durchlauf gegen die echte Datenbank mit einem Wegwerf-Konto (anlegen, Favorit, fremdes Teil abgelehnt, Kleidungsstück löschen räumt die Outfits auf), danach Konto und Daten entfernt.
 
 ### 6.7 User Story 7: Passwort zurücksetzen und E-Mail-Prüfung (01.12.2026, Manuel)

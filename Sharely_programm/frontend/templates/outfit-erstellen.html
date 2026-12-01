@@ -1,6 +1,7 @@
 <!doctype html>
 <!-- Mockups „Desktop · Outfit erstellen – Teile im Kleiderschrank auswählen“ und „Outfit speichern (Fenster)“.
-     Kleidungsstücke live aus GET /api/kleidung; Speichern über POST /api/outfits (seit 01.12.2026). -->
+     Kleidungsstücke live aus GET /api/kleidung; Speichern über POST /api/outfits (seit 01.12.2026).
+     Mit ?id=<Outfit-ID> wird ein vorhandenes Outfit bearbeitet (PUT /api/outfits/{id}, Wunsch Katha, 01.12.2026). -->
 <html lang="de">
 <head>
   <meta charset="utf-8">
@@ -19,7 +20,7 @@
     </label>
     <span class="auswahl-anzeige" role="status"><span data-symbol="ok"></span> <span id="anzahl">0 Teile ausgewählt</span></span>
   </div>
-  <p class="leise zentriert" style="margin: 0 0 26px; font-size: 1.05rem">Tippe die Kleidungsstücke an, die zu deinem neuen Outfit gehören.</p>
+  <p class="leise zentriert" id="hinweis" style="margin: 0 0 26px; font-size: 1.05rem">Tippe die Kleidungsstücke an, die zu deinem neuen Outfit gehören.</p>
 
   <div class="inhalt-wachsen">
     <div id="meldung" class="meldung" role="status"></div>
@@ -37,6 +38,11 @@
       <div class="filter-titel"><span class="titel">Ausgewählte Teile</span><a href="#" class="link" data-schliessen>Auswahl ändern</a></div>
       <div class="auswahl-vorschau" id="vorschau"></div>
       <label><span class="titel">Name des Outfits</span><input type="text" name="name" maxlength="100" placeholder="z. B. Winterspaziergang"></label>
+      <!-- Privat wie beim Kleidungsstück: nur du siehst das Outfit, deine Freunde nicht (ERM 20.10.2026) -->
+      <label class="schalter-kasten" title="Nur du siehst es, deine Freunde nicht">
+        <span data-symbol="schloss"></span><span class="text"><strong>Privat</strong></span>
+        <span class="schalter"><input type="checkbox" name="privat" value="true"><span class="bahn"></span></span>
+      </label>
       <span class="titel">Kategorien</span>
       <div class="pillen pillen-kasten" id="anlaesse" title="Kommt mit dem Modul Kategorien"></div>
       <div id="speichern-meldung" class="meldung" role="status"></div>
@@ -54,7 +60,11 @@
   // aus oder ab (Häkchen). „Bestätigen“ öffnet ein Fenster mit Vorschau, Name und Kategorien.
   // „Outfit speichern“ schickt das Outfit ans Backend (POST /api/outfits, seit 01.12.2026) und
   // führt danach in die Garderobe. Kategorien sind noch gesperrt (kommen mit dem Modul Kategorien).
-  seitenkopf("Outfit zusammenstellen");
+  // Bearbeiten (?id=…, aus dem Detailfenster der Garderobe): Teile, Name und Privat des Outfits sind
+  // schon gewählt bzw. ausgefüllt; Speichern ersetzt das Outfit (PUT), Herz (Favorit) und Kategorien bleiben.
+  const bearbeitenId = new URLSearchParams(location.search).get("id");
+  let vorhanden = null; // das Outfit, das bearbeitet wird (null = neues Outfit)
+  seitenkopf(bearbeitenId ? "Outfit bearbeiten" : "Outfit zusammenstellen");
   fussleiste([
     { text: "Abbrechen", symbol: "schliessen", href: "outfits.html", art: "knopf-rand" },
     { text: "Bestätigen", symbol: "ok", onclick: oeffneSpeichern },
@@ -70,6 +80,13 @@
   // gewaehlt = die ids der angeklickten Teile (Set = Menge ohne Doppelte); alle = alle eigenen Teile
   const gewaehlt = new Set();
   let alle = [];
+
+  // Die gewählten Teile in der Reihenfolge fürs Outfit. Neues Outfit: wie sie im Schrank stehen.
+  // Beim Bearbeiten: die bisherige Reihenfolge des Outfits, neu angetippte Teile hinten dran
+  // (ein Set merkt sich, in welcher Reihenfolge etwas hinzugefügt wurde).
+  const auswahl = () => vorhanden
+    ? [...gewaehlt].map((id) => alle.find((k) => k.id === id)).filter(Boolean)
+    : alle.filter((k) => gewaehlt.has(k.id));
 
   // Kacheln zeichnen; gewählte bekommen ein Häkchen. Ein Klick nimmt das Teil in die Auswahl
   // auf oder wieder heraus und zeichnet neu.
@@ -95,7 +112,7 @@
     if (gewaehlt.size < 2) return zeigeMeldung(meldung, "Bitte mindestens zwei Kleidungsstücke auswählen.", "fehler");
     meldung.textContent = "";
     const vorschau = document.getElementById("vorschau");
-    vorschau.replaceChildren(...alle.filter((k) => gewaehlt.has(k.id)).map((k) => {
+    vorschau.replaceChildren(...auswahl().map((k) => {
       const teil = document.createElement("div");
       teil.className = tonVon(k.id);
       const img = Object.assign(document.createElement("img"), { src: bildUrl(k), alt: titelVon(k) });
@@ -107,8 +124,8 @@
   }
   for (const el of fenster.querySelectorAll("[data-schliessen]")) el.onclick = (e) => { e.preventDefault(); fenster.close(); };
 
-  // Speichern im Fenster: Name ist Pflicht. Die ausgewählten Teile gehen in der Reihenfolge,
-  // in der sie im Schrank stehen, ans Backend. Danach geht es in die Garderobe (mit Bestätigung).
+  // Speichern im Fenster: Name ist Pflicht. Die ausgewählten Teile gehen in der Reihenfolge von
+  // auswahl() ans Backend (neu: POST, bearbeiten: PUT). Danach geht es in die Garderobe (mit Bestätigung).
   const speichernKnopf = document.querySelector('#formular [type="submit"]');
   document.getElementById("formular").onsubmit = async (e) => {
     e.preventDefault();
@@ -117,23 +134,52 @@
     if (!name) return zeigeMeldung(ausgabe, "Bitte dem Outfit einen Namen geben.", "fehler");
     speichernKnopf.disabled = true; // kein doppeltes Speichern durch zweimal Tippen
     try {
-      const antwort = await api("/outfits", {
-        method: "POST",
+      const angaben = {
+        name,
+        teile: auswahl().map((k) => k.id),
+        privat: e.target.privat.checked,
+        // PUT ersetzt alle Felder: Herz und Kategorien des Outfits mitschicken, damit sie bleiben
+        favorit: vorhanden ? vorhanden.favorit : false,
+        kategorie_ids: vorhanden ? vorhanden.kategorie_ids : [],
+      };
+      const antwort = await api(vorhanden ? `/outfits/${encodeURIComponent(vorhanden.id)}` : "/outfits", {
+        method: vorhanden ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, teile: alle.filter((k) => gewaehlt.has(k.id)).map((k) => k.id) }),
+        body: JSON.stringify(angaben),
       });
       const inhalt = await antwort.json();
       if (!antwort.ok) throw new Error(fehlerText(inhalt));
-      location.href = `outfits.html?neu=${encodeURIComponent(inhalt.name)}`;
+      location.href = `outfits.html?${vorhanden ? "geaendert" : "neu"}=${encodeURIComponent(inhalt.name)}`;
     } catch (fehler) {
       zeigeMeldung(ausgabe, fehler.message, "fehler");
       speichernKnopf.disabled = false;
     }
   };
 
-  // Start: eigene Kleidungsstücke vom Backend laden und anzeigen
-  holeJson("/kleidung")
-    .then((liste) => { alle = liste; zeichne(); })
+  // Beim Bearbeiten Texte anpassen; speichern geht erst, wenn das Outfit geladen ist
+  if (bearbeitenId) {
+    document.title = "Sharely – Outfit bearbeiten";
+    document.getElementById("hinweis").textContent = "Tippe Kleidungsstücke an, um sie zum Outfit hinzuzufügen oder herauszunehmen.";
+    document.getElementById("speichern-titel").textContent = "Outfit bearbeiten";
+    speichernKnopf.lastChild.textContent = " Änderungen speichern";
+    speichernKnopf.disabled = true;
+  }
+
+  // Start: eigene Kleidungsstücke laden (beim Bearbeiten gleichzeitig das Outfit) und anzeigen
+  Promise.all([holeJson("/kleidung"), bearbeitenId ? holeJson(`/outfits/${encodeURIComponent(bearbeitenId)}`) : null])
+    .then(([liste, outfit]) => {
+      alle = liste;
+      if (outfit) {
+        vorhanden = outfit;
+        // Teile in der gespeicherten Reihenfolge vorauswählen, Name und Privat ausfüllen
+        for (const t of [...outfit.teile].sort((x, y) => x.position - y.position)) gewaehlt.add(t.kleidungsstueck_id);
+        const formular = document.getElementById("formular");
+        formular.name.value = outfit.name;
+        formular.privat.checked = outfit.privat;
+        speichernKnopf.disabled = false;
+      }
+      zeichne();
+    })
     .catch((fehler) => zeigeMeldung(meldung, fehler.message, "fehler"));
 </script>
 </body>

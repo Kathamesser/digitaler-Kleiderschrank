@@ -1,7 +1,8 @@
 <!doctype html>
 <!-- Mockups „Desktop · Outfits“, „Outfit – Detailansicht (Overlay)“ und „Outfits filtern (Overlay)“.
      Seit 01.12.2026 live am Backend: GET /api/outfits (Outfits) und GET /api/kleidung (Fotos und Namen der Teile),
-     Herz über PATCH /api/outfits/{id}/favorit, Löschen über DELETE /api/outfits/{id}. -->
+     Herz über PATCH /api/outfits/{id}/favorit, Löschen über DELETE /api/outfits/{id},
+     „Bearbeiten“ führt zu outfit-erstellen.html?id=… (PUT /api/outfits/{id}). -->
 <html lang="de">
 <head>
   <meta charset="utf-8">
@@ -80,7 +81,7 @@
           <button type="button" class="knopf-dunkel" disabled title="Kommt mit dem 3D-Avatar"><span data-symbol="anprobieren"></span> Kleidung anprobieren</button>
           <div class="zeile">
             <button type="button" class="knopf-gefahr" id="d-loeschen"><span data-symbol="muell"></span> Löschen</button>
-            <button type="button" class="knopf" disabled title="Kommt noch"><span data-symbol="stift"></span> Bearbeiten</button>
+            <a class="knopf" id="d-bearbeiten" href="outfit-erstellen.html"><span data-symbol="stift"></span> Bearbeiten</a>
           </div>
         </div>
       </div>
@@ -356,7 +357,9 @@
     dl.replaceChildren();
     zeile(dl, "Name", [o.name]);
     zeile(dl, "Erstellt", [new Date(o.erstellt_am).toLocaleDateString("de-DE")], "kalender");
-    // Privat am Outfit (ERM, entschieden von Manuel am 20.10.2026); ändern kommt mit „Bearbeiten“
+    // „Bearbeiten“ öffnet die Seite zum Zusammenstellen mit diesem Outfit (Teile, Name, Privat ändern)
+    document.getElementById("d-bearbeiten").href = `outfit-erstellen.html?id=${encodeURIComponent(o.id)}`;
+    // Privat am Outfit (ERM, entschieden von Manuel am 20.10.2026); ändern über „Bearbeiten“
     const schalter = document.createElement("span");
     schalter.className = "schalter";
     schalter.innerHTML = `<input type="checkbox" disabled aria-label="Privat" ${o.privat ? "checked" : ""}><span class="bahn"></span>`;
@@ -399,11 +402,14 @@
       outfits = geladeneOutfits;
       teileFilterFuellen();
       zeichne();
-      // Nach dem Speichern auf „Outfit zusammenstellen“ kommt man mit ?neu=<Name> hierher
-      const neu = new URLSearchParams(location.search).get("neu");
-      if (neu) {
-        zeigeMeldung(meldung, `„${neu}“ wurde in deiner Garderobe gespeichert.`, "ok");
-        history.replaceState(null, "", location.pathname); // ?neu= entfernen: beim Neuladen nicht noch einmal melden
+      // Nach dem Speichern auf „Outfit zusammenstellen“ kommt man mit ?neu=<Name> hierher,
+      // nach dem Bearbeiten mit ?geaendert=<Name>
+      const adresse = new URLSearchParams(location.search);
+      const neu = adresse.get("neu");
+      const geaendert = adresse.get("geaendert");
+      if (neu || geaendert) {
+        zeigeMeldung(meldung, neu ? `„${neu}“ wurde in deiner Garderobe gespeichert.` : `Deine Änderungen an „${geaendert}“ sind gespeichert.`, "ok");
+        history.replaceState(null, "", location.pathname); // Zusatz entfernen: beim Neuladen nicht noch einmal melden
       }
     })
     .catch((fehler) => zeigeMeldung(meldung, fehler.message, "fehler"));

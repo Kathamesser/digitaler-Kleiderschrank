@@ -4,7 +4,7 @@ Hier stehen Regeln und Abläufe, z. B. Berechtigungen ("gehört das dem Nutzer?"
 Datenbankzugriffe laufen über repository.py.
 
 In diesem Modul (Wunsch Katha, 01.12.2026): Outfit aus eigenen Kleidungsstücken anlegen,
-auflisten, einzeln anzeigen, als Favorit markieren und löschen. Bearbeiten kommt später.
+auflisten, einzeln anzeigen, als Favorit markieren, bearbeiten und löschen.
 (Aufbau der Module wie im Restaurant, siehe Erklärung oben in nutzer/router.py.)
 """
 
@@ -29,23 +29,45 @@ def _antwort(outfit: dict) -> OutfitAntwort:
     return OutfitAntwort(**{k: v for k, v in outfit.items() if k != "nutzer_id"})
 
 
-async def anlegen(nutzer_id: str, angaben: OutfitNeu) -> OutfitAntwort:
-    """Neues Outfit speichern. Alle Teile müssen Kleidungsstücke des Nutzers sein, sonst könnte
-    man über die ID fremde Teile in sein Outfit holen (und so deren Bilder abrufen wollen)."""
+async def _felder(nutzer_id: str, angaben: OutfitNeu) -> dict:
+    """Die Angaben aus dem Browser → Felder für die Datenbank (gleich beim Anlegen und Bearbeiten).
+
+    Alle Teile müssen Kleidungsstücke des Nutzers sein, sonst könnte man über die ID fremde
+    Teile in sein Outfit holen (und so deren Bilder abrufen wollen)."""
     for teil_id in angaben.teile:
         if await kleidung_repository.finden(teil_id, nutzer_id) is None:
             raise FremdesTeil()
-    daten = {
-        "nutzer_id": nutzer_id,
+    return {
         "name": angaben.name,
         "favorit": angaben.favorit,
         "privat": angaben.privat,
         "kategorie_ids": angaben.kategorie_ids,
         # Reihenfolge wie ausgewählt; position = 0, 1, 2 … (enumerate zählt mit)
         "teile": [{"kleidungsstueck_id": t, "position": i} for i, t in enumerate(angaben.teile)],
+    }
+
+
+async def anlegen(nutzer_id: str, angaben: OutfitNeu) -> OutfitAntwort:
+    """Neues Outfit speichern."""
+    daten = {
+        "nutzer_id": nutzer_id,
+        **await _felder(nutzer_id, angaben),
         "erstellt_am": datetime.now(timezone.utc),
     }
     return _antwort(await repository.anlegen(daten))
+
+
+async def aendern(outfit_id: str, nutzer_id: str, angaben: OutfitNeu) -> OutfitAntwort:
+    """Outfit bearbeiten (Wunsch Katha, 01.12.2026): Name, Teile, Favorit, Privat und Kategorien
+    werden ersetzt, wie beim Bearbeiten eines Kleidungsstücks. erstellt_am bleibt.
+    Erst prüfen, ob es das Outfit gibt, damit ein fremdes Outfit immer 404 gibt (nie 422)."""
+    if await repository.finden(outfit_id, nutzer_id) is None:
+        raise NichtGefunden()
+    daten = {**await _felder(nutzer_id, angaben), "geaendert_am": datetime.now(timezone.utc)}
+    neu = await repository.aendern(outfit_id, nutzer_id, daten)
+    if neu is None:  # in der Zwischenzeit gelöscht
+        raise NichtGefunden()
+    return _antwort(neu)
 
 
 async def alle(nutzer_id: str) -> list[OutfitAntwort]:
