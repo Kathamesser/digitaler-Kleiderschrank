@@ -11,7 +11,7 @@ import { AvatarAnsicht, MESSPUNKTE_URL } from "./avatar.js";
 import {
   GRUPPEN, REGLER, GESAMTUMFANG, FIGURTYPEN, FUER_BEIDE, REGLER_VERSION, morphWerte,
   GESCHLECHT_STUFEN, geschlechtStufe, wirkungSetzen, figurUmrechnen, groesseDurchRegler, reglerFuerGroesse,
-  moeglicherBereich, bisMoeglich, halten, geht, istGesperrt, modellBand, BESITZER, figurtypAnwenden, figurtypEntfernen,
+  moeglicherBereich, bisMoeglich, halten, geht, istGesperrt, modellBand, BESITZER, figurtypAnwenden,
 } from "./regler.js";
 
 // Gesperrte Maße (Schlösser) merkt sich nur dieser Browser, nicht die Datenbank (Entscheidung Christian, 01.12.2026)
@@ -35,12 +35,11 @@ const UEBERSICHT = [
   ["fusslaenge", "Fußlänge"],
 ];
 
-// Der aktuelle Stand der Figur: Name, alle Reglerwerte (anfangs 0 = neutral) und ein gewählter Figurtyp
+// Der aktuelle Stand der Figur: Name und alle Reglerwerte (anfangs 0 = neutral)
 const zustand = {
   name: "Meine Figur",
   regler: Object.fromEntries(REGLER.map((r) => [r.schluessel, 0])),
-  // { typ, staerke, angewendet, offen }: angewendet = um wie viel der Figurtyp welche Regler verschoben hat,
-  // offen = Maße, die er gerade nicht ändern kann (gesperrt oder nicht ganz möglich), siehe regler.js figurtypAnwenden
+  // Figurtypen werden seit 01.12.2026 nur noch angewendet (verschieben Regler) und nicht gemerkt, daher immer null
   figurtyp: null,
 };
 let gesamtumfangVorher = 0;
@@ -175,11 +174,14 @@ function oberflaecheBauen() {
   }
 }
 
+// Zuletzt angewendeter Figurtyp in dieser Sitzung (nur für die Markierung und die Stärke, wird nicht gespeichert)
+let letzterTyp = null;
+let staerkeWahl = 60;
+
 function figurtypBereich() {
   const liste = bereich("Figurtyp", false,
-    "Fertige Körperform als Schnellauswahl. Es ist immer nur ein Typ aktiv, die Stärke bestimmt, wie deutlich er wirkt.");
+    "Fertige Körperform als Schnellstart: Ein Klick stellt die Maße passend ein, danach kannst du alles frei weiter anpassen. Gesperrte Maße bleiben, was nicht ganz geht, wird bis zur Grenze geändert. Nochmal klicken wendet den Typ erneut an, z. B. nach dem Öffnen eines Schlosses.");
   liste.insertAdjacentHTML("beforeend", `
-    <div class="pillen" id="figurtyp-keiner"></div>
     <p class="feldname" id="figurtypen-a-titel"></p>
     <div class="pillen" id="figurtypen-a"></div>
     <p class="feldname" id="figurtypen-b-titel"></p>
@@ -207,19 +209,19 @@ function figurtypSaetze() {
 /** Figurtypen als Pillen zeigen. Passt der gewählte Typ nicht mehr zum Geschlecht, wird er abgewählt. */
 function figurtypenZeigen() {
   const saetze = figurtypSaetze();
-  if (zustand.figurtyp && !saetze.some((s) => s.typen.some((f) => f.typ === zustand.figurtyp.typ))) figurtypSetzen(null);
+  if (letzterTyp && !saetze.some((s) => s.typen.some((f) => f.typ === letzterTyp))) letzterTyp = null;
   const pille = (f) => {
     const label = document.createElement("label");
     label.title = f.bild;
     const eingabe = Object.assign(document.createElement("input"), { type: "radio", name: "figurtyp", value: f.typ });
-    eingabe.checked = (zustand.figurtyp?.typ || "") === f.typ;
-    eingabe.onchange = () => figurtypWaehlen(f.typ);
+    eingabe.checked = letzterTyp === f.typ;
+    // click statt change, damit ein erneuter Klick auf denselben Typ ihn noch einmal anwendet
+    eingabe.onclick = () => figurtypWaehlen(f.typ);
     const text = document.createElement("span");
     text.textContent = f.name;
     label.append(eingabe, text);
     return label;
   };
-  $("figurtyp-keiner").replaceChildren(pille({ typ: "", name: "Keiner", bild: "nur die Regler" }));
   for (const [i, id] of [[0, "a"], [1, "b"]]) {
     const satz = saetze[i];
     $(`figurtypen-${id}-titel`).textContent = satz?.titel || "";
@@ -263,7 +265,7 @@ function reglerSetzen(schluessel, v) {
     } else {
       v = bisMoeglich(zustand.regler, zustand.figurtyp, sperre, r, v);
     }
-    if (uebernehmen({ ...zustand.regler, [schluessel]: v }, zustand.figurtyp)) nachziehenSpaeter();
+    uebernehmen({ ...zustand.regler, [schluessel]: v }, zustand.figurtyp);
   }
   if (schluessel === "geschlecht" && vorher !== zustand.regler.geschlecht) figurtypenZeigen();
   aktualisieren();
@@ -295,63 +297,33 @@ function gesamtumfangSetzen(v) {
     return { regler, figurtyp: zustand.figurtyp };
   };
   const wert = bisMoeglichMit(stand, gesamtumfangVorher, v);
-  if (uebernehmen(stand(wert).regler, zustand.figurtyp)) {
-    gesamtumfangVorher = wert;
-    nachziehenSpaeter();
-  }
+  if (uebernehmen(stand(wert).regler, zustand.figurtyp)) gesamtumfangVorher = wert;
   aktualisieren();
 }
 
 /**
- * Figurtyp pro Maß über Regler (Entscheidung Christian, 01.12.2026): Der Figurtyp verschiebt die Regler der Maße
- * (regler.js, figurtypAnwenden). Freie Maße ändert er vollständig, gesperrte oder nicht ganz mögliche gar nicht
- * (offen). Er bleibt ausgewählt. Wird ein Schloss geöffnet, springt nichts: Erst bei der nächsten Änderung versucht
- * figurtypNachziehen(), die offenen Maße doch noch umzusetzen.
+ * Figurtyp anwenden (Entscheidung Christian, 01.12.2026): einmalige Aktion ohne Merker, siehe regler.js figurtypAnwenden.
+ * Freie Maße werden ganz, nicht ganz mögliche bis zur Grenze geändert, gesperrte bleiben.
  */
-function figurtypSetzen(typ, staerke) {
-  const basis = figurtypEntfernen(zustand.regler, zustand.figurtyp?.angewendet);
-  if (!typ) {
-    if (!uebernehmen(basis, null)) { zustand.regler = halten(basis, null, sperre, Infinity).regler; zustand.figurtyp = null; }
-    return;
-  }
-  const erg = figurtypAnwenden(basis, typ, staerke, sperre);
-  const neu = { typ, staerke, angewendet: erg.angewendet, offen: erg.offen };
-  if (!uebernehmen(erg.regler, neu)) uebernehmen(basis, { typ, staerke, angewendet: {}, offen: Object.keys(erg.angewendet).concat(erg.offen) });
-}
-
-function figurtypNachziehen() {
-  const f = zustand.figurtyp;
-  if (f?.offen?.length) figurtypSetzen(f.typ, f.staerke);
-}
-
-// Nachholen erst, wenn eine Weile (300 ms) nichts bewegt wurde, damit das Ziehen eines Reglers flüssig bleibt
-let nachziehenZeit;
-function nachziehenSpaeter() {
-  if (!zustand.figurtyp?.offen?.length) return;
-  clearTimeout(nachziehenZeit);
-  nachziehenZeit = setTimeout(() => { figurtypNachziehen(); aktualisieren(); }, 300);
-}
-
-// Welche Maße der Figurtyp gerade nicht ändert, als Text (Namen der zugehörigen Regler)
-function offenText(offen) {
-  return offen.map((band) => REGLER.find((r) => r.schluessel === BESITZER[band])?.name || band).join(", ");
-}
-
-// Figurtyp (z. B. „Sanduhr“) wählen oder abwählen; die Stärke bleibt erhalten, anfangs 60 %
 function figurtypWaehlen(typ) {
-  figurtypSetzen(typ || null, zustand.figurtyp?.staerke || 60);
-  if (typ && zustand.figurtyp?.offen?.length) {
-    meldung(`Nicht umgesetzt, weil gesperrt oder nicht ganz möglich: ${offenText(zustand.figurtyp.offen)}. Gibst du ein Schloss frei, werden sie bei der nächsten Änderung nachgeholt, soweit es dann ganz geht.`);
-  }
+  if (!typ) return;
+  letzterTyp = typ;
+  const erg = figurtypAnwenden(zustand.regler, typ, staerkeWahl, sperre);
+  if (!uebernehmen(erg.regler, null)) zustand.regler = erg.regler;
+  const name = (band) => REGLER.find((r) => r.schluessel === BESITZER[band])?.name || band;
+  const teile = [];
+  if (erg.teilweise.length) teile.push(`nur bis zur Grenze geändert: ${erg.teilweise.map(name).join(", ")}`);
+  if (erg.gesperrt.length) teile.push(`gesperrt, nicht geändert: ${erg.gesperrt.map(name).join(", ")}`);
+  if (teile.length) meldung(`Figurtyp angewendet, ${teile.join("; ")}.`);
   figurtypenZeigen();
   aktualisieren();
 }
 
-// Stärke des Figurtyps: alle Maße neu, wieder pro Maß ganz oder gar nicht
+// Stärke für den nächsten Klick; war schon ein Typ angewendet, wird er mit der neuen Stärke erneut angewendet
 function staerkeSetzen(v) {
-  if (!zustand.figurtyp) return;
-  figurtypSetzen(zustand.figurtyp.typ, Math.max(0, Math.min(100, Math.round(v))));
-  aktualisieren();
+  staerkeWahl = Math.max(0, Math.min(100, Math.round(v)));
+  if (letzterTyp) figurtypWaehlen(letzterTyp);
+  else aktualisieren();
 }
 
 // ---------- Schlösser ----------
@@ -473,7 +445,7 @@ function zeilenZeigen() {
       continue;
     }
     const v = schluessel === "gesamtumfang" ? gesamtumfangVorher
-      : schluessel === "figurtyp_staerke" ? (zustand.figurtyp?.staerke ?? 0)
+      : schluessel === "figurtyp_staerke" ? staerkeWahl
       : zustand.regler[schluessel];
     z.eingabe.value = v;
     z.eingabe.style.setProperty("--wert", `${((v - z.min) / (z.max - z.min)) * 100}%`);
@@ -482,7 +454,7 @@ function zeilenZeigen() {
     z.eingabe.style.setProperty("--frei-links", `${((frei.min - z.min) / (z.max - z.min)) * 100}%`);
     z.eingabe.style.setProperty("--frei-rechts", `${((frei.max - z.min) / (z.max - z.min)) * 100}%`);
     const gesperrt = z.regler ? istGesperrt(z.regler, sperre) : false;
-    z.eingabe.disabled = gesperrt || (schluessel === "figurtyp_staerke" && !zustand.figurtyp);
+    z.eingabe.disabled = gesperrt;
     z.wert.textContent = wertText(schluessel, v, z);
     z.ruecksetzen.hidden = v === 0 || schluessel === "figurtyp_staerke" || gesperrt;
     if (z.schloss) {
@@ -520,8 +492,7 @@ function bereicheSpaeter() {
 // Text neben dem Regler: „neutral“, „fülliger 40“, beim Alter „≈ 32 Jahre“, bei der Stärke „60 %“
 function wertText(schluessel, v, z) {
   if (schluessel === "figurtyp_staerke") {
-    const offen = zustand.figurtyp?.offen?.length || 0;
-    return offen ? `${v} % (${offen} ${offen === 1 ? "Maß" : "Maße"} offen)` : `${v} %`;
+    return `${v} %`;
   }
   if (v === 0) return "neutral";
   return `${v < 0 ? z.links : z.rechts} ${Math.abs(v)}`;
@@ -583,13 +554,13 @@ function meldung(text) {
 
 // ---------- Entwurf merken (Format wie FIGUR-DATENMODELL.md) ----------
 
-/** Figur im Speicherformat: nur Reglerwerte ≠ 0, dazu Name, Figurtyp und regler_version. */
+/** Figur im Speicherformat: nur Reglerwerte ≠ 0, dazu Name und regler_version (figurtyp immer null, siehe oben). */
 export function alsFigur() {
   return {
     name: zustand.name,
     regler_version: REGLER_VERSION,
     regler: Object.fromEntries(Object.entries(zustand.regler).filter(([, v]) => v !== 0)),
-    figurtyp: zustand.figurtyp,
+    figurtyp: null,
   };
 }
 
@@ -598,6 +569,7 @@ function speichern() {
   try { localStorage.setItem(SPEICHER_SCHLUESSEL, JSON.stringify(alsFigur())); } catch { /* privates Fenster o. Ä. */ }
 }
 
+let alterFigurtyp = null;
 // Gemerkten Entwurf beim Öffnen wieder laden; passt er nicht zur aktuellen Regler-Version, wird er ignoriert
 function entwurfLaden() {
   try {
@@ -607,11 +579,8 @@ function entwurfLaden() {
     for (const [schluessel, v] of Object.entries(figur.regler || {})) {
       if (schluessel in zustand.regler) zustand.regler[schluessel] = begrenzt(schluessel, v);
     }
-    if (figur.figurtyp && FIGURTYPEN.some((f) => f.typ === figur.figurtyp.typ)) {
-      const { typ, staerke = 60, angewendet, offen } = figur.figurtyp;
-      // Ältere Entwürfe (Figurtyp noch als eigene Form, ohne „angewendet“) bekommen ihn nach dem Laden über Regler
-      zustand.figurtyp = angewendet ? { typ, staerke, angewendet, offen: offen || [] } : { typ, staerke, angewendet: {}, offen: [], neu: true };
-    }
+    // Ältere Entwürfe mit Figurtyp als eigener Form: wird nach dem Laden einmal über die Regler angewendet
+    if (figur.figurtyp && FIGURTYPEN.some((f) => f.typ === figur.figurtyp.typ)) alterFigurtyp = figur.figurtyp;
   } catch { /* kein oder kaputter Entwurf: Standardfigur */ }
 }
 
@@ -636,7 +605,10 @@ try {
   ansicht.setzeMorphWerte(morphWerte({}, null));
   basisGroesse = ansicht.messen(messpunkte).koerpergroesse;
   schloesserLaden();
-  if (zustand.figurtyp?.neu) figurtypSetzen(zustand.figurtyp.typ, zustand.figurtyp.staerke);
+  if (alterFigurtyp) {
+    staerkeWahl = alterFigurtyp.staerke ?? 60;
+    figurtypWaehlen(alterFigurtyp.typ);
+  }
   $("laden").hidden = true;
   aktualisieren();
 } catch (fehler) {
