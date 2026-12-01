@@ -8,7 +8,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sharely – Outfits</title>
-  <link rel="stylesheet" href="../static/css/stil.css?v=22">
+  <link rel="stylesheet" href="../static/css/stil.css?v=23">
   <script src="../static/js/gemeinsam.js?v=5"></script>
   <script src="../static/js/beispieldaten.js?v=2"></script>
 </head>
@@ -19,7 +19,8 @@
       <span data-symbol="lupe"></span>
       <input type="search" id="suche" placeholder="Outfits suchen" aria-label="Outfits suchen">
     </label>
-    <a class="knopf plus-knopf" href="outfit-erstellen.html" aria-label="Outfit erstellen"><span data-symbol="plus"></span> <span>Outfit erstellen</span></a>
+    <!-- Plus erst, wenn es schon ein Outfit gibt; vorher reicht der Knopf in der leeren Garderobe (Wunsch Katha, 01.12.2026) -->
+    <a class="knopf plus-knopf" id="plus-knopf" href="outfit-erstellen.html" aria-label="Outfit erstellen" hidden><span data-symbol="plus"></span> <span>Outfit erstellen</span></a>
   </div>
 
   <div class="chips">
@@ -315,6 +316,7 @@
     raster.replaceChildren(...treffer.map(outfitKarte));
     if (outfits.length && !treffer.length) raster.innerHTML = '<p class="leise">Nichts gefunden.</p>';
     document.getElementById("leer").hidden = outfits.length > 0;
+    document.getElementById("plus-knopf").hidden = !outfits.length;
   }
   document.getElementById("suche").oninput = zeichne;
 

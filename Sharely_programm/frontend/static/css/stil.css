@@ -832,9 +832,10 @@ a.menue-zeile { text-decoration: none; }
   .karte strong { font-size: 1.05rem; margin-top: 12px; }
   .karte small { font-size: .9rem; }
 
-  /* Outfits: Anprobieren-Kasten kompakt über der Liste (Avatar links, Slots rechts) */
+  /* Outfits: Anprobieren-Kasten kompakt unter der Liste (Avatar links, Slots rechts);
+     unten, damit „Outfit erstellen“ in der leeren Garderobe ohne Scrollen zu sehen ist (Wunsch Katha, 01.12.2026) */
   .outfits-bereich .avatar-panel {
-    order: -1; display: grid; grid-template-columns: 110px minmax(0, 1fr); grid-template-areas: "buehne kopf" "buehne slots";
+    display: grid; grid-template-columns: 110px minmax(0, 1fr); grid-template-areas: "buehne kopf" "buehne slots";
     column-gap: 16px; padding: 12px; align-items: start;
   }
   .avatar-panel header { grid-area: kopf; grid-template-columns: 1fr 44px; margin-bottom: 10px; }
@@ -982,6 +983,12 @@ a.menue-zeile { text-decoration: none; }
   }
   .plus-knopf svg { width: 26px; height: 26px; }
   .plus-knopf span:not([data-symbol]) { display: none; }
+  /* Leerer Schrank / leere Garderobe: kompakter und weiter oben, damit der Knopf
+     „hinzufügen“ ohne Scrollen über der Tab-Leiste steht (Wunsch Katha, 01.12.2026) */
+  .leer { margin: 12px auto 20px; }
+  .leer .kachel { width: 96px; margin-bottom: 14px; }
+  .leer strong { font-size: 1.3rem; }
+  .leer p { margin: 6px 0 16px; }
   /* Outfits: eine Karte pro Zeile, die vier Teile nebeneinander */
   .outfits-bereich .raster { grid-template-columns: minmax(0, 1fr) !important; }
   .outfit-teile { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }

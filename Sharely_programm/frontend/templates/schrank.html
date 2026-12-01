@@ -6,7 +6,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sharely – Kleiderschrank</title>
-  <link rel="stylesheet" href="../static/css/stil.css?v=22">
+  <link rel="stylesheet" href="../static/css/stil.css?v=23">
   <script src="../static/js/gemeinsam.js?v=5"></script>
   <script src="../static/js/beispieldaten.js?v=2"></script>
 </head>
@@ -17,8 +17,9 @@
       <span data-symbol="lupe"></span>
       <input type="search" id="suche" placeholder="Im Schrank suchen" aria-label="Im Schrank suchen">
     </label>
-    <!-- Tablet: kurzer Text, Handy: runder Plus-Knopf unten rechts (stil.css, .plus-knopf) -->
-    <a class="knopf plus-knopf" href="kleidung-hochladen.html" aria-label="Kleidungsstück hinzufügen"><span data-symbol="plus"></span>
+    <!-- Tablet: kurzer Text, Handy: runder Plus-Knopf unten rechts (stil.css, .plus-knopf).
+         Erst sichtbar, wenn es schon ein Kleidungsstück gibt; vorher reicht der Knopf im leeren Schrank (Wunsch Katha, 01.12.2026) -->
+    <a class="knopf plus-knopf" id="plus-knopf" href="kleidung-hochladen.html" aria-label="Kleidungsstück hinzufügen" hidden><span data-symbol="plus"></span>
       <span class="text-lang">Kleidungsstück hinzufügen</span><span class="text-kurz">Hinzufügen</span></a>
   </div>
 
@@ -283,6 +284,7 @@
     document.getElementById("filter-zeigen-kurz").textContent = anzahl ? `Anwenden (${anzahl})` : "Anwenden"; // Handy
     raster.replaceChildren(...treffer.map((k) => kleidungsKarte(k, { favoritUmschalten })));
     leer.hidden = !geladen || alle.length > 0;
+    document.getElementById("plus-knopf").hidden = !alle.length; // Plus erst, wenn es schon Teile gibt
     if (alle.length && !treffer.length) raster.innerHTML = '<p class="leise">Nichts gefunden.</p>';
   }
 
