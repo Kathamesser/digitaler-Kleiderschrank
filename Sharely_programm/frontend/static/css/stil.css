@@ -864,11 +864,13 @@ a.menue-zeile { text-decoration: none; }
   .wortmarke, .nutzer-chip .name { display: none; }
   .nutzer-chip { padding: 0; background: none; box-shadow: none; }
   .nutzer-chip .initiale { width: 52px; height: 52px; font-size: 1.3rem; }
-  /* Nur Startseite (Hauptmenü): „Hallo …!“ zentriert in der Zeile unter Logo und Profilbild */
-  .seite:has(.hauptmenue) > .seitenkopf { margin-bottom: 14px; }
-  .seite:has(.hauptmenue) > .seitenkopf h1 { text-align: center; line-height: 1.15;
-    /* immer eine Zeile; hauptmenue.html verkleinert die Schrift bei langen Namen, ganz lange enden mit „…“ */
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* Nur Startseite (Hauptmenü): „Hallo“ und darunter der Name, zentriert unter Logo und Profilbild */
+  .seite:has(.hauptmenue) > .seitenkopf { margin-bottom: 12px; row-gap: 6px; }
+  .seite:has(.hauptmenue) > .seitenkopf h1 { text-align: center; line-height: 1.1; white-space: nowrap; }
+  .gruss-hallo, .gruss-name { display: block; }
+  .gruss-hallo { font-size: 1.3rem; }
+  /* Name immer in einer Zeile; hauptmenue.html verkleinert die Schrift bei langen Namen, ganz lange enden mit „…“ */
+  .gruss-name { overflow: hidden; text-overflow: ellipsis; }
 
   .hauptmenue .panel { padding: 16px 14px 16px; border-radius: 22px; }
   .panel h2 { font-size: 1.2rem; margin-bottom: 14px; gap: 10px; }
@@ -896,6 +898,37 @@ a.menue-zeile { text-decoration: none; }
   .seiten-kachel { min-height: 92px; font-size: .95rem; gap: 6px; padding: 10px 4px; }
   .seiten-kachel svg { height: 32px; }
   .seiten-kachel .neu-marke, .seiten-kachel .bald { font-size: .7rem; padding: 2px 7px; top: 6px !important; right: 6px !important; }
+
+  /* Startseite passt genau auf den Bildschirm, ohne Scrollen (Wunsch Katha, 01.12.2026).
+     Die Seite ist so hoch wie das Fenster ohne die Tab-Leiste (84 px wie bei body.mit-tableiste),
+     „overflow: hidden“ verhindert das Scrollen. dvh = Höhe, die der Handy-Browser gerade wirklich zeigt. */
+  body.mit-tableiste:has(.hauptmenue) { height: 100dvh; overflow: hidden; padding-bottom: 0; }
+  .seite:has(> .hauptmenue) {
+    min-height: 0; height: calc(100dvh - 84px - env(safe-area-inset-bottom)); padding-top: 14px; padding-bottom: 10px;
+  }
+  .seite:has(> .hauptmenue) .logo-kachel, .seite:has(> .hauptmenue) .nutzer-chip .initiale { width: 46px; height: 46px; }
+  .hauptmenue .panel { padding: 12px 12px 14px; }
+  .hauptmenue .panel h2 { margin-bottom: 10px; }
+  .hauptmenue .panel + .panel { margin-top: 12px; }
+  .hauptmenue .avatar-kachel { min-height: 96px; }
+  /* Sehr niedrige Handys (z. B. iPhone SE mit Browserleisten): Startseite noch enger, damit sie
+     ohne Scrollen passt. Verschachtelt: gilt nur, wenn auch die Handy-Regel oben gilt. */
+  @media (max-height: 680px) {
+    .seite:has(> .hauptmenue) { padding-top: 10px; padding-bottom: 8px; }
+    .seite:has(> .hauptmenue) .logo-kachel, .seite:has(> .hauptmenue) .nutzer-chip .initiale { width: 40px; height: 40px; }
+    .seite:has(.hauptmenue) > .seitenkopf { row-gap: 2px; margin-bottom: 8px; }
+    .gruss-hallo { font-size: 1.1rem; }
+    .seite:has(.hauptmenue) > .seitenkopf h1 { font-size: 1.6rem; }
+    .hauptmenue .panel { padding: 10px 10px 12px; }
+    .hauptmenue .panel h2 { font-size: 1.05rem; margin-bottom: 8px; }
+    .hauptmenue .panel h2 .symbol-kasten { width: 28px; height: 28px; }
+    .hauptmenue .panel + .panel { margin-top: 10px; }
+    .hauptmenue .zahl-karte { padding: 7px 9px; gap: 4px 8px; }
+    /* Outfits-Karte wie die Karten darüber (Symbol und Zahl nebeneinander), Avatar-Kachel gleich hoch */
+    .hauptmenue .garderobe-reihe .zahl-karte { grid-template-columns: auto 1fr; justify-content: stretch; }
+    .hauptmenue .garderobe-reihe .zahl-karte .rund { width: 28px; height: 28px; }
+    .hauptmenue .avatar-kachel { min-height: 0; }
+  }
 
   /* Hauptaktion als runder Plus-Knopf unten rechts über der Tab-Leiste */
   .werkzeugleiste .plus-knopf {

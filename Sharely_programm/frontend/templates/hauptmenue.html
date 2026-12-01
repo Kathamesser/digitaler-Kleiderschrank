@@ -6,8 +6,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sharely – Hauptmenü</title>
-  <link rel="stylesheet" href="../static/css/stil.css?v=7">
-  <script src="../static/js/gemeinsam.js?v=3"></script>
+  <link rel="stylesheet" href="../static/css/stil.css?v=8">
+  <script src="../static/js/gemeinsam.js?v=4"></script>
   <script src="../static/js/beispieldaten.js?v=2"></script>
 </head>
 <body>
@@ -63,23 +63,32 @@
   // So funktioniert diese Seite (Hauptmenü): Kopfzeile mit „Hallo …!“, Kacheln zu allen Bereichen
   // und oben vier Zahlen (eigene Teile, Wunschartikel, verliehen, geliehen), die aus der
   // Kleidungsliste des Backends gezählt werden.
-  seitenkopf((nutzer) => `Hallo ${nutzer.nutzername}!`);
+  // „Hallo“ und Name als zwei Teile: Am Desktop stehen sie nebeneinander („Hallo Katha!“),
+  // auf dem Handy macht stil.css daraus zwei Zeilen (.gruss-hallo, .gruss-name).
+  // textContent statt innerHTML, damit ein Name nie als HTML gelesen wird.
+  seitenkopf((nutzer) => {
+    const hallo = Object.assign(document.createElement("span"), { className: "gruss-hallo", textContent: "Hallo" });
+    const name = Object.assign(document.createElement("span"), { className: "gruss-name", textContent: `${nutzer.nutzername}!` });
+    const teile = document.createDocumentFragment();
+    teile.append(hallo, " ", name);
+    return teile;
+  });
 
-  // Nur auf dem Handy: „Hallo …!“ steht unter Logo und Profilbild in nur einer Zeile.
-  // Ist der Name zu lang dafür, wird die Schrift Schritt für Schritt kleiner, bis alles passt –
+  // Nur auf dem Handy: Der Name steht in seiner Zeile immer einzeilig.
+  // Ist er zu lang dafür, wird die Schrift Schritt für Schritt kleiner, bis alles passt –
   // höchstens bis zur Mindestgröße; was dann noch zu lang ist, schneidet stil.css mit „…“ ab.
   const HANDY = window.matchMedia("(max-width: 767px)");
   function begruessungEinpassen() {
-    const h1 = document.querySelector(".seitenkopf h1");
-    if (!h1) return;
-    h1.style.fontSize = ""; // erst zurück auf die Größe aus stil.css
+    const name = document.querySelector(".seitenkopf .gruss-name");
+    if (!name) return; // Name noch nicht geladen
+    name.style.fontSize = ""; // erst zurück auf die Größe aus stil.css
     if (!HANDY.matches) return; // Desktop/Tablet: nichts tun
-    let groesse = parseFloat(getComputedStyle(h1).fontSize); // in Pixeln
+    let groesse = parseFloat(getComputedStyle(name).fontSize); // in Pixeln
     const MINDESTENS = 14;
-    // scrollWidth = Breite des ganzen Textes, clientWidth = Platz, den die Überschrift hat
-    while (h1.scrollWidth > h1.clientWidth && groesse > MINDESTENS) {
+    // scrollWidth = Breite des ganzen Namens, clientWidth = Platz, den die Zeile hat
+    while (name.scrollWidth > name.clientWidth && groesse > MINDESTENS) {
       groesse -= 1;
-      h1.style.fontSize = groesse + "px";
+      name.style.fontSize = groesse + "px";
     }
   }
   // Der Name kommt erst vom Backend: neu einpassen, sobald sich der Text ändert, und bei

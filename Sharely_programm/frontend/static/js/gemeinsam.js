@@ -179,7 +179,7 @@ function genitiv(name) {
 }
 
 /** Kopfzeile wie in den Mockups: Logo mit SHARELY links, Seitentitel mittig, Nutzer rechts.
- *  titel: Text oder Funktion (nutzer) => Text, z. B. für „Hallo …!“.
+ *  titel: Text oder Funktion (nutzer) => Text oder Node, z. B. für „Hallo …!“.
  *  Lädt den Nutzer; ohne Anmeldung geht es damit auf jeder inneren Seite zur Anmeldung. */
 function seitenkopf(titel) {
   // Die Kopfzeile als HTML-Text bauen und ganz oben in <main> einsetzen
@@ -198,7 +198,12 @@ function seitenkopf(titel) {
   // Sobald das Profil vom Backend da ist: Name und Profilbild rechts oben eintragen
   ich()
     .then((nutzer) => {
-      if (typeof titel === "function") kopf.querySelector("h1").textContent = titel(nutzer);
+      if (typeof titel === "function") {
+        // Die Funktion darf Text liefern oder fertige Elemente (Node), z. B. „Hallo“ und Name getrennt
+        const inhalt = titel(nutzer);
+        if (inhalt instanceof Node) kopf.querySelector("h1").replaceChildren(inhalt);
+        else kopf.querySelector("h1").textContent = inhalt;
+      }
       kopf.querySelector(".name").textContent = nutzer.nutzername;
       return profilbildEinsetzen(kopf.querySelector(".initiale"), nutzer.profilbild_url);
     })
