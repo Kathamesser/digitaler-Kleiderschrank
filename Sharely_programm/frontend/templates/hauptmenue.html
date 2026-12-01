@@ -1,12 +1,12 @@
 <!doctype html>
-<!-- Mockup „Desktop · Hauptmenü – Variante 2 (mit Garderobe)“. Zahlen im Kleiderschrank live aus GET /api/kleidung;
-     Outfits, Nachrichten und Angebote haben noch kein Backend (Zahl bei Nachrichten aus beispieldaten.js). -->
+<!-- Mockup „Desktop · Hauptmenü – Variante 2 (mit Garderobe)“. Zahlen im Kleiderschrank live aus GET /api/kleidung,
+     Zahl der Outfits aus GET /api/outfits; Nachrichten und Angebote haben noch kein Backend (Zahl bei Nachrichten aus beispieldaten.js). -->
 <html lang="de">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sharely – Hauptmenü</title>
-  <link rel="stylesheet" href="../static/css/stil.css?v=20">
+  <link rel="stylesheet" href="../static/css/stil.css?v=22">
   <script src="../static/js/gemeinsam.js?v=5"></script>
   <script src="../static/js/beispieldaten.js?v=2"></script>
 </head>
@@ -30,7 +30,7 @@
         <h2><span class="symbol-kasten" data-symbol="buegel"></span>Meine Garderobe</h2>
         <div class="garderobe-reihe">
           <a class="avatar-kachel" href="avatar-konfigurator.html" title="Avatar einstellen"><span><span data-symbol="person"></span>Avatar</span></a>
-          <a class="zahl-karte" href="outfits.html"><span class="rund ton-gelb" data-symbol="buegel"></span><b>0</b><span>Gespeicherte Outfits</span></a>
+          <a class="zahl-karte" href="outfits.html"><span class="rund ton-gelb" data-symbol="buegel"></span><b id="z-outfits">–</b><span>Gespeicherte Outfits</span></a>
         </div>
       </section>
     </div>
@@ -116,6 +116,11 @@
       document.getElementById("z-geliehen").textContent = zaehle((k) => k.status === "geliehen");
     })
     .catch((fehler) => zeigeMeldung(document.getElementById("meldung"), fehler.message, "fehler"));
+
+  // Zahl der gespeicherten Outfits (Garderobe); einen Fehler meldet schon die Anfrage darüber
+  holeJson("/outfits")
+    .then((liste) => { document.getElementById("z-outfits").textContent = liste.length; })
+    .catch(() => {});
 </script>
 </body>
 </html>

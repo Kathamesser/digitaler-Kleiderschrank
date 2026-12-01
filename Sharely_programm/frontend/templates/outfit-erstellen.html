@@ -1,12 +1,12 @@
 <!doctype html>
 <!-- Mockups „Desktop · Outfit erstellen – Teile im Kleiderschrank auswählen“ und „Outfit speichern (Fenster)“.
-     Kleidungsstücke live aus GET /api/kleidung; Speichern geht noch nicht, weil das Backend-Modul outfits fehlt. -->
+     Kleidungsstücke live aus GET /api/kleidung; Speichern über POST /api/outfits (seit 01.12.2026). -->
 <html lang="de">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sharely – Outfit zusammenstellen</title>
-  <link rel="stylesheet" href="../static/css/stil.css?v=20">
+  <link rel="stylesheet" href="../static/css/stil.css?v=22">
   <script src="../static/js/gemeinsam.js?v=5"></script>
   <script src="../static/js/beispieldaten.js?v=2"></script>
 </head>
@@ -38,7 +38,7 @@
       <div class="auswahl-vorschau" id="vorschau"></div>
       <label><span class="titel">Name des Outfits</span><input type="text" name="name" maxlength="100" placeholder="z. B. Winterspaziergang"></label>
       <span class="titel">Kategorien</span>
-      <div class="pillen pillen-kasten" id="anlaesse"></div>
+      <div class="pillen pillen-kasten" id="anlaesse" title="Kommt mit dem Modul Kategorien"></div>
       <div id="speichern-meldung" class="meldung" role="status"></div>
     </div>
     <footer class="blatt-fuss">
@@ -52,13 +52,16 @@
   // So funktioniert diese Seite (Outfit zusammenstellen):
   // Alle eigenen Kleidungsstücke werden geladen und als Kacheln gezeigt. Ein Klick wählt ein Teil
   // aus oder ab (Häkchen). „Bestätigen“ öffnet ein Fenster mit Vorschau, Name und Kategorien.
-  // Gespeichert wird noch nicht, das Backend-Modul outfits fehlt.
+  // „Outfit speichern“ schickt das Outfit ans Backend (POST /api/outfits, seit 01.12.2026) und
+  // führt danach in die Garderobe. Kategorien sind noch gesperrt (kommen mit dem Modul Kategorien).
   seitenkopf("Outfit zusammenstellen");
   fussleiste([
     { text: "Abbrechen", symbol: "schliessen", href: "outfits.html", art: "knopf-rand" },
     { text: "Bestätigen", symbol: "ok", onclick: oeffneSpeichern },
   ]);
   pillen("anlaesse", "kategorie", Object.fromEntries(KATEGORIEN_VORGABE.map((k) => [k, k])), "checkbox");
+  // wie bei „Kleidungsstück hinzufügen“: Kategorien zeigen, aber noch nicht wählbar
+  for (const f of document.querySelectorAll('[name="kategorie"]')) f.disabled = true;
 
   const raster = document.getElementById("raster");
   const meldung = document.getElementById("meldung");
@@ -104,13 +107,28 @@
   }
   for (const el of fenster.querySelectorAll("[data-schliessen]")) el.onclick = (e) => { e.preventDefault(); fenster.close(); };
 
-  // Speichern im Fenster: Name ist Pflicht; gespeichert wird noch nicht (nur Meldung)
-  document.getElementById("formular").onsubmit = (e) => {
+  // Speichern im Fenster: Name ist Pflicht. Die ausgewählten Teile gehen in der Reihenfolge,
+  // in der sie im Schrank stehen, ans Backend. Danach geht es in die Garderobe (mit Bestätigung).
+  const speichernKnopf = document.querySelector('#formular [type="submit"]');
+  document.getElementById("formular").onsubmit = async (e) => {
     e.preventDefault();
     const name = e.target.name.value.trim();
     const ausgabe = document.getElementById("speichern-meldung");
     if (!name) return zeigeMeldung(ausgabe, "Bitte dem Outfit einen Namen geben.", "fehler");
-    zeigeMeldung(ausgabe, `„${name}“ mit ${gewaehlt.size} Teilen wäre jetzt gespeichert. Das Backend-Modul outfits fehlt noch.`, "ok");
+    speichernKnopf.disabled = true; // kein doppeltes Speichern durch zweimal Tippen
+    try {
+      const antwort = await api("/outfits", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, teile: alle.filter((k) => gewaehlt.has(k.id)).map((k) => k.id) }),
+      });
+      const inhalt = await antwort.json();
+      if (!antwort.ok) throw new Error(fehlerText(inhalt));
+      location.href = `outfits.html?neu=${encodeURIComponent(inhalt.name)}`;
+    } catch (fehler) {
+      zeigeMeldung(ausgabe, fehler.message, "fehler");
+      speichernKnopf.disabled = false;
+    }
   };
 
   // Start: eigene Kleidungsstücke vom Backend laden und anzeigen

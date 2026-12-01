@@ -17,6 +17,7 @@ from app.core.config import get_settings
 from app.core.sicherheit import TEST_NUTZER_ID
 from app.main import app
 from app.module.kleidung import repository
+from app.module.outfits import repository as outfits_repository
 from app.module.kleidung.schemas import Messpunkt
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 100
@@ -53,6 +54,13 @@ def client(monkeypatch, tmp_path, als_test_nutzer):
         del speicher[kleidungsstueck_id]
         return True
 
+    # Beim Löschen eines Teils räumt kleidung die Outfits auf; hier nur mitschreiben, welches Teil
+    entfernt_aus_outfits: list[str] = []
+
+    async def teil_entfernen(kleidungsstueck_id, nutzer_id):
+        entfernt_aus_outfits.append(kleidungsstueck_id)
+
+    monkeypatch.setattr(outfits_repository, "teil_entfernen", teil_entfernen)
     monkeypatch.setattr(repository, "loeschen", loeschen)
     monkeypatch.setattr(repository, "aendern", aendern)
     monkeypatch.setattr(repository, "anlegen", anlegen)

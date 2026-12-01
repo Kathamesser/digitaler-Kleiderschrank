@@ -15,6 +15,7 @@ from datetime import datetime, time, timezone
 from app.core import bildspeicher
 from app.core.config import get_settings
 from app.module.kleidung import repository
+from app.module.outfits import repository as outfits_repository
 from app.module.kleidung.schemas import KleidungsstueckAntwort, KleidungsstueckNeu
 
 
@@ -198,6 +199,8 @@ async def loeschen(kleidungsstueck_id: str, nutzer_id: str) -> None:
     """Kleidungsstück löschen (Wunsch Katha, 24.11.2026): erst den Eintrag in der Datenbank,
     dann das Foto im Bildspeicher (Datenschutz: keine verwaisten Bilder).
 
+    Das Teil verschwindet auch aus allen Outfits (seit 01.12.2026, Modul outfits).
+
     Nicht erlaubt bei Teilen, die gerade verliehen oder über einen Leihvorgang geliehen sind:
     Sonst zeigte der Leihvorgang auf ein Teil, das es nicht mehr gibt. Erst zurückgeben, dann löschen."""
     # Gibt es das Teil, und gehört es diesem Nutzer?
@@ -209,6 +212,8 @@ async def loeschen(kleidungsstueck_id: str, nutzer_id: str) -> None:
     # Zuerst der Eintrag: Klappt das nicht, bleibt das Foto erhalten und nichts ist halb gelöscht
     if not await repository.loeschen(kleidungsstueck_id, nutzer_id):
         raise NichtGefunden()  # in der Zwischenzeit schon gelöscht
+    # Aus allen Outfits nehmen; ein Outfit, das nur noch aus diesem Teil bestand, verschwindet mit
+    await outfits_repository.teil_entfernen(kleidungsstueck_id, nutzer_id)
     await bildspeicher.loeschen(teil["bild_pfad"])
 
 

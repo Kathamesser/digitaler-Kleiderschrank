@@ -139,7 +139,7 @@ Die User Storys stammen aus dem GitHub-Kanban-Board und stehen vollständig mit 
 | 1 | Kleiderschrank-Übersicht | vom Team | Liste und Detail im Backend, Schrankseite mit Suche und Filter im Prototyp |
 | 2 | Kleiderschrank mit Freunden teilen | vom Team | offen; ob umgesetzt wird, ist offene ERM-Frage |
 | 3 | Kleidungssimulation (Avatar) | vom Team | Avatar-Rohling fertig, Editor folgt |
-| 4 | Kleidungsstücke/Outfits kennzeichnen (Herz) | vom Team | Favorit am Kleidungsstück umgesetzt, Outfits offen |
+| 4 | Kleidungsstücke/Outfits kennzeichnen (Herz) | vom Team | Favorit an Kleidungsstück und Outfit umgesetzt (Outfit seit 01.12.2026) |
 | 5 | Nach Kategorie filtern | Vorschlag Claude | Filter im Prototyp (im Browser) |
 | 6 | Login/Logout | Vorschlag Claude | **umgesetzt** (27.10.2026): Registrierung, Login, Logout |
 | 7 | Passwort zurücksetzen | Vorschlag Claude | offen |
@@ -365,6 +365,24 @@ Fertig: GLB-Rohling, Regler-Zuordnung, Figur-Datenmodell, Zentimeter-Messung. N�
 - **Test-Nutzer:** Der Platzhalter-Nutzer aus dem Einrichtungsskript kann sich nicht anmelden, weil sein Passwort-Hash kein Argon2-Hash ist. Was bisher unter ihm gespeichert wurde, ist in der App nicht mehr zu sehen. Ob er samt Daten gelöscht wird, entscheidet das Team (siehe 11.1). Am 01.12.2026 hat das Team ihn abgeschafft: Das Einrichtungsskript legt ihn nicht mehr an und meldet Reste, zum Testen gibt es normale Konten über „Registrieren“.
 - **Noch offen:** Passwort zurücksetzen (US 7, braucht E-Mail-Versand), Passwort ändern, Konto löschen, Begrenzung der Anmeldeversuche.
 
+
+### 6.6 Outfits speichern und in der Garderobe anzeigen (01.12.2026, Katha)
+
+| Endpunkt | Zweck |
+|---|---|
+| `POST /api/outfits` | Outfit aus mindestens zwei eigenen Kleidungsstücken speichern (Name Pflicht) |
+| `GET /api/outfits` | alle eigenen Outfits, neueste zuerst |
+| `GET /api/outfits/{id}` | ein Outfit |
+| `PATCH /api/outfits/{id}/favorit` | Herz setzen |
+| `DELETE /api/outfits/{id}` | Outfit löschen, die Kleidungsstücke bleiben |
+
+- **Modul `outfits`** nach demselben Aufbau wie `kleidung` (router → service → repository, dazu schemas). Gespeichert wird nach der Prüfregel der Collection `outfits` aus dem ERM: Name, Favorit, Privat, Kategorien (vorbereitet) und die Teile als Liste von Verweisen mit Position, also in der gewählten Reihenfolge.
+- **Sicherheit:** Beim Anlegen prüft der Service jedes Teil gegen den Schrank des Nutzers. Fremde oder unbekannte Teile ergeben 422, damit niemand fremde Kleidungsstücke in sein Outfit holen kann. Jede Datenbankabfrage enthält die `nutzer_id`.
+- **Gelöschte Kleidungsstücke:** Wird ein Teil gelöscht, nimmt `kleidung` es aus allen Outfits heraus. Ein Outfit, das nur noch aus diesem Teil bestand, wird mitgelöscht, weil die Prüfregel mindestens ein Teil verlangt (erst die leeren Outfits löschen, dann das Teil aus den übrigen entfernen).
+- **Frontend:** „Outfit speichern“ schickt das Outfit ans Backend und führt mit einer Bestätigung in die Garderobe. Die Garderobe (`outfits.html`) zeigt statt der Beispieldaten die echten Outfits mit den Fotos der Teile (bis zu vier je Karte, bei mehr „+n“), Herz und Löschen gehen ans Backend, jedes Teil im Detailfenster führt zu seiner Detailansicht. Die Startseite zeigt die echte Zahl der Outfits.
+- **Noch offen:** Outfit bearbeiten, Kategorien (kommen mit dem Modul Kategorien, bis dahin wie beim Kleidungsstück gesperrt), Privat beim Anlegen wählen, Outfits der Freunde (`freund-garderobe.html` nutzt weiter Beispieldaten, das Modul `freunde` hat noch kein Backend).
+- **Geprüft:** 11 neue Tests (`tests/test_outfits.py`), alle 135 Tests grün; dazu ein Durchlauf gegen die echte Datenbank mit einem Wegwerf-Konto (anlegen, Favorit, fremdes Teil abgelehnt, Kleidungsstück löschen räumt die Outfits auf), danach Konto und Daten entfernt.
+
 ---
 
 ## 7. Qualitätssicherung
@@ -465,6 +483,7 @@ Chronologisch, mit Begründung. Quelle ist jeweils das genannte Dokument bzw. da
 | 27.10.2026 | Hosting über Railway, Datenbank bleibt Atlas (am 17.11.2026 bestätigt; Code-Anpassung: Backend liefert die Seiten selbst aus) | bisherige Arbeit ohne Neubau übertragbar, Bilder zentral, Deployment aus GitHub | Team | `BRAIN.md` |
 | 24.11.2026 | Bilder in einen Railway Storage Bucket statt in lokale Ordner bzw. das Volume (`app/core/bildspeicher.py`; alte Bilder bewusst nicht übernommen, Bucket ist die Vorgabe) | alle teilen eine Datenbank, also brauchen alle dieselben Bilder; Bilder weiter nicht in der Datenbank | Christian | `backend/README.md` Abschnitt „Bilder“ |
 | 01.12.2026 | Platzhalter-Test-Nutzer abgeschafft; `--stammdaten` legt ihn nicht mehr an, das Skript meldet Reste, Wegräumen per Hand | Seit Registrierung und Login kann sich niemand als Test-Nutzer anmelden; zum Testen dienen normale Konten | Team (Manuel, Katha, Christian) | `BRAIN.md`, `Sharely_programm/backend/README.md` |
+| 01.12.2026 | Outfits speichern: Teile als Verweise mit Position, mindestens zwei eigene Teile; ein gelöschtes Kleidungsstück verschwindet aus allen Outfits, leer gewordene Outfits werden mitgelöscht | Prüfregel verlangt mindestens ein Teil, keine Verweise auf gelöschte Teile, Reihenfolge bleibt wie gewählt | Katha | `app/module/outfits/`, Abschnitt 6.6 |
 
 ---
 

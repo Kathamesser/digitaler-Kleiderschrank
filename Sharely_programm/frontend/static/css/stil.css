@@ -347,6 +347,8 @@ textarea { resize: vertical; min-height: 90px; }
 .blatt-kopf { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 14px; background: var(--flaeche); padding: 34px 44px 14px; }
 .blatt-kopf h2 { font-size: 2.2rem; flex: 1; display: flex; align-items: center; gap: 16px; }
 .blatt-kopf h2 svg { color: var(--primaer); width: 28px; height: 28px; }
+/* Lange Titel (z. B. Outfit-Namen) brechen um, statt das ✕ aus dem Fenster zu schieben */
+#d-titel { display: block; min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
 .blatt-inhalt { padding: 0 44px 24px; }
 .blatt-fuss {
   position: sticky; bottom: 0; display: grid; grid-template-columns: 1fr 2fr; gap: 18px;
@@ -986,6 +988,9 @@ a.menue-zeile { text-decoration: none; }
   .outfit-teile > div { aspect-ratio: 1; font-size: .72rem; gap: 4px; text-align: center; padding: 2px; }
   .outfit-teile > div > svg { width: 22px; height: 22px; }
   .outfit-teile > div .abzeichen { width: 28px; height: 28px; top: -4px; right: -4px; }
+  /* Mit Foto schneidet die Kachel ab, was übersteht: Herz deshalb innen in die Ecke */
+  .outfit-teile > div.mit-bild .abzeichen { top: 3px; right: 3px; }
+  .mehr-teile { font-size: 1rem; }
   .outfits-bereich .avatar-panel { grid-template-columns: 90px minmax(0, 1fr); column-gap: 12px; }
   .avatar-panel .avatar-buehne { height: 130px; }
   .avatar-panel header h2 { font-size: 1.1rem; }
@@ -1174,6 +1179,16 @@ a.menue-zeile { text-decoration: none; }
   background: none; font: inherit; color: inherit; text-align: left;
 }
 .teile-liste button { cursor: pointer; }
+.teile-liste a { text-decoration: none; }
+/* Echte Fotos in den Outfit-Kacheln (seit 01.12.2026): Bild füllt die Kachel, Herz und „+n“ liegen darüber */
+.outfit-teile > div.mit-bild, .outfit-gross > div.mit-bild { overflow: hidden; padding: 0; }
+.outfit-teile > div.mit-bild > img, .outfit-gross > div.mit-bild > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.outfit-gross > div { position: relative; }
+.outfit-teile .abzeichen, .mehr-teile { z-index: 1; }
+.mehr-teile {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  background: rgba(44, 58, 94, .55); color: var(--auf-dunkel); font-size: 1.4rem; font-weight: 700;
+}
 .teile-liste strong { display: block; font-weight: 500; font-size: 1.1rem; }
 .teile-liste small { color: var(--text-leise); }
 .teile-liste .rechts { margin-left: auto; display: flex; align-items: center; gap: 14px; }

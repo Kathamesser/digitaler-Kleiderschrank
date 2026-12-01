@@ -1,12 +1,13 @@
 <!doctype html>
 <!-- Mockups „Desktop · Outfits“, „Outfit – Detailansicht (Overlay)“ und „Outfits filtern (Overlay)“.
-     Beispieldaten: Das Modul outfits hat noch kein Backend. Leeren Zustand ansehen: outfits.html?leer -->
+     Seit 01.12.2026 live am Backend: GET /api/outfits (Outfits) und GET /api/kleidung (Fotos und Namen der Teile),
+     Herz über PATCH /api/outfits/{id}/favorit, Löschen über DELETE /api/outfits/{id}. -->
 <html lang="de">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sharely – Outfits</title>
-  <link rel="stylesheet" href="../static/css/stil.css?v=20">
+  <link rel="stylesheet" href="../static/css/stil.css?v=22">
   <script src="../static/js/gemeinsam.js?v=5"></script>
   <script src="../static/js/beispieldaten.js?v=2"></script>
 </head>
@@ -29,7 +30,6 @@
 
   <div class="outfits-bereich inhalt-wachsen">
     <div>
-      <div class="hinweis">Beispieldaten: Outfits werden noch nicht gespeichert (Backend-Modul outfits fehlt).</div>
       <div id="meldung" class="meldung" role="status"></div>
       <div class="raster" id="raster" style="grid-template-columns: repeat(auto-fill, minmax(250px, 1fr))"></div>
       <div class="leer" id="leer" hidden>
@@ -80,7 +80,7 @@
           <button type="button" class="knopf-dunkel" disabled title="Kommt mit dem 3D-Avatar"><span data-symbol="anprobieren"></span> Kleidung anprobieren</button>
           <div class="zeile">
             <button type="button" class="knopf-gefahr" id="d-loeschen"><span data-symbol="muell"></span> Löschen</button>
-            <button type="button" class="knopf" disabled title="Kommt noch: Modul outfits fehlt"><span data-symbol="stift"></span> Bearbeiten</button>
+            <button type="button" class="knopf" disabled title="Kommt noch"><span data-symbol="stift"></span> Bearbeiten</button>
           </div>
         </div>
       </div>
@@ -103,7 +103,7 @@
       <div class="zeile" style="gap: 22px">
         <div>
           <div class="filter-titel"><span class="titel">Kategorie</span><small data-zaehler="kategorie" data-leer="mehrere"></small></div>
-          <div class="auswahlliste" id="f-kategorie"></div>
+          <div class="auswahlliste" id="f-kategorie" title="Kommt mit dem Modul Kategorien"></div>
         </div>
         <div>
           <div class="filter-titel"><span class="titel">Kleidungsstück</span><small data-zaehler="teil" data-leer="mehrere"></small></div>
@@ -120,10 +120,10 @@
 
 <script>
   // So funktioniert diese Seite (Garderobe, Meine Outfits):
-  // Links der eigene Avatar, rechts die Outfits als Karten mit Suche und Filter (Name, Kategorie,
-  // enthaltenes Teil). Ein Klick öffnet die Outfit-Details mit Herz (Favorit) und Löschen.
-  // Die Outfits sind noch Beispieldaten, das Backend-Modul outfits fehlt; ?leer in der Adresse
-  // zeigt zum Ausprobieren den Zustand ohne Outfits.
+  // Links der eigene Avatar, rechts die eigenen Outfits als Karten mit Suche und Filter (Name,
+  // enthaltenes Teil; Kategorie kommt mit dem Modul Kategorien). Ein Klick öffnet die
+  // Outfit-Details mit Herz (Favorit) und Löschen. Seit 01.12.2026 echte Daten vom Backend:
+  // die Outfits aus GET /api/outfits, Fotos und Namen der Teile aus GET /api/kleidung.
   seitenkopf("Meine Outfits");
   fussleiste([
     { text: "Hauptmenü", symbol: "haus", href: "hauptmenue.html" },
@@ -131,39 +131,44 @@
   ]);
   ich().then((nutzer) => { document.getElementById("avatar-name").textContent = nutzer.nutzername; }).catch(() => {});
 
-  // Beispiele wie im Mockup; Kategorien statt Anlass (Anlass geht laut ERM vom 20.10.2026 in den Kategorien auf).
-  // Teil: [Name, Pastellton, Kleidungsart]
-  const BEISPIELE = [
-    { name: "Business Look", kategorien: ["Business", "Lieblingsteile"], favorit: true, privat: false, teile: [["Bluse", "ton-minze", "tops"], ["Chino", "ton-beige", "hosen"], ["Handtasche", "ton-tuerkis", "accessoires"], ["Stiefel", "ton-gelb", "schuhe"]] },
-    { name: "Wochenende", kategorien: ["Freizeit"], favorit: false, privat: false, teile: [["T-Shirt", "ton-tuerkis", "tops"], ["Jeans", "ton-beige", "hosen"], ["Sneaker", "ton-rosa", "schuhe"], ["Lederjacke", "ton-gelb", "jacken"]] },
-    { name: "Winter Outfit", kategorien: ["Freizeit", "Winterkleidung"], favorit: false, privat: false, teile: [["Wintermantel", "ton-rosa", "jacken"], ["Pullover", "ton-gelb", "pullover"], ["Schal", "ton-tuerkis", "accessoires"], ["Stiefel", "ton-gelb", "schuhe"]] },
-    { name: "Date Night", kategorien: ["Abend"], favorit: true, privat: true, teile: [["Jumpsuit", "ton-rosa", "einteiler"], ["Lederjacke", "ton-gelb", "jacken"], ["Handtasche", "ton-minze", "accessoires"], ["Stiefel", "ton-beige", "schuhe"]] },
-    { name: "Sommerabend", kategorien: ["Abend", "Sommerkleidung"], favorit: false, privat: false, teile: [["Sommerkleid", "ton-tuerkis", "kleider"], ["Sandalen", "ton-minze", "schuhe"], ["Handtasche", "ton-beige", "accessoires"], ["Bluse", "ton-rosa", "tops"]] },
-    { name: "Sporttag", kategorien: ["Sport"], favorit: false, privat: false, teile: [["Hoodie", "ton-beige", "pullover"], ["T-Shirt", "ton-tuerkis", "tops"], ["Chino", "ton-minze", "hosen"], ["Sneaker", "ton-rosa", "schuhe"]] },
-  ];
-  const outfits = new URLSearchParams(location.search).has("leer") ? [] : BEISPIELE;
+  let outfits = [];          // eigene Outfits vom Backend, neueste zuerst
+  const schrank = new Map(); // id → Kleidungsstück, damit die Outfits Foto und Namen ihrer Teile zeigen können
   const meldung = document.getElementById("meldung");
 
-  // Karte für ein Outfit: oben die Teile als kleine Kacheln, unten Name und Kategorien
+  // Kleidungsstücke eines Outfits in der gespeicherten Reihenfolge. Teile, die es nicht mehr gibt,
+  // fallen weg (das Backend nimmt gelöschte Teile ohnehin aus den Outfits).
+  const teileVon = (o) => o.teile.map((t) => schrank.get(t.kleidungsstueck_id)).filter(Boolean);
+
+  // Kachel mit dem Foto eines Teils; klappt das Bild nicht, Bügel-Symbol und Name wie bisher
+  function teilKachel(k) {
+    const kachel = document.createElement("div");
+    kachel.className = `${tonVon(k.id)} mit-bild`;
+    const img = Object.assign(document.createElement("img"), { src: bildUrl(k), alt: titelVon(k), loading: "lazy" });
+    img.onerror = () => { kachel.classList.remove("mit-bild"); kachel.innerHTML = SYMBOL.buegel; kachel.append(titelVon(k)); };
+    kachel.append(img);
+    return kachel;
+  }
+
+  // Karte für ein Outfit: oben bis zu vier Teile als Kacheln (bei mehr steht „+n“ auf der vierten),
+  // unten Name und Anzahl der Teile
   function outfitKarte(o) {
     const karte = document.createElement("button");
     karte.type = "button";
     karte.className = "outfit-karte klickbar";
     const teile = document.createElement("div");
     teile.className = "outfit-teile";
-    o.teile.forEach(([name, ton], i) => {
-      const teil = document.createElement("div");
-      teil.className = ton;
-      teil.innerHTML = SYMBOL.buegel;
-      teil.append(name);
-      if (i === 1) teil.insertAdjacentHTML("beforeend", `<span class="abzeichen rechts">${o.favorit ? SYMBOL.herzVoll : SYMBOL.herz}</span>`);
-      teile.append(teil);
+    const liste = teileVon(o);
+    liste.slice(0, 4).forEach((k, i) => {
+      const kachel = teilKachel(k);
+      if (i === 1) kachel.insertAdjacentHTML("beforeend", `<span class="abzeichen rechts">${o.favorit ? SYMBOL.herzVoll : SYMBOL.herz}</span>`);
+      if (i === 3 && liste.length > 4) kachel.insertAdjacentHTML("beforeend", `<span class="mehr-teile">+${liste.length - 4}</span>`);
+      teile.append(kachel);
     });
     const fuss = document.createElement("div");
     fuss.className = "outfit-fuss";
     fuss.innerHTML = "<strong></strong><small></small>";
     fuss.querySelector("strong").textContent = o.name;
-    fuss.querySelector("small").textContent = `${o.kategorien[0]} · ${o.teile.length} Teile`;
+    fuss.querySelector("small").textContent = liste.length === 1 ? "1 Teil" : `${liste.length} Teile`;
     karte.append(teile, fuss);
     karte.onclick = () => zeigeDetail(o);
     return karte;
@@ -178,21 +183,27 @@
   const alles = document.getElementById("alles");
   fensterVerdrahten(blatt);
 
-  /** Checkbox-Liste wie im Filter des Kleiderschranks; werte: [[wert, Beschriftung, Ton]] */
-  function auswahlliste(ziel, name, werte) {
+  /** Checkbox-Liste wie im Filter des Kleiderschranks; werte: [[wert, Beschriftung, Ton, Kleidungsart]] */
+  function auswahlliste(ziel, name, werte, gesperrt = false) {
+    document.getElementById(ziel).replaceChildren();
     for (const [wert, text, ton, art] of werte) {
       const label = document.createElement("label");
       label.innerHTML = `<input type="checkbox" name="${name}">${ton ? `<span class="mini-kachel ${ton}">${SYMBOL.buegel}</span>` : ""}<span><span class="text"></span>${art ? '<small class="leise" style="display: block"></small>' : ""}</span>`;
       label.querySelector("input").value = wert;
+      label.querySelector("input").disabled = gesperrt;
       label.querySelector(".text").textContent = text;
       if (art) label.querySelector("small").textContent = KLEIDUNGSARTEN[art];
       document.getElementById(ziel).append(label);
     }
   }
-  auswahlliste("f-kategorie", "kategorie", KATEGORIEN_VORGABE.map((k) => [k, k]));
-  // Kleidungsstücke, die in Outfits vorkommen (später: alle Teile aus dem eigenen Schrank)
-  const teileImOutfit = new Map(outfits.flatMap((o) => o.teile).map(([name, ton, art]) => [name, [name, name, ton, art]]));
-  auswahlliste("f-teil", "teil", [...teileImOutfit.values()]);
+  // Kategorien zeigen, aber noch nicht wählbar (kommen mit dem Modul Kategorien, wie beim Kleidungsstück)
+  auswahlliste("f-kategorie", "kategorie", KATEGORIEN_VORGABE.map((k) => [k, k]), true);
+  // Kleidungsstücke, die in mindestens einem Outfit vorkommen (nach dem Laden neu gefüllt)
+  function teileFilterFuellen() {
+    const imOutfit = new Map();
+    for (const o of outfits) for (const k of teileVon(o)) imOutfit.set(k.id, [k.id, titelVon(k), tonVon(k.id), k.kleidungsart]);
+    auswahlliste("f-teil", "teil", [...imOutfit.values()]);
+  }
 
   // Was ist im Filter gerade eingegeben bzw. angekreuzt?
   function kriterien() {
@@ -200,10 +211,9 @@
     return { name: (daten.get("name") || "").trim().toLowerCase(), kategorie: daten.getAll("kategorie"), teil: daten.getAll("teil") };
   }
   const anzahlAktiv = (f) => Boolean(f.name) + Boolean(f.kategorie.length) + Boolean(f.teil.length);
-  // Innerhalb einer Liste reicht ein Treffer (oder), zwischen Name, Kategorie und Teil müssen alle passen (und)
+  // Innerhalb einer Liste reicht ein Treffer (oder), zwischen Name und Teil müssen beide passen (und)
   const passtZuFilter = (o, f) => o.name.toLowerCase().includes(f.name)
-    && (!f.kategorie.length || f.kategorie.some((k) => o.kategorien.includes(k)))
-    && (!f.teil.length || f.teil.some((t) => o.teile.some(([name]) => name === t)));
+    && (!f.teil.length || f.teil.some((id) => o.teile.some((t) => t.kleidungsstueck_id === id)));
 
   filterknopf.onclick = () => blatt.showModal();
   formular.oninput = zeichne;
@@ -242,16 +252,38 @@
   // das Outfit, dessen Detailfenster gerade offen ist
   let offen = null;
 
-  // Herz im Detailfenster passend zum offenen Outfit zeigen.
-  // Achtung: gemeinsam.js hat eine gleichnamige Funktion herzZeigen(herz, favorit) für die Kacheln
-  // im Schrank; diese hier überdeckt sie auf dieser Seite. Das geht nur gut, solange die Outfits-Seite
-  // keine Kacheln mit anklickbarem Herz (favoritUmschalten) benutzt. Bei Gelegenheit umbenennen.
-  function herzZeigen() {
+  // Herz im Detailfenster passend zum offenen Outfit zeigen (eigener Name, damit herzZeigen()
+  // aus gemeinsam.js für die Kacheln im Schrank nicht überdeckt wird)
+  function detailHerzZeigen() {
     const herz = document.getElementById("d-herz");
     herz.innerHTML = offen.favorit ? SYMBOL.herzVoll : SYMBOL.herz;
     herz.setAttribute("aria-label", offen.favorit ? "Favorit entfernen" : "Als Favorit markieren");
   }
-  document.getElementById("d-herz").onclick = () => { offen.favorit = !offen.favorit; herzZeigen(); zeichne(); };
+  // Herz: sofort umschalten, dann speichern; klappt das nicht, zurück und Fehler zeigen
+  document.getElementById("d-herz").onclick = async () => {
+    const o = offen;
+    const herz = document.getElementById("d-herz");
+    if (herz.dataset.speichert) return; // Doppelklick, solange noch gespeichert wird
+    herz.dataset.speichert = "1";
+    o.favorit = !o.favorit;
+    detailHerzZeigen();
+    zeichne();
+    try {
+      const antwort = await api(`/outfits/${encodeURIComponent(o.id)}/favorit`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ favorit: o.favorit }),
+      });
+      if (!antwort.ok) throw new Error(fehlerText(await antwort.json()));
+    } catch (fehler) {
+      o.favorit = !o.favorit;
+      if (offen === o) detailHerzZeigen();
+      zeichne();
+      zeigeMeldung(meldung, fehler.message, "fehler");
+    } finally {
+      delete herz.dataset.speichert;
+    }
+  };
 
   // Eine Zeile „Name: Wert“ in die Tabelle des Detailfensters hängen (optional mit Symbol)
   function zeile(dl, name, inhalt, symbol) {
@@ -266,52 +298,66 @@
   // Detailfenster eines Outfits füllen und öffnen: große Kacheln, Eigenschaften, Liste der Teile
   function zeigeDetail(o) {
     offen = o;
+    const liste = teileVon(o);
     document.getElementById("d-titel").textContent = o.name;
-    herzZeigen();
-    document.getElementById("d-teile-gross").replaceChildren(...o.teile.map(([name, ton]) => {
-      const kachel = document.createElement("div");
-      kachel.className = ton;
-      kachel.innerHTML = SYMBOL.buegel;
-      kachel.append(name);
-      return kachel;
-    }));
+    detailHerzZeigen();
+    document.getElementById("d-teile-gross").replaceChildren(...liste.map(teilKachel));
 
     const dl = document.getElementById("d-eigenschaften");
     dl.replaceChildren();
     zeile(dl, "Name", [o.name]);
-    zeile(dl, "Kategorien", o.kategorien.map((k) => {
-      const p = Object.assign(document.createElement("span"), { className: "marke-pille etikett" });
-      p.innerHTML = SYMBOL.etikett;
-      p.append(k);
-      return p;
-    }));
-    // Privat am Outfit (ERM, entschieden von Manuel am 20.10.2026)
+    zeile(dl, "Erstellt", [new Date(o.erstellt_am).toLocaleDateString("de-DE")], "kalender");
+    // Privat am Outfit (ERM, entschieden von Manuel am 20.10.2026); ändern kommt mit „Bearbeiten“
     const schalter = document.createElement("span");
     schalter.className = "schalter";
     schalter.innerHTML = `<input type="checkbox" disabled aria-label="Privat" ${o.privat ? "checked" : ""}><span class="bahn"></span>`;
     zeile(dl, "Privat", [schalter, o.privat ? "Nur für dich sichtbar" : "Für Freunde sichtbar"], "schloss");
 
-    document.getElementById("d-teile").replaceChildren(...o.teile.map(([name, ton, art]) => {
+    // Jedes Teil führt zu seiner Detailansicht im Kleiderschrank
+    document.getElementById("d-teile").replaceChildren(...liste.map((k) => {
       const li = document.createElement("li");
-      // Später Link auf kleidungsstueck.html?id=…; die Beispiel-Teile haben keine ID
-      li.innerHTML = `<div><span class="mini-kachel ${ton}">${SYMBOL.buegel}</span><span><strong></strong><small></small></span><span class="rechts">${SYMBOL.weiter}</span></div>`;
-      li.querySelector("strong").textContent = name;
-      li.querySelector("small").textContent = KLEIDUNGSARTEN[art];
+      li.innerHTML = `<a><span class="mini-kachel ${tonVon(k.id)}">${SYMBOL.buegel}</span><span><strong></strong><small></small></span><span class="rechts">${SYMBOL.weiter}</span></a>`;
+      li.querySelector("a").href = `kleidungsstueck.html?id=${encodeURIComponent(k.id)}`;
+      li.querySelector("strong").textContent = titelVon(k);
+      li.querySelector("small").textContent = KLEIDUNGSARTEN[k.kleidungsart] || "";
       return li;
     }));
     detail.showModal();
   }
 
-  // Löschen: erst nachfragen (confirm zeigt ein Ja/Nein-Fenster), dann aus der Liste entfernen
-  document.getElementById("d-loeschen").onclick = () => {
-    if (!confirm(`Outfit „${offen.name}“ löschen? Die Kleidungsstücke bleiben im Schrank.`)) return;
-    outfits.splice(outfits.indexOf(offen), 1);
-    detail.close();
-    zeichne();
-    zeigeMeldung(meldung, `„${offen.name}“ gelöscht (nur in der Anzeige, das Backend-Modul outfits fehlt noch).`, "ok");
+  // Löschen: erst nachfragen (confirm zeigt ein Ja/Nein-Fenster), dann im Backend löschen
+  document.getElementById("d-loeschen").onclick = async () => {
+    const o = offen;
+    if (!confirm(`Outfit „${o.name}“ löschen? Die Kleidungsstücke bleiben im Schrank.`)) return;
+    try {
+      const antwort = await api(`/outfits/${encodeURIComponent(o.id)}`, { method: "DELETE" });
+      if (!antwort.ok) throw new Error(fehlerText(await antwort.json()));
+      outfits = outfits.filter((x) => x !== o);
+      detail.close();
+      teileFilterFuellen();
+      zeichne();
+      zeigeMeldung(meldung, `„${o.name}“ wurde gelöscht.`, "ok");
+    } catch (fehler) {
+      detail.close();
+      zeigeMeldung(meldung, fehler.message, "fehler");
+    }
   };
 
-  zeichne();
+  // Start: Outfits und Kleidungsstücke gleichzeitig laden (Promise.all wartet auf beide)
+  Promise.all([holeJson("/outfits"), holeJson("/kleidung")])
+    .then(([geladeneOutfits, kleidung]) => {
+      for (const k of kleidung) schrank.set(k.id, k);
+      outfits = geladeneOutfits;
+      teileFilterFuellen();
+      zeichne();
+      // Nach dem Speichern auf „Outfit zusammenstellen“ kommt man mit ?neu=<Name> hierher
+      const neu = new URLSearchParams(location.search).get("neu");
+      if (neu) {
+        zeigeMeldung(meldung, `„${neu}“ wurde in deiner Garderobe gespeichert.`, "ok");
+        history.replaceState(null, "", location.pathname); // ?neu= entfernen: beim Neuladen nicht noch einmal melden
+      }
+    })
+    .catch((fehler) => zeigeMeldung(meldung, fehler.message, "fehler"));
 </script>
 </body>
 </html>
