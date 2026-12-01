@@ -193,6 +193,13 @@ export const FUER_BEIDE = ["mann_hueftbetont"];
  */
 // Beispiel: Regler „Gewicht“ auf −40 → min_weight = 0,4 und max_weight = 0 (40 % in Richtung „schlanker“).
 export function morphWerte(regler, figurtyp, korrekturCm = 0) {
+  const werte = rohWerte(regler, figurtyp);
+  groesseAusgleichen(werte, korrekturCm);
+  return werte;
+}
+
+/** Morph-Werte direkt aus den Reglern, noch ohne Größenausgleich. */
+function rohWerte(regler, figurtyp) {
   const werte = {};
   for (const r of REGLER) {
     let v = Math.max(r.min, Math.min(r.max, regler[r.schluessel] || 0));
@@ -202,7 +209,6 @@ export function morphWerte(regler, figurtyp, korrekturCm = 0) {
   }
   for (const f of FIGURTYPEN) werte[f.target] = 0;
   if (figurtyp && figurtyp.typ) werte[`max_figur_${figurtyp.typ}`] = (figurtyp.staerke || 0) / 100;
-  groesseAusgleichen(werte, korrekturCm);
   return werte;
 }
 
@@ -215,14 +221,55 @@ export function morphWerte(regler, figurtyp, korrekturCm = 0) {
  */
 // Beispiel: weiblich (min_gender = 1) macht 7,0 cm kleiner → max_height = 7,0 / 72,3 ≈ 0,097 gleicht das aus.
 function groesseAusgleichen(werte, korrekturCm) {
-  let cm = werte.min_height * GROESSE_CM.min_height + werte.max_height * GROESSE_CM.max_height - korrekturCm;
+  const cm = groessenBedarf(werte) - korrekturCm;
+  // Bis 1,0 reicht im Editor immer, weil moeglicherBereich() widersprüchliche Einstellungen verhindert.
+  // 1,5 ist nur ein Sicherheitsnetz für alte Entwürfe oder Werte, die nicht über den Editor kamen.
+  werte.min_height = cm < 0 ? Math.min(1.5, cm / GROESSE_CM.min_height) : 0;
+  werte.max_height = cm > 0 ? Math.min(1.5, cm / GROESSE_CM.max_height) : 0;
+}
+
+/** Wie viele cm das height-Target liefern muss: Wirkung des Größenreglers minus alles, was andere Targets ändern. */
+function groessenBedarf(werte) {
+  let cm = werte.min_height * GROESSE_CM.min_height + werte.max_height * GROESSE_CM.max_height;
   for (const [t, wert] of Object.entries(werte)) {
     if (t !== "min_height" && t !== "max_height" && wert) cm -= wert * (GROESSE_CM[t] || 0);
   }
-  // Bis 1,5 statt 1: Bei sehr großer Figur und zugleich z. B. Körperhaltung ganz links braucht der Ausgleich mehr
-  // als das volle Target. Morph Targets wirken linear weiter, das sieht bis 1,5 unauffällig aus.
-  werte.min_height = cm < 0 ? Math.min(1.5, cm / GROESSE_CM.min_height) : 0;
-  werte.max_height = cm > 0 ? Math.min(1.5, cm / GROESSE_CM.max_height) : 0;
+  return cm;
+}
+
+/**
+ * Mögliche Grenze bei widersprüchlichen Einstellungen (Entscheidung Christian, 01.12.2026): Der Ausgleich kann
+ * höchstens das volle height-Target nutzen (−36,7 bis +72,3 cm). Verlangen die Regler zusammen mehr, etwa
+ * „sehr groß“ und zugleich Körperhaltung ganz links, geht ein Regler nur noch bis zur möglichen Grenze.
+ * Ein kleiner Rest (GRENZE_ANTEIL) bleibt für den nachgemessenen Ausgleich frei.
+ */
+const GRENZE_ANTEIL = 0.97;
+function machbar(regler, figurtyp) {
+  const cm = groessenBedarf(rohWerte(regler, figurtyp));
+  return cm >= GRENZE_ANTEIL * GROESSE_CM.min_height && cm <= GRENZE_ANTEIL * GROESSE_CM.max_height;
+}
+
+/** Ob ein Regler die Körpergröße beeinflusst (dann kann seine mögliche Spanne von den anderen abhängen). */
+export function wirktAufGroesse(r) {
+  return r.target === "height" || Math.abs(GROESSE_CM[`min_${r.target}`] || 0) >= 0.05
+    || Math.abs(GROESSE_CM[`max_${r.target}`] || 0) >= 0.05;
+}
+
+/**
+ * Bereich {min, max}, in dem sich Regler r bei den übrigen aktuellen Werten bewegen kann, ohne dass die Größe
+ * nicht mehr ausgeglichen werden kann. Gesucht wird vom aktuellen Wert aus in beide Richtungen.
+ * Ist schon der aktuelle Stand nicht machbar (alter Entwurf), gibt es keine Einschränkung.
+ */
+export function moeglicherBereich(regler, figurtyp, r) {
+  if (!wirktAufGroesse(r)) return { min: r.min, max: r.max };
+  const probe = { ...regler };
+  const geht = (v) => { probe[r.schluessel] = v; return machbar(probe, figurtyp); };
+  const jetzt = Math.max(r.min, Math.min(r.max, regler[r.schluessel] || 0));
+  if (!geht(jetzt)) return { min: r.min, max: r.max };
+  let min = jetzt, max = jetzt;
+  while (min > r.min && geht(min - 1)) min--;
+  while (max < r.max && geht(max + 1)) max++;
+  return { min, max };
 }
 
 /**

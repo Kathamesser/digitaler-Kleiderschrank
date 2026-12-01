@@ -11,6 +11,7 @@ import { AvatarAnsicht, MESSPUNKTE_URL } from "./avatar.js";
 import {
   GRUPPEN, REGLER, GESAMTUMFANG, FIGURTYPEN, FUER_BEIDE, REGLER_VERSION, morphWerte,
   GESCHLECHT_STUFEN, geschlechtStufe, groessenWirkungSetzen, figurUmrechnen, groesseDurchRegler,
+  moeglicherBereich, wirktAufGroesse,
 } from "./regler.js";
 
 // Bis es /api/figuren gibt, bleibt die Figur nur in diesem Browser (localStorage).
@@ -88,7 +89,8 @@ function reglerZeile({ schluessel, name, links, rechts, min, max, band }, beiAen
     cmFeld.addEventListener("change", () => zentimeterEingeben(schluessel, band, Number(cmFeld.value.replace(",", "."))));
     zeile.append(box);
   }
-  zeilen[schluessel] = { eingabe, wert: zeile.querySelector(".regler-wert"), ruecksetzen, cmFeld, min, max, links, rechts };
+  const regler = REGLER.find((x) => x.schluessel === schluessel); // fehlt bei Gesamtumfang und Stärke
+  zeilen[schluessel] = { eingabe, wert: zeile.querySelector(".regler-wert"), ruecksetzen, cmFeld, min, max, links, rechts, regler };
   return zeile;
 }
 
@@ -214,9 +216,15 @@ function figurtypenZeigen() {
 // ---------- Werte ändern ----------
 
 // Wert auf eine ganze Zahl runden und in die Grenzen des Reglers zwingen
+// Zusätzlich die mögliche Grenze bei widersprüchlichen Einstellungen (regler.js, moeglicherBereich):
+// Der Regler bleibt dann an der Grenze stehen statt bis zum Anschlag zu gehen.
 function begrenzt(schluessel, v) {
-  const { min, max } = zeilen[schluessel];
-  if (schluessel === "geschlecht") return geschlechtStufe(v);
+  const r = REGLER.find((x) => x.schluessel === schluessel);
+  const { min, max } = r ? moeglicherBereich(zustand.regler, zustand.figurtyp, r) : zeilen[schluessel];
+  if (schluessel === "geschlecht") {
+    const stufe = geschlechtStufe(v);
+    return stufe >= min && stufe <= max ? stufe : zustand.regler.geschlecht;
+  }
   return Math.max(min, Math.min(max, Math.round(v)));
 }
 
@@ -287,7 +295,13 @@ function aktualisieren() {
   ansicht.setzeMorphWerte(morphs());
   for (const [schluessel, z] of Object.entries(zeilen)) {
     if (z.auswahl) {
-      for (const k of z.auswahl) k.checked = Number(k.value) === zustand.regler[schluessel];
+      const r = REGLER.find((x) => x.schluessel === schluessel);
+      const bereich = moeglicherBereich(zustand.regler, zustand.figurtyp, r);
+      for (const k of z.auswahl) {
+        k.checked = Number(k.value) === zustand.regler[schluessel];
+        k.disabled = Number(k.value) < bereich.min || Number(k.value) > bereich.max;
+        k.parentElement.title = k.disabled ? "Geht mit den übrigen Einstellungen nicht (Körpergröße)" : "";
+      }
       continue;
     }
     const v = schluessel === "gesamtumfang" ? gesamtumfangVorher
@@ -295,6 +309,12 @@ function aktualisieren() {
       : zustand.regler[schluessel];
     z.eingabe.value = v;
     z.eingabe.style.setProperty("--wert", `${((v - z.min) / (z.max - z.min)) * 100}%`);
+    // Mögliche Grenze auf der Spur anzeigen: Bereiche außerhalb sind ausgegraut
+    const r = z.regler;
+    const frei = r && wirktAufGroesse(r) ? moeglicherBereich(zustand.regler, zustand.figurtyp, r) : { min: z.min, max: z.max };
+    z.eingabe.style.setProperty("--frei-links", `${((frei.min - z.min) / (z.max - z.min)) * 100}%`);
+    z.eingabe.style.setProperty("--frei-rechts", `${((frei.max - z.min) / (z.max - z.min)) * 100}%`);
+    z.eingabe.closest(".regler-zeile").classList.toggle("an-grenze", frei.min > z.min || frei.max < z.max);
     z.wert.textContent = wertText(schluessel, v, z);
     z.ruecksetzen.hidden = v === 0 || schluessel === "figurtyp_staerke";
   }
