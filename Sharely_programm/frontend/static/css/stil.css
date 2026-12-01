@@ -1286,6 +1286,13 @@ a.menue-zeile { text-decoration: none; }
 .konf-masse dd { margin: 0; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
 .konf-masse .leise { margin: 10px 0 0; font-size: .8rem; }
 
+/* Regler-Spalte als eigenes Scrollfenster, genau so hoch wie die Avatar-Karte: Auf- und Zuklappen
+   oder Scrollen in den Reglern bewegt die Seite nicht, der Avatar steht still (Wunsch Christian, 01.12.2026) */
+.konf-regler {
+  position: sticky; top: 16px; /* wie die Avatar-Karte; hält auch die versteckten Auswahlknöpfe der Figurtypen im Fenster */
+  height: calc(100vh - 32px); min-height: 420px; max-height: 900px; overflow-y: auto; overscroll-behavior: contain;
+  padding: 0 10px 0 4px; scrollbar-gutter: stable;
+}
 .konf-schnellstart { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 18px 0; }
 .konf-schnellstart .knopf-rand { padding: 8px 18px; font-size: .95rem; }
 .regler-bereich { background: var(--flaeche); border-radius: var(--rund); box-shadow: var(--schatten); margin-bottom: 14px; }
@@ -1331,7 +1338,7 @@ a.menue-zeile { text-decoration: none; }
 /* Tablet: Avatar bleibt wie am Desktop links stehen (sticky), nur die Spalten werden schmaler */
 @media (max-width: 1023px) {
   .konfigurator { grid-template-columns: minmax(0, 1fr) minmax(300px, 1fr); gap: 20px; }
-  .konf-buehne { height: calc(100dvh - 120px); } /* Platz für die Tab-Leiste unten */
+  .konf-buehne, .konf-regler { height: calc(100dvh - 120px); } /* Platz für die Tab-Leiste unten */
   .konf-ansichten .chip { padding: 0 12px; }
 }
 /* Ist die Avatar-Karte schmal (kleiner Laptop, Tablet), wandern die Maße als Leiste nach unten,
@@ -1350,6 +1357,7 @@ a.menue-zeile { text-decoration: none; }
   .konfigurator { grid-template-columns: 1fr; }
   .konf-buehne { position: relative; top: 0; height: auto; min-height: 0; display: flex; flex-direction: column; }
   .buehne-3d { position: relative; height: 60vh; }
+  .konf-regler { position: relative; top: 0; height: auto; min-height: 0; max-height: none; overflow: visible; padding: 0; }
   .konf-masse { position: static; width: auto; margin: 0; border-radius: 0; }
   .konf-tipp { display: none; }
 }
