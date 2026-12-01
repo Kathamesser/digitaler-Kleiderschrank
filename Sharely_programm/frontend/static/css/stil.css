@@ -865,7 +865,8 @@ a.menue-zeile { text-decoration: none; }
   .panel h2 .symbol-kasten { width: 34px; height: 34px; border-radius: 10px; }
   .panel h2 .symbol-kasten svg { width: 18px; height: 18px; }
   .panel + .panel { margin-top: 16px; }
-  .zahl-karten { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  /* Immer 2 Karten pro Reihe: oben Eigene + Wunschartikel, darunter Geliehene + Verliehene */
+  .zahl-karten { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   /* Symbol und Zahl nebeneinander, Beschriftung darunter */
   .zahl-karte { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 6px 8px; padding: 10px; border-radius: 12px; }
   .zahl-karte .rund { width: 28px; height: 28px; }
