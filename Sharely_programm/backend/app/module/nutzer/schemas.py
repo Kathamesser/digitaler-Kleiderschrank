@@ -30,6 +30,19 @@ class AnmeldenAnfrage(BaseModel):
     passwort: str = Field(max_length=200)
 
 
+class PasswortVergessenAnfrage(BaseModel):
+    """Mockup „Desktop 3 · Passwort zurücksetzen anfordern“: nur die E-Mail-Adresse."""
+
+    email: str = Field(max_length=254)
+
+
+class PasswortZuruecksetzenAnfrage(BaseModel):
+    """Mockup „Desktop 4 · Neues Passwort setzen“: Token aus dem Link und das neue Passwort."""
+
+    token: str = Field(max_length=200)
+    passwort: str = Field(max_length=200)
+
+
 class ProfilAntwort(BaseModel):
     """Das eigene Profil (ERM: Nutzer). Passwort-Hash und Ist_Admin gibt die API nie heraus."""
 

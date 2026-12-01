@@ -59,8 +59,9 @@ def passwort_pruefen(passwort: str, passwort_hash: str | None) -> bool:
     return _passwort_hash.verify(passwort, passwort_hash)
 
 
-def _token_hash(token: str) -> str:
-    """Auch das Token wird nur als Hash gespeichert: Wer die Datenbank liest, kann sich damit nicht anmelden."""
+def token_hash(token: str) -> str:
+    """Auch das Token wird nur als Hash gespeichert: Wer die Datenbank liest, kann sich damit nicht anmelden.
+    Genauso beim Link „Passwort zurücksetzen“ (Collection passwort_resets, module/nutzer/service.py)."""
     return hashlib.sha256(token.encode()).hexdigest()
 
 
@@ -71,7 +72,7 @@ async def sitzung_starten(nutzer_id: str) -> str:
     # Sitzung in der Datenbank merken: wem sie gehört und wann sie abläuft
     await get_db()["sitzungen"].insert_one({
         "nutzer_id": ObjectId(nutzer_id),
-        "token_hash": _token_hash(token),
+        "token_hash": token_hash(token),
         "erstellt_am": jetzt,
         "laeuft_ab_am": jetzt + timedelta(hours=get_settings().sitzung_stunden),
     })
@@ -80,7 +81,13 @@ async def sitzung_starten(nutzer_id: str) -> str:
 
 async def sitzung_beenden(token: str) -> None:
     """Abmelden: die Sitzung aus der Datenbank löschen, das Token gilt danach nicht mehr."""
-    await get_db()["sitzungen"].delete_one({"token_hash": _token_hash(token)})
+    await get_db()["sitzungen"].delete_one({"token_hash": token_hash(token)})
+
+
+async def alle_sitzungen_beenden(nutzer_id: str) -> None:
+    """Überall abmelden (alle Geräte), z. B. nach „Passwort zurücksetzen“: Wer das alte
+    Passwort kannte und noch angemeldet ist, fliegt raus."""
+    await get_db()["sitzungen"].delete_many({"nutzer_id": ObjectId(nutzer_id)})
 
 
 async def aktueller_nutzer(
@@ -95,7 +102,7 @@ async def aktueller_nutzer(
         # Abgelaufene prüfen wir selbst: Der TTL-Index räumt nur etwa einmal pro Minute auf.
         # „$gt“ = greater than (größer als): Ablaufzeit muss noch in der Zukunft liegen
         eintrag = await get_db()["sitzungen"].find_one(
-            {"token_hash": _token_hash(sitzung), "laeuft_ab_am": {"$gt": datetime.now(timezone.utc)}}
+            {"token_hash": token_hash(sitzung), "laeuft_ab_am": {"$gt": datetime.now(timezone.utc)}}
         )
         if eintrag:
             return str(eintrag["nutzer_id"])

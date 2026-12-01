@@ -142,7 +142,7 @@ Die User Storys stammen aus dem GitHub-Kanban-Board und stehen vollständig mit 
 | 4 | Kleidungsstücke/Outfits kennzeichnen (Herz) | vom Team | Favorit an Kleidungsstück und Outfit umgesetzt (Outfit seit 01.12.2026) |
 | 5 | Nach Kategorie filtern | Vorschlag Claude | Filter im Prototyp (im Browser) |
 | 6 | Login/Logout | Vorschlag Claude | **umgesetzt** (27.10.2026): Registrierung, Login, Logout |
-| 7 | Passwort zurücksetzen | Vorschlag Claude | offen |
+| 7 | Passwort zurücksetzen | Vorschlag Claude | umgesetzt 01.12.2026 (6.7) |
 | 8 | Kleidungsstück digitalisieren | Vorschlag Claude | **umgesetzt** (13.10.2026) |
 | 9 | Kleidungsstück verleihen | Vorschlag Claude | offen, im ERM modelliert |
 | 10 | Kleidungsstück verschenken | Vorschlag Claude | offen, im ERM modelliert |
@@ -363,7 +363,7 @@ Fertig: GLB-Rohling, Regler-Zuordnung, Figur-Datenmodell, Zentimeter-Messung. N�
 - **Falsche Anmeldung:** Für falschen Namen und falsches Passwort gibt es dieselbe Meldung. Bei unbekanntem Namen prüft das Backend trotzdem einen Hash. So lässt sich weder an der Meldung noch an der Antwortzeit ablesen, welche Nutzernamen es gibt. Die Registrierung meldet dagegen, wenn eine E-Mail schon vergeben ist, weil man sonst nicht weiterkommt.
 - **Frontend:** Die Anmeldeseite schickt die Formulare ans Backend. Alle inneren Seiten laden den angemeldeten Nutzer und zeigen dessen Namen statt „Test-Nutzer“. Ohne Anmeldung geht es zur Anmeldeseite. „Abmelden“ im Hauptmenü und „Nutzer wechseln“ im Profil beenden die Sitzung.
 - **Test-Nutzer:** Der Platzhalter-Nutzer aus dem Einrichtungsskript kann sich nicht anmelden, weil sein Passwort-Hash kein Argon2-Hash ist. Was bisher unter ihm gespeichert wurde, ist in der App nicht mehr zu sehen. Ob er samt Daten gelöscht wird, entscheidet das Team (siehe 11.1). Am 01.12.2026 hat das Team ihn abgeschafft: Das Einrichtungsskript legt ihn nicht mehr an und meldet Reste, zum Testen gibt es normale Konten über „Registrieren“.
-- **Noch offen:** Passwort zurücksetzen (US 7, braucht E-Mail-Versand), Passwort ändern, Konto löschen, Begrenzung der Anmeldeversuche.
+- **Noch offen:** Passwort ändern, Konto löschen, Begrenzung der Anmeldeversuche. Passwort zurücksetzen gibt es seit 01.12.2026 (6.7).
 
 
 ### 6.6 Outfits speichern und in der Garderobe anzeigen (01.12.2026, Katha)
@@ -383,6 +383,16 @@ Fertig: GLB-Rohling, Regler-Zuordnung, Figur-Datenmodell, Zentimeter-Messung. N�
 - **Noch offen:** Outfit bearbeiten, Kategorien (kommen mit dem Modul Kategorien, bis dahin wie beim Kleidungsstück gesperrt), Privat beim Anlegen wählen, Outfits der Freunde (`freund-garderobe.html` nutzt weiter Beispieldaten, das Modul `freunde` hat noch kein Backend).
 - **Geprüft:** 11 neue Tests (`tests/test_outfits.py`), alle 135 Tests grün; dazu ein Durchlauf gegen die echte Datenbank mit einem Wegwerf-Konto (anlegen, Favorit, fremdes Teil abgelehnt, Kleidungsstück löschen räumt die Outfits auf), danach Konto und Daten entfernt.
 
+### 6.7 User Story 7: Passwort zurücksetzen und E-Mail-Prüfung (01.12.2026, Manuel)
+
+Issues #7 und #17. Geschrieben von Manuels Cowork-Sitzung, geprüft und lokal getestet von seiner Claude-Code-Sitzung.
+
+- **Ablauf:** „Passwort vergessen?“ → E-Mail-Adresse eingeben → Mail mit Link auf `passwort-neu.html?token=…` → neues Passwort setzen. Endpunkte `POST /api/nutzer/passwort-vergessen` (antwortet immer gleich, damit niemand herausfindet, welche Adressen registriert sind) und `POST /api/nutzer/passwort-zuruecksetzen`.
+- **Sicherheit:** Der Link gilt 60 Minuten und nur einmal, es gilt nur der neueste, höchstens einer pro Minute und Konto. In der Collection `passwort_resets` steht nur der SHA-256-Hash des Tokens. Nach dem Zurücksetzen ist man auf allen Geräten abgemeldet. Die Adresse im Link kommt aus der Einstellung `OEFFENTLICHE_URL`, nicht aus der Anfrage, damit niemand fremde Links in unsere Mails schmuggeln kann.
+- **E-Mail-Prüfung beim Registrieren:** Das Paket `email-validator` prüft die Schreibweise und ob die Domain Mails annimmt (DNS-Abfrage nach dem Mail-Server). Tippfehler wie `name@gmial.con` werden abgelehnt. Ob das Postfach selbst existiert, zeigt erst ein späterer Bestätigungscode.
+- **Mailversand über Brevo** (Entscheidung Manuel, 01.12.2026, siehe Kapitel 9): Railway sperrt im Hobby-Tarif SMTP, deshalb HTTPS-API (`app/core/mail.py`, ohne zusätzliches Paket). Absender ist das Projekt-Postfach `sharely.app@proton.me`. Bei der Suche zeigte sich: Alle geprüften kostenlosen Mail-Dienste verlangen eine Handynummer oder eine eigene Domain. Weil der Absender keine eigene Domain hat, kommen die Mails über `…@brevosend.com` an und können im Spam landen. Ohne API-Schlüssel (lokal) steht die Mail im Backend-Fenster.
+- **Getestet:** 12 neue automatische Tests (149 insgesamt grün), dazu lokal im Browser mit einem Wegwerf-Konto: Tippfehler-Adresse abgelehnt, Link setzt neues Passwort, derselbe Link danach ungültig, alte Sitzung beendet, nur das neue Passwort gilt. Auf der Live-Seite steht der Test noch aus.
+
 ---
 
 ## 7. Qualitätssicherung
@@ -394,6 +404,7 @@ Fertig: GLB-Rohling, Regler-Zuordnung, Figur-Datenmodell, Zentimeter-Messung. N�
 - Stand 27.10.2026: **71 Tests, alle grün**, dazu u. a. Tests für die Datenbankstruktur (Prüfregeln, Indizes, Wertelisten, Messpunkte und Zugaben je Kleidungsart) und das Profilbild.
 - Stand 27.10.2026 nach der Anmeldung: **90 Tests, alle grün**. Neu in `test_anmeldung.py`: kein Zugriff ohne Anmeldung, Registrierung meldet gleich an, Passwort nur als Argon2-Hash, Cookie httpOnly und Token nur als Hash gespeichert, Eingabeprüfung, E-Mail und Nutzername nur einmal (auch bei anderer Groß-/Kleinschreibung), Anmelden und Abmelden, gleiche Meldung bei falschem Namen oder Passwort, Test-Nutzer kann sich nicht anmelden, abgelaufene Sitzung gilt nicht. Ein weiterer Test prüft, dass Nutzer und Sitzung zur Prüfregel in MongoDB passen. Die übrigen Tests umgehen die Anmeldung über die Fixture `als_test_nutzer`.
 - Zusätzlich wurde User Story 8 gegen eine lokale MongoDB mit Wegwerf-Datenbank durchgespielt.
+- Stand 01.12.2026 nach Passwort zurücksetzen und E-Mail-Prüfung: **149 Tests, alle grün** (12 neu in `test_anmeldung.py`; die DNS-Abfrage wird in den Tests durch eine Attrappe ersetzt).
 
 ### 7.2 Manuelle Prüfungen
 
@@ -435,6 +446,7 @@ Datenschutz ist Querschnittsthema seit Projektbeginn.
 - **Sichtbarkeit:** Bestätigte Freunde sehen Schrank und Outfits, außer Teilen und Outfits mit `privat = true`; private Einträge sieht nie jemand anderes (ERM vom 20.10.2026). Den Avatar sehen Freunde nur, wenn der Nutzer ihn freigibt.
 - **Löschkonzept** (ERM Abschnitt 8): Beim Löschen eines Kontos werden alle Teile, Outfits, Figuren, eigenen Kategorien, Sitzungen, Freundschaften, gelesenen Neuigkeiten und der Upload-Ordner gelöscht; in Verläufen anderer Nutzer wird der Verweis anonymisiert.
 - **Passwörter und Tokens** nur als Hash (Argon2, entschieden 20.10.2026), Geheimnisse nur in der lokalen `.env`, die nie committet wird.
+- **E-Mails** (seit 01.12.2026): Mail-Dienst mit Firma und Servern in der EU (Brevo). Die Mail zum Zurücksetzen enthält nur Nutzername und Link; der Link gilt kurz und nur einmal, gespeichert wird nur sein Hash. Der API-Schlüssel steht nur in Railway bzw. der lokalen `.env`.
 - **Lizenzen:** MakeHuman-Modelle stehen unter CC0; für jedes weitere Asset (Frisuren, Kleidungsvorlagen) wird die Lizenz geprüft und dokumentiert.
 
 ---
@@ -483,6 +495,7 @@ Chronologisch, mit Begründung. Quelle ist jeweils das genannte Dokument bzw. da
 | 27.10.2026 | Hosting über Railway, Datenbank bleibt Atlas (am 17.11.2026 bestätigt; Code-Anpassung: Backend liefert die Seiten selbst aus) | bisherige Arbeit ohne Neubau übertragbar, Bilder zentral, Deployment aus GitHub | Team | `BRAIN.md` |
 | 24.11.2026 | Bilder in einen Railway Storage Bucket statt in lokale Ordner bzw. das Volume (`app/core/bildspeicher.py`; alte Bilder bewusst nicht übernommen, Bucket ist die Vorgabe) | alle teilen eine Datenbank, also brauchen alle dieselben Bilder; Bilder weiter nicht in der Datenbank | Christian | `backend/README.md` Abschnitt „Bilder“ |
 | 01.12.2026 | Platzhalter-Test-Nutzer abgeschafft; `--stammdaten` legt ihn nicht mehr an, das Skript meldet Reste, Wegräumen per Hand | Seit Registrierung und Login kann sich niemand als Test-Nutzer anmelden; zum Testen dienen normale Konten | Team (Manuel, Katha, Christian) | `BRAIN.md`, `Sharely_programm/backend/README.md` |
+| 01.12.2026 | Mail-Dienst Brevo (HTTPS-API) mit Absender `sharely.app@proton.me`, für „Passwort vergessen“ | kostenlos (300 Mails am Tag, ohne Kreditkarte), Firma und Server in der EU, keine eigene Domain nötig; SMTP ist bei Railway gesperrt. Verglichen: Mailjet (Ersatz), Resend/Mailgun (eigene Domain), Amazon SES (Kreditkarte, 12 Monate), Gmail-API (zu aufwendig) | Manuel | `Sharely_programm/backend/README.md` Abschnitt „E-Mails“ |
 | 01.12.2026 | Outfits speichern: Teile als Verweise mit Position, mindestens zwei eigene Teile; ein gelöschtes Kleidungsstück verschwindet aus allen Outfits, leer gewordene Outfits werden mitgelöscht | Prüfregel verlangt mindestens ein Teil, keine Verweise auf gelöschte Teile, Reihenfolge bleibt wie gewählt | Katha | `app/module/outfits/`, Abschnitt 6.6 |
 
 ---
@@ -530,7 +543,7 @@ Chronologisch, mit Begründung. Quelle ist jeweils das genannte Dokument bzw. da
 ### 11.1 Offene Entscheidungen (aus `BRAIN.md`)
 
 - Frontend-Framework: React oder Vue
-- Railway-Umsetzung: EU-Region prüfen, Atlas-Freigabe für Railway, Dienst einrichten, Team einladen; vor dem öffentlichen Start Passwort zurücksetzen/ändern und Konto löschen
+- Railway-Umsetzung: EU-Region prüfen, Atlas-Freigabe für Railway, Dienst einrichten, Team einladen; vor dem öffentlichen Start Passwort ändern und Konto löschen (Passwort zurücksetzen seit 01.12.2026 fertig)
 - KI-Anbieter für den Produktimport
 - ERM-Restpunkt: Zuordnung Kleidungsart → 3D-Vorlage (Startvorschlag von Christian); Messpunkte und Zugaben je Kleidungsart sind seit 26.10.2026 mit Startwerten umgesetzt, Bestätigung durch Manuel steht aus
 - Feature „Freunde“ in die Roadmap aufnehmen (steht in User Storys und Konzeption, fehlt in der Roadmap)
@@ -541,7 +554,7 @@ Chronologisch, mit Begründung. Quelle ist jeweils das genannte Dokument bzw. da
 ### 11.2 Nächste Schritte
 
 1. Three.js-Editor mit Reglern (Avatar-Machbarkeitsprototyp abschließen)
-2. Passwort zurücksetzen (US 7), Passwort ändern, Konto löschen (Login und Logout sind seit 27.10.2026 fertig)
+2. Passwort ändern, Konto löschen (Login und Logout seit 27.10.2026, Passwort zurücksetzen seit 01.12.2026 fertig)
 3. Kleidungsstück bearbeiten und löschen, Outfits (US 3, 4)
 4. Frontend-Framework aufsetzen und Prototyp-Seiten übernehmen
 5. 3D-Kleidungsvorlagen und Passform-Bewertung (Phase 4)

@@ -41,9 +41,11 @@ Alle Endpunkte liegen unter `/api/<modul>`, z. B. `/api/kleidung`, `/api/outfits
 | GET | `/api/outfits/{id}` | Ein Outfit; 404 bei fremden/unbekannten Outfits | Wunsch Katha, 01.12.2026 |
 | PATCH | `/api/outfits/{id}/favorit` | Nur das Herz setzen (JSON `{"favorit": true}` bzw. `false`), setzt `geaendert_am` | US 4, Wunsch Katha, 01.12.2026 |
 | DELETE | `/api/outfits/{id}` | Outfit löschen, die Kleidungsstücke bleiben. 204; 404 bei fremden/unbekannten Outfits. Wird ein Kleidungsstück gelöscht, verschwindet es aus allen Outfits; ein Outfit ohne Teile wird mitgelöscht | Wunsch Katha, 01.12.2026 |
-| POST | `/api/nutzer/registrieren` | Konto anlegen (JSON: `email`, `nutzername`, `passwort`) und gleich angemeldet sein; 201, 422 bei falschem Format, 409 wenn E-Mail oder Nutzername vergeben ist | US 6, Desktop 2 |
+| POST | `/api/nutzer/registrieren` | Konto anlegen (JSON: `email`, `nutzername`, `passwort`) und gleich angemeldet sein; 201, 422 bei falschem Format oder wenn die Domain der E-Mail-Adresse keine Mails annimmt (seit 01.12.2026, Issue #17), 409 wenn E-Mail oder Nutzername vergeben ist | US 6, Desktop 2 |
 | POST | `/api/nutzer/anmelden` | Anmelden (JSON: `nutzername`, `passwort`; Groß-/Kleinschreibung des Namens egal); 401 „Nutzername oder Passwort ist falsch.“ | US 6, Desktop 1 |
 | POST | `/api/nutzer/abmelden` | Sitzung löschen, Cookie entfernen; 204, klappt auch ohne Sitzung | US 6 |
+| POST | `/api/nutzer/passwort-vergessen` | Link zum Zurücksetzen per Mail anfordern (JSON: `email`), ohne Anmeldung; immer 202 mit derselben Meldung, egal ob es das Konto gibt | US 7, Desktop 3 |
+| POST | `/api/nutzer/passwort-zuruecksetzen` | Neues Passwort über den Link setzen (JSON: `token` aus dem Link, `passwort`), ohne Anmeldung; 204, danach auf allen Geräten abgemeldet; 400 Link ungültig, benutzt oder abgelaufen; 422 Passwortregeln | US 7, Desktop 4 |
 | GET | `/api/nutzer/ich` | Eigenes Profil: `id`, `nutzername`, `email`, `mitglied_seit`, `profilbild_url` (`null` ohne Bild) | Mockup „Mein Profil“ |
 | PUT | `/api/nutzer/ich/profilbild` | Profilbild hochladen oder ersetzen (multipart, Feld `bild`, JPEG/PNG/WebP, höchstens `MAX_BILD_MB`); das alte Bild wird gelöscht | Mockup „Mein Profil“ |
 | DELETE | `/api/nutzer/ich/profilbild` | Profilbild löschen (Datei und Verweis) | Mockup „Mein Profil“ |

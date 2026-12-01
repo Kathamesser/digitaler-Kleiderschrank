@@ -14,19 +14,25 @@ So sind alle Module aufgebaut (wie in einem Restaurant):
 
 Ein „Endpunkt“ ist eine Adresse wie /api/nutzer/anmelden, die der Browser aufrufen kann.
 HTTP-Statuscodes in den Antworten: 200/201/204 = hat geklappt, 401 = nicht angemeldet,
-404 = nicht gefunden, 409 = schon vergeben, 413 = Datei zu groß, 415 = falsches Dateiformat,
+400 = Link ungültig, 404 = nicht gefunden, 409 = schon vergeben, 413 = Datei zu groß, 415 = falsches Dateiformat,
 422 = Eingabe ungültig, 507 = Speicher voll.
 """
 
 from typing import Annotated
 
-from fastapi import APIRouter, Cookie, Depends, File, HTTPException, Response, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, Cookie, Depends, File, HTTPException, Response, UploadFile, status
 
-from app.core import bildspeicher
+from app.core import bildspeicher, mail
 from app.core.config import get_settings
 from app.core.sicherheit import COOKIE_NAME, aktueller_nutzer, sitzung_beenden, sitzung_starten
 from app.module.nutzer import service
-from app.module.nutzer.schemas import AnmeldenAnfrage, ProfilAntwort, RegistrierenAnfrage
+from app.module.nutzer.schemas import (
+    AnmeldenAnfrage,
+    PasswortVergessenAnfrage,
+    PasswortZuruecksetzenAnfrage,
+    ProfilAntwort,
+    RegistrierenAnfrage,
+)
 
 # Alle Adressen in dieser Datei beginnen mit /nutzer (in main.py kommt noch /api davor)
 router = APIRouter(prefix="/nutzer", tags=["nutzer"])
@@ -84,6 +90,36 @@ async def abmelden(
     if sitzung:
         await sitzung_beenden(sitzung)
     antwort.delete_cookie(COOKIE_NAME, httponly=True, samesite="lax", secure=get_settings().cookie_secure)
+
+
+# Immer dieselbe Antwort, ob es das Konto gibt oder nicht
+LINK_UNTERWEGS = "Falls es ein Konto mit dieser Adresse gibt, ist der Link unterwegs."
+
+
+@router.post("/passwort-vergessen", status_code=status.HTTP_202_ACCEPTED)
+async def passwort_vergessen(anfrage: PasswortVergessenAnfrage, hintergrund: BackgroundTasks) -> dict:
+    """Link zum Zurücksetzen per Mail anfordern (Mockup „Desktop 3“). Ohne Anmeldung.
+    Die Mail geht erst nach der Antwort raus („BackgroundTasks“): So dauert die Antwort
+    immer gleich lang und verrät auch dadurch nicht, ob es das Konto gibt."""
+    nachricht = await service.passwort_vergessen(anfrage.email)
+    if nachricht:
+        hintergrund.add_task(mail.senden, nachricht)
+    return {"meldung": LINK_UNTERWEGS}
+
+
+@router.post("/passwort-zuruecksetzen", status_code=status.HTTP_204_NO_CONTENT)
+async def passwort_zuruecksetzen(anfrage: PasswortZuruecksetzenAnfrage) -> None:
+    """Neues Passwort über den Link aus der Mail setzen (Mockup „Desktop 4“). Ohne Anmeldung;
+    danach ist man überall abgemeldet und meldet sich mit dem neuen Passwort an."""
+    try:
+        await service.passwort_zuruecksetzen(anfrage.token, anfrage.passwort)
+    except service.EingabeUngueltig as fehler:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(fehler))
+    except service.LinkUngueltig:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "Der Link ist ungültig, schon benutzt oder abgelaufen. Fordere einfach einen neuen an.",
+        )
 
 
 @router.get("/ich")

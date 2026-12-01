@@ -23,7 +23,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.core import bildspeicher, datenbank
+from app.core import bildspeicher, datenbank, mail
 from app.core.config import get_settings
 # Jedes Modul (Nutzer, Kleidung, …) hat einen eigenen „Router“: eine Sammlung von Adressen
 # (z. B. /api/kleidung) mit den Funktionen, die dort antworten.
@@ -45,6 +45,9 @@ async def lifespan(app: FastAPI):
     # Fehlen die Zugangsdaten für den Bildspeicher, nur warnen statt abzustürzen
     if meldung := bildspeicher.fehlende_einstellungen():
         print(f"WARNUNG: {meldung}", flush=True)  # App läuft trotzdem, nur Hochladen/Bilder gehen nicht
+    # Ebenso beim Mail-Dienst: ohne ihn klappt alles außer dem Versand der Mails
+    if meldung := mail.fehlende_einstellungen():
+        print(f"HINWEIS: {meldung}", flush=True)
     yield  # ab hier läuft die App und beantwortet Anfragen
     await datenbank.trennen()  # beim Beenden die Datenbankverbindung sauber schließen
 

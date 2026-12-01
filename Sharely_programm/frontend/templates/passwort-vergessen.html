@@ -1,6 +1,6 @@
 <!doctype html>
-<!-- Mockup „Desktop 3 · Passwort zurücksetzen anfordern“. Noch ohne Backend: Der Reset-Link (Collection passwort_resets,
-     ERM Entscheidung 13) kommt mit dem Modul nutzer. -->
+<!-- Mockup „Desktop 3 · Passwort zurücksetzen anfordern“. Backend: POST /api/nutzer/passwort-vergessen (Modul nutzer,
+     Collection passwort_resets, ERM-Entscheidung 13, Issue #7). Die Mail enthält einen Link auf passwort-neu.html?token=… -->
 <html lang="de">
 <head>
   <meta charset="utf-8">
@@ -39,16 +39,34 @@
 </main>
 
 <script>
-  // So funktioniert diese Seite: Man gibt seine E-Mail-Adresse ein und bekommt (später) einen Link
-  // zum Zurücksetzen des Passworts. Das Backend dafür fehlt noch, die Seite zeigt nur die Meldung.
-  document.getElementById("formular").onsubmit = (e) => {
+  // So funktioniert diese Seite: Man gibt seine E-Mail-Adresse ein, das Backend schickt einen Link
+  // zum Zurücksetzen des Passworts an diese Adresse (gültig 60 Minuten, nur einmal benutzbar).
+  // Lokal ohne Mail-Dienst steht die Mail im Fenster, in dem das Backend läuft (python start.py).
+  document.getElementById("formular").onsubmit = async (e) => {
     // Normales Absenden (Seite neu laden) verhindern, wir kümmern uns selbst darum
     e.preventDefault();
+    const f = e.target;
     const meldung = document.getElementById("meldung");
-    if (!e.target.email.value.includes("@")) return zeigeMeldung(meldung, "Bitte eine gültige E-Mail-Adresse eingeben.", "fehler");
-    // Gleiche Antwort, ob es das Konto gibt oder nicht: verrät nicht, welche Adressen registriert sind
-    zeigeMeldung(meldung, "Falls es ein Konto mit dieser Adresse gibt, ist der Link unterwegs.", "ok");
-    meldung.insertAdjacentHTML("beforeend", '\n<a class="link" href="passwort-neu.html">Vorschau: Seite aus dem Link öffnen</a>');
+    const knopf = f.querySelector("[type=submit]");
+    const email = f.email.value.trim();
+    if (!email.includes("@")) return zeigeMeldung(meldung, "Bitte eine gültige E-Mail-Adresse eingeben.", "fehler");
+    // Knopf sperren, damit niemand doppelt absendet, solange die Antwort noch aussteht
+    knopf.disabled = true;
+    try {
+      const antwort = await api("/nutzer/passwort-vergessen", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+        weiterleiten: false,
+      });
+      if (!antwort.ok) return zeigeMeldung(meldung, fehlerText(await antwort.json()), "fehler");
+      // Gleiche Antwort, ob es das Konto gibt oder nicht: verrät nicht, welche Adressen registriert sind
+      zeigeMeldung(meldung, "Falls es ein Konto mit dieser Adresse gibt, ist der Link unterwegs. Schau auch im Spam-Ordner nach.", "ok");
+    } catch (fehler) {
+      zeigeMeldung(meldung, fehler.message, "fehler");
+    } finally {
+      knopf.disabled = false;
+    }
   };
 </script>
 </body>

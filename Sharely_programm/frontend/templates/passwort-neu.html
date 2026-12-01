@@ -1,9 +1,12 @@
 <!doctype html>
-<!-- Mockup „Desktop 4 · Neues Passwort setzen“. Ziel des Reset-Links (später mit ?token=…). Noch ohne Backend. -->
+<!-- Mockup „Desktop 4 · Neues Passwort setzen“. Ziel des Links aus der Mail (passwort-neu.html?token=…).
+     Backend: POST /api/nutzer/passwort-zuruecksetzen (Modul nutzer, Issue #7). -->
 <html lang="de">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Die Adresse dieser Seite enthält das geheime Token: nie an andere Seiten weitergeben -->
+  <meta name="referrer" content="no-referrer">
   <title>Sharely – Neues Passwort</title>
   <link rel="stylesheet" href="../static/css/stil.css?v=22">
   <script src="../static/js/gemeinsam.js?v=5"></script>
@@ -45,9 +48,14 @@
 </main>
 
 <script>
-  // So funktioniert diese Seite: Neues Passwort zweimal eingeben. Eine Prüfliste zeigt bei jedem
-  // Tastendruck, welche Regeln schon erfüllt sind (Häkchen). Das Backend dafür fehlt noch.
+  // So funktioniert diese Seite: Man kommt über den Link aus der Mail hierher. Der Link enthält ein
+  // geheimes Token (?token=…), an dem das Backend erkennt, für welches Konto das neue Passwort ist.
+  // Neues Passwort zweimal eingeben; eine Prüfliste zeigt bei jedem Tastendruck, welche Regeln
+  // schon erfüllt sind (Häkchen). Danach ist man überall abgemeldet und meldet sich neu an.
   const formular = document.getElementById("formular");
+  const meldung = document.getElementById("meldung");
+  // Das Token aus der Adresse lesen (der Teil hinter „?token=“)
+  const token = new URLSearchParams(location.search).get("token");
 
   // Die drei Regeln prüfen, erfüllte in der Liste abhaken; liefert true, wenn alle erfüllt sind.
   // /[^A-Za-z0-9]/ heißt: „enthält ein Zeichen, das kein Buchstabe und keine Ziffer ist“ (Sonderzeichen).
@@ -64,12 +72,43 @@
   // bei jeder Eingabe neu prüfen
   formular.oninput = pruefe;
 
-  formular.onsubmit = (e) => {
+  // Ohne Token (Seite direkt geöffnet) geht es nicht: Hinweis und Link zum Anfordern
+  function linkFehlt(text) {
+    zeigeMeldung(meldung, text, "fehler");
+    meldung.insertAdjacentHTML("beforeend", '\n<a class="link" href="passwort-vergessen.html">Neuen Link anfordern</a>');
+  }
+  if (!token) {
+    formular.querySelector("[type=submit]").disabled = true;
+    linkFehlt("Diese Seite öffnest du über den Link aus der Mail „Passwort zurücksetzen“.");
+  }
+
+  formular.onsubmit = async (e) => {
     e.preventDefault();
-    const meldung = document.getElementById("meldung");
     if (!pruefe()) return zeigeMeldung(meldung, "Bitte alle drei Punkte erfüllen.", "fehler");
-    zeigeMeldung(meldung, "Dein Passwort wäre jetzt geändert. Das Backend dafür fehlt noch.", "ok");
-    meldung.insertAdjacentHTML("beforeend", '\n<a class="link" href="index.html">Zur Anmeldung</a>');
+    const knopf = formular.querySelector("[type=submit]");
+    knopf.disabled = true;
+    try {
+      const antwort = await api("/nutzer/passwort-zuruecksetzen", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token, passwort: formular.passwort.value }),
+        weiterleiten: false,
+      });
+      // 400 = Link ungültig/abgelaufen: Knopf bleibt gesperrt, es geht nur mit neuem Link weiter
+      if (antwort.status === 400) return linkFehlt(fehlerText(await antwort.json()));
+      if (!antwort.ok) {
+        knopf.disabled = false;
+        return zeigeMeldung(meldung, fehlerText(await antwort.json()), "fehler");
+      }
+      formular.reset();
+      pruefe();
+      zeigeMeldung(meldung, "Dein Passwort ist geändert. Melde dich jetzt mit dem neuen Passwort an.", "ok");
+      meldung.insertAdjacentHTML("beforeend", '\n<a class="link" href="index.html">Zur Anmeldung</a>');
+      return; // Knopf bleibt gesperrt: Der Link ist jetzt verbraucht
+    } catch (fehler) {
+      zeigeMeldung(meldung, fehler.message, "fehler");
+    }
+    knopf.disabled = false;
   };
 </script>
 </body>

@@ -37,3 +37,12 @@ def bilder_im_ordner(monkeypatch):
     from app.core.config import get_settings
 
     monkeypatch.setattr(get_settings(), "bildspeicher", "ordner")
+
+
+@pytest.fixture(autouse=True)
+def ohne_dns_abfrage(monkeypatch):
+    """Tests fragen beim Registrieren nicht im Internet nach, ob es die E-Mail-Domain gibt
+    (Issue #17); das prüft test_anmeldung.py mit einer Attrappe."""
+    from app.core.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "email_domain_pruefen", False)

@@ -49,6 +49,19 @@ class Settings(BaseSettings):
     # Sitzungs-Cookie nur über HTTPS senden; lokal (http://localhost) muss es False sein
     # (HTTPS = verschlüsselte Verbindung, erkennbar am Schloss im Browser)
     cookie_secure: bool = False
+    # E-Mail beim Registrieren: Gibt es die Domain hinter dem @ und nimmt sie Mails an? (Issue #17)
+    # Nur lokal auf False stellen, um ein neues Test-Konto mit ausgedachter Adresse anzulegen.
+    email_domain_pruefen: bool = True
+    # Adresse, unter der Sharely erreichbar ist; daraus entsteht der Link in der Mail
+    # „Passwort zurücksetzen“. Auf Railway: https://sharely.up.railway.app
+    oeffentliche_url: str = "http://localhost:8000"
+    # So lange gilt ein Link zum Zurücksetzen des Passworts (Minuten), danach ist er ungültig
+    passwort_reset_minuten: int = 60
+    # Mails über Brevo (app/core/mail.py). Ohne Schlüssel wird nichts verschickt. Werte nie ins Repo.
+    mail_api_key: str = ""
+    # In Brevo bestätigte Absender-Adresse (Senders & IP → Senders)
+    mail_absender: str = ""
+    mail_absender_name: str = "Sharely"
 
 
 # @lru_cache merkt sich das Ergebnis: Die .env-Datei wird nur beim ersten Aufruf gelesen,

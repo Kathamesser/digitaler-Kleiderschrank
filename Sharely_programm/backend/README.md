@@ -64,7 +64,7 @@ Entscheidung Team, 27.10.2026: Sharely läuft auf Railway als **ein** Dienst. Da
 | Custom Start Command | `cd backend && uvicorn app.main:app --host 0.0.0.0 --port $PORT` |
 | Healthcheck Path | `/api/health` |
 | Bilder | Railway Storage Bucket, siehe Abschnitt „Bilder“ unten. Das frühere Volume (`/data`, `UPLOAD_ORDNER=/data/uploads`) wird nicht mehr gebraucht; alte Bilder wurden bewusst nicht übernommen |
-| Variablen | `MONGODB_URL` (Atlas-Adresse mit eigenem Datenbank-Benutzer, nie ins Repo), `MONGODB_DATENBANK=sharely`, `COOKIE_SECURE=true`, dazu die `BUCKET_…`-Variablen aus dem Abschnitt „Bilder“ |
+| Variablen | `MONGODB_URL` (Atlas-Adresse mit eigenem Datenbank-Benutzer, nie ins Repo), `MONGODB_DATENBANK=sharely`, `COOKIE_SECURE=true`, dazu die `BUCKET_…`-Variablen aus dem Abschnitt „Bilder“ und die Mail-Variablen aus dem Abschnitt „E-Mails“ (`OEFFENTLICHE_URL`, `MAIL_API_KEY`, `MAIL_ABSENDER`) |
 
 In Atlas muss Railway zugreifen dürfen: Railway hat keine feste IP, daher unter „Network Access“ `0.0.0.0/0` (abgesichert über eigene Datenbank-Benutzer mit starken Passwörtern). Lokal ändert sich nichts: weiter `python start.py`; die Seiten erkennen am Port 5173, dass das Backend auf `localhost:8000` läuft.
 
@@ -87,6 +87,26 @@ Einstellungen (in `backend/.env` bzw. als Railway-Variablen):
 Zugangsdaten nie ins Repo oder in Chats. Auf Railway setzt man sie als Verweise auf den Bucket (z. B. `BUCKET_NAME=${{Bucket.BUCKET}}`, „Bucket“ = Name des Buckets im Projekt); lokal kopiert jeder die Werte aus Railway in seine `.env`. Fehlen sie, meldet das Backend beim Start eine WARNUNG; die App läuft, nur Hochladen und Bilder gehen dann nicht.
 
 **Speicherlimit:** Jeder Nutzer darf für seine Bilder zusammen höchstens `MAX_SPEICHER_MB_PRO_NUTZER` belegen (Vorgabe 1024 = 1 GB, Vorschlag Christian 24.11.2026). Gezählt wird alles in seinem Ordner `<nutzer_id>/`; ein ersetztes Profilbild zählt dabei nicht doppelt. Wird es überschritten, antwortet die API mit 507 und „Dein Speicher für Bilder ist voll (höchstens 1 GB).“
+
+## E-Mails
+
+Seit 01.12.2026 (Manuel, Issues #7 und #17):
+
+- **Registrieren prüft die E-Mail-Adresse** (`nutzer/service.py`, `email_pruefen`, Paket `email-validator`): erst die Schreibweise, dann ob es die Domain hinter dem @ gibt und sie Mails annimmt (Nachfrage im DNS nach dem Mail-Server). Tippfehler wie `name@gmial.con` werden so abgelehnt, ohne eine Mail zu schicken. Ob das Postfach selbst existiert, zeigt erst ein Bestätigungscode per Mail (laut Issue #17 später). Antwortet das DNS nicht, geht die Registrierung trotzdem durch. Die Prüfung gilt nur beim Anlegen: Die Test-Konten **Maxmustermann** und **Lisamusterfrau** (ausgedachte Adressen) funktionieren unverändert. Ein neues Test-Konto mit ausgedachter Adresse legt man lokal mit `EMAIL_DOMAIN_PRUEFEN=false` in der `.env` an (danach wieder entfernen).
+- **Passwort zurücksetzen** (User Story 7, ERM-Entscheidung 13): „Passwort vergessen?“ → E-Mail eingeben → Mail mit Link auf `passwort-neu.html?token=…` → neues Passwort. Der Link gilt `PASSWORT_RESET_MINUTEN` (Vorgabe 60) und nur einmal, es gilt immer nur der neueste, höchstens ein Link pro Minute und Konto. In `passwort_resets` steht nur der SHA-256-Hash des Tokens. Danach ist man auf allen Geräten abgemeldet. Die Antwort ist immer gleich („Falls es ein Konto … gibt“), damit niemand testen kann, welche Adressen registriert sind.
+- **Versand über Brevo** (`app/core/mail.py`): Railway sperrt im Hobby-Tarif SMTP (Ports 25/465/587), Mails gehen nur über einen Mail-Dienst mit HTTPS-Schnittstelle. **Entscheidung Manuel, 01.12.2026: Brevo.** Firma in Frankreich mit Servern in der EU (Datenschutz), kostenlos 300 Mails am Tag ohne Kreditkarte, Absender ohne eigene Domain möglich (eine bestätigte Adresse reicht). Verglichen: Mailjet (Ersatz, falls Brevo Probleme macht), Resend und Mailgun (brauchen eine eigene Domain), Amazon SES (nur 12 Monate gratis, Kreditkarte), Gmail-API (Einrichtung zu aufwendig).
+- **Absender:** das Projekt-Postfach `sharely.app@proton.me`, bei Brevo als Absender bestätigt (eingerichtet von Manuel, 01.12.2026). Weil das eine kostenlose Mail-Adresse ohne eigene Domain ist, stellt Brevo die Mails über `…@brevosend.com` zu; sie können deshalb im Spam-Ordner landen (die Seite „Passwort vergessen“ weist darauf hin). Abhilfe wäre später eine eigene Domain.
+
+| Variable | Wert |
+|---|---|
+| `OEFFENTLICHE_URL` | Adresse für den Link in der Mail. Lokal Vorgabe `http://localhost:8000`, auf Railway `https://sharely.up.railway.app`. Kommt bewusst nicht aus der Anfrage, sonst könnte jemand Links auf eine fremde Seite in unsere Mails schmuggeln |
+| `MAIL_API_KEY` | API-Schlüssel aus Brevo (SMTP & API → API Keys). Geheim, nie ins Repo oder in Chats |
+| `MAIL_ABSENDER` | In Brevo bestätigte Absender-Adresse (Senders → Add a sender), bei uns `sharely.app@proton.me` |
+| `MAIL_ABSENDER_NAME` | Vorgabe `Sharely` |
+| `PASSWORT_RESET_MINUTEN` | Vorgabe `60` |
+| `EMAIL_DOMAIN_PRUEFEN` | Vorgabe `true`; nur lokal kurz `false` für Test-Konten (siehe oben) |
+
+**Ohne `MAIL_API_KEY`** wird nichts verschickt. Lokal steht die Mail mit dem Link dann im Fenster von `python start.py` – so lässt sich der Ablauf auch mit Maxmustermann und Lisamusterfrau zeigen. Auf Railway steht dort nur ein Hinweis, nie der Link.
 
 ## Aufbau
 

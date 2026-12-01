@@ -1,7 +1,8 @@
-"""Tests für Registrierung, Login und Logout (User Story 6, ERM-Entscheidung 13).
+"""Tests für Registrierung, Login, Logout und Passwort zurücksetzen (User Story 6 und 7,
+ERM-Entscheidung 13, Issues #7 und #17).
 
-Nutzer und Sitzungen liegen in einem Speicher im Arbeitsspeicher. So laufen die
-Tests ohne MongoDB.
+Nutzer, Sitzungen und Reset-Links liegen in einem Speicher im Arbeitsspeicher. So laufen die
+Tests ohne MongoDB; Mails werden nicht verschickt, sondern in client.mails gesammelt.
 """
 
 from datetime import datetime, timedelta, timezone
@@ -11,9 +12,11 @@ from bson import ObjectId
 from fastapi.testclient import TestClient
 from pymongo.errors import DuplicateKeyError
 
-from app.core import sicherheit
+from email_validator import EmailUndeliverableError
+
+from app.core import mail, sicherheit
 from app.main import app
-from app.module.nutzer import repository
+from app.module.nutzer import repository, service
 
 PASSWORT = "geheim!123"
 NEU = {"email": "Lena@Beispiel.de", "nutzername": "lena.k", "passwort": PASSWORT}
@@ -37,6 +40,9 @@ class SitzungenSpeicher:
     async def delete_one(self, filter):
         self.eintraege = [e for e in self.eintraege if e["token_hash"] != filter["token_hash"]]
 
+    async def delete_many(self, filter):
+        self.eintraege = [e for e in self.eintraege if e["nutzer_id"] != filter["nutzer_id"]]
+
 
 @pytest.fixture
 def client(monkeypatch):
@@ -59,12 +65,43 @@ def client(monkeypatch):
         nutzer[nutzer_id] = {**daten, "_id": ObjectId(nutzer_id)}
         return nutzer_id
 
+    # Ersatz für die Collection passwort_resets (gleiche Regeln wie repository.py)
+    resets: list[dict] = []
+    mails: list[mail.Nachricht] = []
+
+    async def passwort_setzen(nutzer_id, passwort_hash, geaendert_am):
+        nutzer[nutzer_id]["passwort_hash"] = passwort_hash
+
+    async def reset_kuerzlich(nutzer_id, seit):
+        return any(r["nutzer_id"] == nutzer_id and r["erstellt_am"] > seit for r in resets)
+
+    async def resets_verwerfen(nutzer_id):
+        resets[:] = [r for r in resets if not (r["nutzer_id"] == nutzer_id and r["eingeloest_am"] is None)]
+
+    async def reset_anlegen(daten):
+        resets.append(daten)
+
+    async def reset_einloesen(token_hash, jetzt):
+        for r in resets:
+            if r["token_hash"] == token_hash and r["eingeloest_am"] is None and r["laeuft_ab_am"] > jetzt:
+                r["eingeloest_am"] = jetzt
+                return r
+        return None
+
+    async def senden(nachricht):
+        mails.append(nachricht)
+        return True
+
     for name, ersatz in [("finden", finden), ("finden_per_nutzername", finden_per_nutzername),
-                         ("finden_per_email", finden_per_email), ("anlegen", anlegen)]:
+                         ("finden_per_email", finden_per_email), ("anlegen", anlegen),
+                         ("passwort_setzen", passwort_setzen), ("reset_kuerzlich", reset_kuerzlich),
+                         ("resets_verwerfen", resets_verwerfen), ("reset_anlegen", reset_anlegen),
+                         ("reset_einloesen", reset_einloesen)]:
         monkeypatch.setattr(repository, name, ersatz)
     monkeypatch.setattr(sicherheit, "get_db", lambda: {"sitzungen": sitzungen})
+    monkeypatch.setattr(mail, "senden", senden)
     with TestClient(app) as c:
-        c.nutzer, c.sitzungen = nutzer, sitzungen
+        c.nutzer, c.sitzungen, c.resets, c.mails = nutzer, sitzungen, resets, mails
         yield c
 
 
@@ -175,3 +212,144 @@ def test_abgelaufene_sitzung_gilt_nicht(client):
     registrieren(client)
     client.sitzungen.eintraege[0]["laeuft_ab_am"] = datetime.now(timezone.utc) - timedelta(seconds=1)
     assert client.get("/api/nutzer/ich").status_code == 401
+
+
+# ---------- E-Mail beim Registrieren prüfen (Issue #17) ----------
+
+@pytest.mark.parametrize("email", ["lena@@beispiel.de", "lena@beispiel", "lena beispiel@beispiel.de", "lena@sharely.test"])
+def test_registrieren_lehnt_falsche_schreibweise_ab(client, email):
+    antwort = registrieren(client, email=email)
+    assert antwort.status_code == 422
+    assert antwort.json()["detail"] == "Bitte eine gültige E-Mail-Adresse eingeben."
+    assert client.nutzer == {}
+
+
+def test_registrieren_lehnt_domain_ohne_mailserver_ab(client, monkeypatch):
+    """Gibt es die Domain nicht (z. B. Tippfehler „gmial.con“), antwortet validate_email mit
+    EmailUndeliverableError. Hier eine Attrappe statt einer echten Nachfrage im DNS."""
+    aufrufe = []
+
+    def validate_email_attrappe(email, **optionen):
+        aufrufe.append(optionen)
+        raise EmailUndeliverableError("The domain name gmial.con does not exist.")
+
+    monkeypatch.setattr(service, "validate_email", validate_email_attrappe)
+    monkeypatch.setattr(service.get_settings(), "email_domain_pruefen", True)
+    antwort = registrieren(client, email="lena@gmial.con")
+    assert antwort.status_code == 422
+    assert "keine Mails" in antwort.json()["detail"]
+    assert aufrufe[0]["check_deliverability"] is True  # die Domain wird wirklich gefragt
+    assert client.nutzer == {}
+
+
+def test_bestehende_test_konten_brauchen_keine_echte_mail(client):
+    """Maxmustermann und Lisamusterfrau gibt es schon (ausgedachte Adressen). Die E-Mail-Prüfung
+    gilt nur beim Registrieren, Anmelden geht weiter nur mit Nutzername und Passwort."""
+    nutzer_id = str(ObjectId())
+    client.nutzer[nutzer_id] = {
+        "_id": ObjectId(nutzer_id), "nutzername": "Maxmustermann", "email": "max@mustermann.invalid",
+        "passwort_hash": sicherheit.passwort_hashen(PASSWORT),
+    }
+    antwort = client.post("/api/nutzer/anmelden", json={"nutzername": "Maxmustermann", "passwort": PASSWORT})
+    assert antwort.status_code == 200
+
+
+# ---------- Passwort zurücksetzen (Issue #7) ----------
+
+NEUES_PASSWORT = "neu-und-sicher!7"
+
+
+def link_anfordern(client, email="lena@beispiel.de"):
+    return client.post("/api/nutzer/passwort-vergessen", json={"email": email})
+
+
+def token_aus_mail(nachricht: mail.Nachricht) -> str:
+    """Das Token steht in der Mail im Link hinter „?token=“."""
+    link = next(z for z in nachricht.text.splitlines() if "?token=" in z)
+    return link.split("?token=")[1]
+
+
+def zuruecksetzen(client, token, passwort=NEUES_PASSWORT):
+    return client.post("/api/nutzer/passwort-zuruecksetzen", json={"token": token, "passwort": passwort})
+
+
+def test_passwort_zuruecksetzen_ganzer_ablauf(client):
+    registrieren(client)  # dabei angemeldet: eine Sitzung
+    antwort = link_anfordern(client, email=" LENA@beispiel.de ")
+    assert antwort.status_code == 202
+    assert len(client.mails) == 1
+    nachricht = client.mails[0]
+    assert nachricht.an == "lena@beispiel.de"
+    assert "/frontend/templates/passwort-neu.html?token=" in nachricht.text
+    token = token_aus_mail(nachricht)
+    assert token not in str(client.resets)  # in der Datenbank nur der Hash
+
+    assert zuruecksetzen(client, token).status_code == 204
+    assert client.sitzungen.eintraege == []  # überall abgemeldet
+    assert client.get("/api/nutzer/ich").status_code == 401
+    alt = client.post("/api/nutzer/anmelden", json={"nutzername": "lena.k", "passwort": PASSWORT})
+    assert alt.status_code == 401
+    neu = client.post("/api/nutzer/anmelden", json={"nutzername": "lena.k", "passwort": NEUES_PASSWORT})
+    assert neu.status_code == 200
+
+
+def test_gleiche_antwort_ob_konto_existiert_oder_nicht(client):
+    registrieren(client)
+    mit_konto = link_anfordern(client)
+    ohne_konto = link_anfordern(client, email="niemand@beispiel.de")
+    assert mit_konto.status_code == ohne_konto.status_code == 202
+    assert mit_konto.json() == ohne_konto.json()
+    assert len(client.mails) == 1  # nur an das echte Konto
+
+
+def test_link_nur_einmal_gueltig(client):
+    registrieren(client)
+    link_anfordern(client)
+    token = token_aus_mail(client.mails[0])
+    assert zuruecksetzen(client, token).status_code == 204
+    zweites_mal = zuruecksetzen(client, token, passwort="noch-eins!99")
+    assert zweites_mal.status_code == 400
+    assert "ungültig" in zweites_mal.json()["detail"]
+
+
+def test_abgelaufener_link_gilt_nicht(client):
+    registrieren(client)
+    link_anfordern(client)
+    client.resets[0]["laeuft_ab_am"] = datetime.now(timezone.utc) - timedelta(seconds=1)
+    assert zuruecksetzen(client, token_aus_mail(client.mails[0])).status_code == 400
+
+
+def test_unbekannter_link_gilt_nicht(client):
+    assert zuruecksetzen(client, "ausgedacht").status_code == 400
+
+
+def test_schwaches_passwort_verbraucht_den_link_nicht(client):
+    registrieren(client)
+    link_anfordern(client)
+    token = token_aus_mail(client.mails[0])
+    schwach = zuruecksetzen(client, token, passwort="kurz")
+    assert schwach.status_code == 422 and "8 Zeichen" in schwach.json()["detail"]
+    assert zuruecksetzen(client, token).status_code == 204  # Link gilt noch
+
+
+def test_hoechstens_ein_link_pro_minute_und_nur_der_neueste_gilt(client):
+    registrieren(client)
+    link_anfordern(client)
+    link_anfordern(client)  # gleich nochmal: keine zweite Mail
+    assert len(client.mails) == 1
+    alter_token = token_aus_mail(client.mails[0])
+    # eine Minute später erneut angefordert: neue Mail, der alte Link gilt nicht mehr
+    client.resets[0]["erstellt_am"] -= timedelta(minutes=2)
+    link_anfordern(client)
+    assert len(client.mails) == 2
+    assert zuruecksetzen(client, alter_token).status_code == 400
+    assert zuruecksetzen(client, token_aus_mail(client.mails[1])).status_code == 204
+
+
+def test_link_nutzt_feste_adresse_statt_anfrage(client, monkeypatch):
+    """Die Adresse im Link kommt aus OEFFENTLICHE_URL, nicht aus der Anfrage (Host-Header)."""
+    monkeypatch.setattr(service.get_settings(), "oeffentliche_url", "https://sharely.up.railway.app/")
+    registrieren(client)
+    client.post("/api/nutzer/passwort-vergessen", json={"email": "lena@beispiel.de"},
+                headers={"Host": "boese.example"})
+    assert "https://sharely.up.railway.app/frontend/templates/passwort-neu.html?token=" in client.mails[0].text
