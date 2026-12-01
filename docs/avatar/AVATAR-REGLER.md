@@ -50,12 +50,16 @@ Spalten: **links** = Beschriftung bei −100 (`min_`-Target), **rechts** = Besch
 
 | UI-Regler | links (min) | rechts (max) | Target |
 |---|---|---|---|
-| Geschlecht | weiblich | männlich | `gender` |
-| Alter | jünger | älter | `age` |
+| Geschlecht | weiblich | männlich | `gender` (Auswahl, siehe unten) |
+| Körperhaltung (früher „Alter“, Schlüssel `alter`) | straffer | gebeugter | `age` (ohne Größenänderung, siehe unten) |
 | Gewicht | schlanker | fülliger | `weight` |
 | Muskeln | weniger | mehr | `muscle` |
 | Körpergröße | kleiner | größer | `height` |
 | Proportionen | weniger idealisiert | idealisierter | `bodyproportions` |
+
+**Geschlecht als Auswahl (Entscheidung Christian, 01.12.2026):** Im Editor ist Geschlecht kein Schieberegler mehr, sondern drei Knöpfe: Weiblich = −100 (`min_gender = 1`), Neutral = 0, Männlich = +100 (`max_gender = 1`). Zwischenwerte gibt es nicht mehr. Die Körpergröße bleibt dabei gleich, sie ändert nur der Regler „Körpergröße“ (Ausgleich siehe Abschnitt 4). Seit `regler_version` 2.
+
+**Körperhaltung statt Alter (Entscheidung Christian, 01.12.2026):** Der Regler für `age` heißt im Editor „Körperhaltung“ (links „straffer“, rechts „gebeugter“) und zeigt keine Jahre mehr an. Die Größenänderung durch `age` wird wie bei allen Reglern über `height` ausgeglichen (Abschnitt 4, „Feste Körpergröße“). Der gespeicherte Schlüssel bleibt `alter`, die Grenze −31 bleibt. Damit ist der Befund unten (Figur schrumpft) im Editor behoben.
 
 **Alter begrenzen:** In MakeHuman bedeutet `age` 0 = 1 Jahr, 0,1875 = 11 Jahre, 0,5 = 25 Jahre (unser Standard), 1 = 90 Jahre. Ganz links wäre der Avatar also ein Kleinkind. Wo die linke Seite endet, entscheidet das Team noch (offen seit 12.10.2026). Vorschlag: bei etwa `min_age = 0,31`, das entspricht ungefähr 18 Jahren. Technisch ist das nur eine Grenze am Regler. Die rechte Seite reicht bis 90 Jahre.
 
@@ -87,14 +91,12 @@ Diese Regler entsprechen den Spalten in Größentabellen. Links ist immer kleine
 | Knieumfang | `measure_knee-circ-decr-incr` | Hosen, Stiefel |
 | Wadenumfang | `measure_calf-circ-decr-incr` | Hosen, Stiefel |
 | Knöchelumfang | `measure_ankle-circ-decr-incr` | Schuhe, Socken |
-| Oberschenkellänge | `measure_upperleg-height-decr-incr` | Hosenlänge |
-| Unterschenkellänge | `measure_lowerleg-height-decr-incr` | Hosenlänge |
+| **Beinlänge** (verknüpft, seit 01.12.2026) | `measure_upperleg-height-decr-incr` + `measure_lowerleg-height-decr-incr`, siehe Abschnitt 4 | Hosenlänge, Schrittlänge |
 
 ### 3.3 Körperform (Bereich „Feinanpassung")
 
 | UI-Regler | links (min) | rechts (max) | Target |
 |---|---|---|---|
-| Oberkörper Breite | schmaler | breiter | `torso_scale-horiz-decr-incr` |
 | Oberkörper Tiefe | flacher | tiefer | `torso_scale-depth-decr-incr` |
 | Oberkörper Länge | kürzer | länger | `torso_scale-vert-decr-incr` |
 | V-Form | weniger | mehr | `torso_vshape-decr-incr` |
@@ -103,11 +105,14 @@ Diese Regler entsprechen den Spalten in Größentabellen. Links ist immer kleine
 | Hüfte Breite | schmaler | breiter | `hip_scale-horiz-decr-incr` |
 | Hüfte Tiefe | flacher | tiefer | `hip_scale-depth-decr-incr` |
 | Hüfte Höhe | niedriger | höher | `hip_scale-vert-decr-incr` |
-| Taillenhöhe | tiefer | höher | `hip_waist-down-up` |
 | Bauch | flacher | runder | `stomach_pregnant-decr-incr` |
 | Po | kleiner | größer | `buttocks_volume-decr-incr` |
 | Brustgröße | kleiner | größer | `breast_breastsize` |
 | Brustform | weicher | fester | `breast_breastfirmness` |
+
+**Gelöscht am 01.12.2026 (Entscheidung Christian, nach Messung):** Oberkörper Breite (`torso_scale-horiz-decr-incr`, macht den ganzen Rumpf breiter, abgedeckt durch Brust-, Unterbrust- und Taillenumfang), Taillenhöhe (`hip_waist-down-up`, verschiebt nur Rückenlänge und Abstand Taille–Hüfte, abgedeckt durch die beiden Maße-Regler) und Beinstellung (`armslegs_leg-valgus-decr-incr`, O-/X-Beine, ändert kein Maß nennenswert, ohne Bedeutung für die Passform). Die Targets bleiben in der GLB, im Editor immer 0. V-Form bleibt (Verhältnis Schulter zu Taille, kein anderer Regler kann das) und hält jetzt das Schloss der Rückenbreite.
+
+**Anzeige im Editor (Einsortierung Christian, 01.12.2026):** Der Bereich „Arme, Beine, Füße“ zeigt auch die Arm- und Bein-Maße aus 3.2 (Oberarmumfang, Oberarmlänge, Unterarmlänge, Handgelenkumfang, Beinlänge, Oberschenkel-, Knie-, Waden-, Knöchelumfang), geordnet Arme, Beine, Fuß. Unter „Maße“ bleibt der Rumpf. Fachlich bleiben es Maße (Besitzer für Schlösser, Figurtyp); in `regler.js` trennt `FACHLICH` die Logik von der Anzeige (`GRUPPEN`). Die Bereiche haben keinen Erklärtext mehr.
 
 ### 3.4 Arme, Beine, Füße (Bereich „Feinanpassung")
 
@@ -117,13 +122,12 @@ Diese Regler entsprechen den Spalten in Größentabellen. Links ist immer kleine
 | Oberarme | schlanker | kräftiger | `armslegs_upperarm-fat-decr-incr` |
 | Oberschenkel | schlanker | kräftiger | `armslegs_upperleg-fat-decr-incr` |
 | Unterschenkel | schlanker | kräftiger | `armslegs_lowerleg-fat-decr-incr` |
-| Beinstellung | O-Beine | X-Beine | `armslegs_leg-valgus-decr-incr` |
-| Oberschenkel-Länge | kürzer | länger | `armslegs_upperlegs-height-decr-incr` |
-| Unterschenkel-Länge | kürzer | länger | `armslegs_lowerlegs-height-decr-incr` |
+
+Die früheren Regler Oberschenkel-/Unterschenkel-Länge (`armslegs_upperlegs-height-decr-incr`, `armslegs_lowerlegs-height-decr-incr`) sind seit 01.12.2026 stillgelegt (immer 0). Sie wirkten genauso wie die `measure_`-Längen; beides steckt jetzt im Regler „Beinlänge“ (3.2, Abschnitt 4).
 
 ### 3.5 Figurtyp (Schnellauswahl)
 
-Die 20 Figurtypen gibt es nur als `max_`. Es sind fertige Körperform-Mischungen. Im Editor ist das eine Auswahl (Kacheln oder Dropdown) plus ein Stärke-Regler von 0 bis 100, und es ist immer nur ein Figurtyp aktiv. Die `frau_`-Typen stehen bei der weiblichen, die `mann_`-Typen bei der männlichen Seite des Geschlechtsreglers. Der Editor zeigt je nach Geschlechtsregler zuerst den passenden Satz. „Hüftbetont" erscheint in beiden Sätzen. Für füllige Figuren lassen sich die Typen mit dem Gewichtsregler kombinieren.
+Die 20 Figurtypen gibt es nur als `max_`. Es sind fertige Körperform-Mischungen. Im Editor sind sie seit 01.12.2026 eine Aktion, die die Maße einstellt (siehe Abschnitt 4, „Figurtyp als Aktion“). Die Beschreibung darunter (immer ein Typ aktiv, Stärke-Regler) gilt nur noch für die Stärke beim Anwenden. Im Editor ist das eine Auswahl (Kacheln oder Dropdown) plus ein Stärke-Regler von 0 bis 100, und es ist immer nur ein Figurtyp aktiv. Die `frau_`-Typen stehen bei der weiblichen, die `mann_`-Typen bei der männlichen Seite des Geschlechtsreglers. Der Editor zeigt nur die Typen, die zum gewählten Geschlecht passen: Weiblich → die `frau_`-Typen und „Hüftbetont", Männlich → die `mann_`-Typen, Neutral → alle, getrennt nach „Weibliche“ und „Männliche Figurtypen“ (Entscheidung Christian, 01.12.2026). Passt ein gewählter Typ nach einem Geschlechtswechsel nicht mehr, wird er abgewählt. Für füllige Figuren lassen sich die Typen mit dem Gewichtsregler kombinieren.
 
 Auswahl, Umbenennung und das Aussortieren von `adrenal` hat Christian am 12.10.2026 entschieden. Vorschaubilder und Begründung stehen in `FIGURTYPEN.md`.
 
@@ -158,7 +162,11 @@ Ein UI-Regler darf mehrere Targets gleichzeitig bewegen. Das kostet keinen Speic
 
 | UI-Regler | bewegt | Status |
 |---|---|---|
-| Geschlecht | `gender` | entschieden (Christian, 12.10.2026) |
+| Geschlecht, Körperhaltung | `gender` nur −100, 0, +100; `age` wie bisher. Geschlecht steht als eigene Auswahl über der Grundform; ein Wechsel fängt die Figur neu an (alle Regler 0, Schlösser auf Anfang = nur Körpergröße gesperrt), ist schon etwas eingestellt oder gesperrt, fragt vorher ein Fenster nach (Entscheidung Christian, 01.12.2026; vorher konnten Schlösser den Wechsel blockieren) | entschieden (Christian, 12.10.2026; Auswahl 01.12.2026) |
+| **Feste Körpergröße** (alle Regler) | Solange das Schloss an der Körpergröße zu ist (Standard), stellt allein der Regler „Körpergröße“ die Größe ein (Entscheidung Christian, 01.12.2026). Ist es offen, ist der Größenregler nicht bedienbar und die anderen Regler dürfen die Größe mitverändern (siehe „Schlösser“). Alle anderen Targets, die nebenbei die Größe ändern (u. a. `gender` ±7 cm, `age` bis −105,8 cm, Ober-/Unterschenkellänge bis +10,4 cm, Oberkörper-, Rücken-, Halslänge), werden über `height` ausgeglichen: Ihre cm aus `wirkung_je_target_cm` werden mit der Wirkung des Größenreglers verrechnet und wieder auf `min_height` oder `max_height` verteilt (nie beide). **Mögliche Grenze** (Entscheidung Christian, 01.12.2026): Mehr als das volle `height`-Target (−36,7 bis +72,3 cm, davon 97 % nutzbar, der Rest bleibt für das Nachmessen) kann der Ausgleich nicht liefern. Verlangen die Regler zusammen mehr, etwa sehr groß und zugleich Körperhaltung ganz links und kurze Beine, geht der gerade bewegte Regler nur noch bis zur möglichen Grenze. Der gesperrte Teil der Spur ist dunkler markiert, eine nicht mögliche Geschlecht-Stufe ist ausgegraut. Für alte Entwürfe ohne diese Grenze darf `height` als Sicherheitsnetz bis 1,5 gehen. Wer die Beine länger macht, bekommt also längere Beine bei gleicher Größe, der Rest wird gleichmäßig kleiner skaliert. Weil die Targets nicht ganz unabhängig wirken, misst der Editor nach und gleicht den Rest (bis ~1 cm) zusätzlich aus. Damit gilt: Körpergröße = Standardfigur 165,9 cm + Wirkung des Größenreglers (−36,7 cm bei −100, +72,3 cm bei +100). Gespeichert werden weiter nur die Reglerwerte. Code: `regler.js` (`groesseAusgleichen`, `groesseDurchRegler`), `konfigurator.js` (`masseZeigen`) | entschieden (Christian, 01.12.2026) |
+| **Beinlänge** | Ein Regler `beinlaenge` statt der vier Längenregler. Links: `min_measure_upperleg-height-decr-incr` × 0,56 und `min_measure_lowerleg-height-decr-incr` × 1, rechts: `max_measure_upperleg-height-decr-incr` × 0,53 und `max_measure_lowerleg-height-decr-incr` × 1. Die Gewichte sind so gewählt, dass Ober- und Unterschenkel um denselben Anteil ihrer Standardlänge wachsen (rechnet `beinGewichteSetzen()` aus `messpunkte.json`). Gemessen wird die Schrittlänge, mit cm-Feld und Schloss. Bei fester Körpergröße weicht der Anteil leicht ab (gemessen +5,0 % / +6,5 % bei +100), weil der Größenausgleich die Figur ungleichmäßig skaliert. Alte Entwürfe bekommen den Mittelwert der bisherigen vier Längenregler. Begründung: die `armslegs_`- und `measure_`-Längen wirken gleich, und unterschiedliche Ober-/Unterschenkel-Verhältnisse sind selten und für Hosen kaum relevant. | entschieden (Christian, 01.12.2026) |
+| **Schlösser** | Neben jedem cm-Wert ein Vorhängeschloss. Zu = dieser cm-Wert bleibt fest: der Regler und sein cm-Feld sind gesperrt, und wenn andere Regler das Maß verändern würden, stellt der Editor den zugehörigen Regler des Maßes (`BESITZER` in `regler.js`: der Maße-Regler des Maßes, sonst der erste Regler mit diesem Maß) automatisch nach. Geht das nicht mehr, stoppt der bewegte Regler an der möglichen Grenze (dunkle Spur). Offen = der Wert darf mitwandern. Standard: nur die Körpergröße ist zu. Die Schlösser stehen nur im `localStorage` des Browsers, nicht in der Datenbank. Wie ein Figurtyp mit Schlössern umgeht, steht in der Zeile **Figurtyp über Regler**. Code: `regler.js` (`halten`, `moeglicherBereich`, `bisMoeglich`), `konfigurator.js` (`schlossUmschalten`, `masseZeigen`) | entschieden (Christian, 01.12.2026) |
+| **Figurtyp als Aktion** | Seit 01.12.2026 (Entscheidung Christian) ist ein Figurtyp keine eigene Form mehr (`max_figur_<typ>` bleibt im Editor 0) und wird nicht gemerkt. Ein Klick auf einen Typ stellt die Maße ein: Ziel je Maß = Maß der Figur nur mit der Grundform (Geschlecht, Gewicht, Muskeln …) + Wirkung des Figurtyps bei der gewählten Stärke laut `wirkung_je_target_cm`. Berücksichtigt werden nur Maße mit eigenem Regler unter „Maße“ und mindestens 0,3 cm Wirkung bei 100 %. Eingestellt wird über den Maße-Regler (`BESITZER`), am Anschlag helfen andere freie Regler mit demselben Maß (z. B. „Bauch“ bei der Taille, „Po“ bei der Hüfte). Freie Maße werden ganz geändert, nicht ganz mögliche bis zur Grenze, gesperrte gar nicht (Meldung nennt beides). Danach ist alles frei weiter einstellbar. Erneut klicken wendet den Typ wieder an und ergibt dasselbe Ziel, z. B. nach dem Öffnen eines Schlosses; eine andere Stärke wendet den zuletzt geklickten Typ neu an, Stärke 0 stellt seine Maße auf die Grundform. Nachteil, bewusst in Kauf genommen: Die Feinform zwischen den Messstellen geht verloren, die Maße stimmen auf etwa 0,5 cm. Ohne Schlösser erreichen bei 60 % 15 der 20 Typen alle Maße, bei 100 % 13. Code: `regler.js` (`figurtypAnwenden`, `halten` mit Helfern), `konfigurator.js` (`figurtypWaehlen`) | entschieden (Christian, 01.12.2026) |
 | Gesamtumfang | alle Umfang-Maße aus 3.2 (bust, underbust, waist, hips, neck-circ, upperarm-circ, wrist, thigh, knee, calf, ankle) je mit Gewicht 1,0 | Vorschlag, im Editor testen |
 
 Weitere Verknüpfungen, etwa Geschlecht mit Brustgröße oder passendem Figurtyp, sind ausdrücklich erwünscht. Sie kommen aber erst in diese Tabelle, wenn das Team sie beschlossen hat.

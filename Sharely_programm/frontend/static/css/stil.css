@@ -1288,13 +1288,12 @@ a.menue-zeile { text-decoration: none; }
 
 /* Regler-Spalte als eigenes Scrollfenster, genau so hoch wie die Avatar-Karte: Auf- und Zuklappen
    oder Scrollen in den Reglern bewegt die Seite nicht, der Avatar steht still (Wunsch Christian, 01.12.2026) */
+.konf-regler #regler { margin-top: 18px; }
 .konf-regler {
   position: sticky; top: 16px; /* wie die Avatar-Karte; hält auch die versteckten Auswahlknöpfe der Figurtypen im Fenster */
   height: calc(100vh - 32px); min-height: 420px; max-height: 900px; overflow-y: auto; overscroll-behavior: contain;
   padding: 0 10px 0 4px; scrollbar-gutter: stable;
 }
-.konf-schnellstart { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 18px 0; }
-.konf-schnellstart .knopf-rand { padding: 8px 18px; font-size: .95rem; }
 .regler-bereich { background: var(--flaeche); border-radius: var(--rund); box-shadow: var(--schatten); margin-bottom: 14px; }
 .regler-bereich summary { cursor: pointer; padding: 18px 22px; font-family: var(--schrift-titel); font-weight: 700; font-size: 1.3rem; }
 .regler-liste { padding: 0 22px 14px; }
@@ -1305,6 +1304,12 @@ a.menue-zeile { text-decoration: none; }
 .regler-zeile.verknuepft { background: var(--primaer-hell); margin: 0 -22px; padding: 12px 22px; border-top: none; }
 .regler-kopf { display: flex; align-items: baseline; gap: 10px; }
 .regler-kopf label { font-weight: 700; }
+.regler-kopf .feldname-fett { font-weight: 700; }
+.geschlecht-auswahl { margin: 10px 0 4px; }
+/* Geschlecht als eigene Karte über der Grundform */
+.konf-geschlecht .regler-liste { padding-top: 8px; }
+.konf-geschlecht .regler-zeile { border-top: none; padding-bottom: 4px; }
+.konf-fenster .blatt-inhalt p { font-size: 1.05rem; line-height: 1.5; }
 .regler-wert { margin-left: auto; color: var(--text-leise); font-size: .9rem; font-variant-numeric: tabular-nums; }
 .regler-null { border: none; background: none; color: var(--primaer); cursor: pointer; font-size: 1.1rem; padding: 0 2px; }
 .regler-enden { display: flex; justify-content: space-between; font-size: .8rem; color: var(--text-leise); }
@@ -1312,15 +1317,18 @@ a.menue-zeile { text-decoration: none; }
 /* Schieberegler: Spur gefüllt von neutral (--null) bis zum Wert (--wert) */
 .regler-zeile input[type="range"] {
   --null: 50%; --wert: 50%; --links: min(var(--null), var(--wert)); --rechts: max(var(--null), var(--wert));
+  --frei-links: 0%; --frei-rechts: 100%;
+  --gesperrt: #b9a58e; /* dunkler als die Spur: hier geht der Regler wegen der Körpergröße nicht weiter */
   -webkit-appearance: none; appearance: none; width: 100%; height: 28px; margin: 4px 0 0; background: transparent; cursor: pointer;
 }
+/* Darüber: Bereich außerhalb der möglichen Grenze (außerhalb --frei-links bis --frei-rechts) dunkel markiert */
 .regler-zeile input[type="range"]::-webkit-slider-runnable-track {
   height: 6px; border-radius: 3px;
-  background: linear-gradient(90deg, var(--leiste) var(--links), var(--primaer) var(--links), var(--primaer) var(--rechts), var(--leiste) var(--rechts));
+  background: linear-gradient(90deg, var(--gesperrt) var(--frei-links), transparent var(--frei-links), transparent var(--frei-rechts), var(--gesperrt) var(--frei-rechts)), linear-gradient(90deg, var(--leiste) var(--links), var(--primaer) var(--links), var(--primaer) var(--rechts), var(--leiste) var(--rechts));
 }
 .regler-zeile input[type="range"]::-moz-range-track {
   height: 6px; border-radius: 3px;
-  background: linear-gradient(90deg, var(--leiste) var(--links), var(--primaer) var(--links), var(--primaer) var(--rechts), var(--leiste) var(--rechts));
+  background: linear-gradient(90deg, var(--gesperrt) var(--frei-links), transparent var(--frei-links), transparent var(--frei-rechts), var(--gesperrt) var(--frei-rechts)), linear-gradient(90deg, var(--leiste) var(--links), var(--primaer) var(--links), var(--primaer) var(--rechts), var(--leiste) var(--rechts));
 }
 .regler-zeile input[type="range"]::-webkit-slider-thumb {
   -webkit-appearance: none; width: 22px; height: 22px; margin-top: -8px; border-radius: 50%;
@@ -1330,6 +1338,14 @@ a.menue-zeile { text-decoration: none; }
 .regler-zeile input[type="range"]:disabled { opacity: .4; cursor: not-allowed; }
 .regler-zeile input[type="range"]:focus-visible { outline: 2px solid var(--primaer); outline-offset: 2px; border-radius: 4px; }
 .regler-cm { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 4px; font-size: .9rem; color: var(--text-leise); }
+.regler-schloss {
+  display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; padding: 0;
+  border: 1.5px solid var(--feld-rand); border-radius: var(--rund-klein); background: var(--flaeche); color: var(--text-leise); cursor: pointer;
+}
+.regler-schloss svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.regler-schloss[aria-pressed="true"] { background: var(--dunkel); border-color: var(--dunkel); color: var(--auf-dunkel); }
+.regler-schloss:focus-visible { outline: 2px solid var(--primaer); outline-offset: 2px; }
+.regler-cm input:disabled { opacity: .7; cursor: not-allowed; }
 .regler-cm input {
   width: 84px; padding: 4px 8px; border: 1.5px solid var(--feld-rand); border-radius: var(--rund-klein); background: var(--feld);
   font: inherit; color: var(--text); text-align: right; font-variant-numeric: tabular-nums;
