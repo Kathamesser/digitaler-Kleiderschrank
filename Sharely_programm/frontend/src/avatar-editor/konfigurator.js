@@ -120,7 +120,7 @@ function geschlechtZeile({ schluessel, name }) {
   const knoepfe = GESCHLECHT_STUFEN.map(({ wert, name: text }) => {
     const label = document.createElement("label");
     const eingabe = Object.assign(document.createElement("input"), { type: "radio", name: "geschlecht", value: wert });
-    eingabe.onchange = () => reglerSetzen(schluessel, wert);
+    eingabe.onchange = () => geschlechtWechseln(wert);
     const span = document.createElement("span");
     span.textContent = text;
     label.append(eingabe, span);
@@ -156,6 +156,14 @@ function oberflaecheBauen() {
     koerperform: "Feinschliff der Silhouette.",
     arme_beine: null,
   };
+  // Geschlecht steht als eigene Karte über der Grundform (Entscheidung Christian, 01.12.2026)
+  const oben = document.createElement("div");
+  oben.className = "regler-bereich konf-geschlecht";
+  oben.innerHTML = `<div class="regler-liste"><p class="leise">Wählst du ein anderes Geschlecht, beginnt die Figur neu mit dessen Grundmaßen.</p></div>`;
+  const g = REGLER.find((r) => r.schluessel === "geschlecht");
+  oben.firstChild.prepend(geschlechtZeile(g));
+  $("regler").append(oben);
+  geschlechtFensterBauen();
   for (const gruppe of GRUPPEN) {
     if (gruppe.id === "masse") figurtypBereich();
     const liste = bereich(gruppe.name, gruppe.id === "grundform", hinweise[gruppe.id]);
@@ -169,7 +177,7 @@ function oberflaecheBauen() {
       liste.append(zeile);
     }
     for (const r of gruppe.regler) {
-      liste.append(r.schluessel === "geschlecht" ? geschlechtZeile(r) : reglerZeile(r, (v) => reglerSetzen(r.schluessel, v)));
+      if (r.schluessel !== "geschlecht") liste.append(reglerZeile(r, (v) => reglerSetzen(r.schluessel, v)));
     }
   }
 }
@@ -251,6 +259,59 @@ function uebernehmen(regler, figurtyp) {
   zustand.regler = ergebnis.regler;
   zustand.figurtyp = figurtyp;
   return true;
+}
+
+/**
+ * Geschlecht wechseln (Entscheidung Christian, 01.12.2026): Die Figur fängt mit den Grundmaßen des neuen Geschlechts
+ * neu an, alle Regler gehen auf neutral und die Schlösser auf den Anfang (nur die Körpergröße gesperrt). Ist schon
+ * etwas eingestellt oder gesperrt, fragt ein Fenster vorher nach. Sonst könnten Schlösser aus einer männlichen Figur
+ * den Wechsel zu weiblich blockieren.
+ */
+function geschlechtWechseln(wert) {
+  if (wert === zustand.regler.geschlecht) return;
+  const eingestellt = Object.entries(zustand.regler).some(([k, v]) => k !== "geschlecht" && v !== 0);
+  const gesperrt = Object.keys(sperre.ziele).length > 0 || !sperre.groesseFest;
+  if (!eingestellt && !gesperrt) return neuAnfangen(wert);
+  const fenster = $("geschlecht-fenster");
+  fenster.dataset.wert = wert;
+  zeilenZeigen(); // Auswahl zeigt bis zur Bestätigung weiter das bisherige Geschlecht
+  fenster.showModal();
+}
+
+function neuAnfangen(wert) {
+  for (const k of Object.keys(zustand.regler)) zustand.regler[k] = 0;
+  zustand.regler.geschlecht = geschlechtStufe(wert);
+  sperre.groesseFest = true;
+  sperre.ziele = {};
+  for (const k of Object.keys(sollCm)) delete sollCm[k];
+  groessenKorrektur = 0;
+  gesamtumfangVorher = 0;
+  letzterTyp = null;
+  schloesserSpeichern();
+  figurtypenZeigen();
+  aktualisieren();
+}
+
+// Bestätigungsfenster für den Geschlechtswechsel (wie die anderen Fenster der App ein <dialog class="blatt">)
+function geschlechtFensterBauen() {
+  const fenster = document.createElement("dialog");
+  fenster.className = "blatt schmal konf-fenster";
+  fenster.id = "geschlecht-fenster";
+  fenster.setAttribute("aria-labelledby", "geschlecht-fenster-titel");
+  fenster.innerHTML = `
+    <header class="blatt-kopf"><h2 id="geschlecht-fenster-titel">Figur neu anfangen?</h2></header>
+    <div class="blatt-inhalt"><p>Beim Wechsel des Geschlechts beginnt die Figur neu mit dessen Grundmaßen. Alle Regler gehen auf neutral und alle Schlösser werden aufgehoben (nur die Körpergröße ist wieder gesperrt).</p></div>
+    <div class="blatt-fuss">
+      <button type="button" class="knopf-rand" data-nein>Abbrechen</button>
+      <button type="button" class="knopf" data-ja>Zurücksetzen und wechseln</button>
+    </div>`;
+  fenster.querySelector("[data-nein]").onclick = () => fenster.close();
+  fenster.querySelector("[data-ja]").onclick = () => {
+    fenster.close();
+    neuAnfangen(Number(fenster.dataset.wert));
+  };
+  fenster.addEventListener("close", () => zeilenZeigen());
+  document.body.append(fenster);
 }
 
 // Einen Regler setzen. Ein gesperrter Regler bewegt sich nicht; sonst geht er höchstens bis zur möglichen
@@ -438,9 +499,7 @@ function zeilenZeigen() {
     if (z.auswahl) {
       for (const k of z.auswahl) {
         k.checked = Number(k.value) === zustand.regler[schluessel];
-        const frei = bereiche.geschlecht?.[k.value] ?? true;
-        k.disabled = !frei;
-        k.parentElement.title = frei ? "" : "Geht mit den gesperrten Maßen bzw. der Körpergröße nicht";
+        k.disabled = false; // Geschlecht ist immer wählbar, ein Wechsel fängt neu an (geschlechtWechseln)
       }
       continue;
     }
@@ -479,10 +538,7 @@ function bereicheSpaeter() {
   bereicheZeit = setTimeout(() => {
     const neu = {};
     for (const r of REGLER) {
-      if (r.schluessel === "geschlecht") {
-        neu.geschlecht = Object.fromEntries(GESCHLECHT_STUFEN.map(({ wert }) =>
-          [wert, wert === zustand.regler.geschlecht || geht(zustand.regler, zustand.figurtyp, sperre, r, wert)]));
-      } else neu[r.schluessel] = moeglicherBereich(zustand.regler, zustand.figurtyp, sperre, r);
+      if (r.schluessel !== "geschlecht") neu[r.schluessel] = moeglicherBereich(zustand.regler, zustand.figurtyp, sperre, r);
     }
     bereiche = neu;
     zeilenZeigen();
