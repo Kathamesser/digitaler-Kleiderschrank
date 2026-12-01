@@ -182,6 +182,8 @@ Gute Zusammenarbeit! 🤝
 
 ## Log (neueste Einträge oben)
 
+- **01.12.2026 · Katha/Claude(Laptop.Code):** Auf Kathas Wunsch Logo und Profilbild auf der Startseite (Handy) an exakt derselben Stelle wie in Schrank, Garderobe, Freunde: oberer Rand der Startseite wieder 28 px wie überall (vorher je nach Höhe 20/10/6 px). Ausgleich: „Hallo …“ rückt per negativem `margin-top` um genau diese Differenz hoch (−8 / −18 / −22 px, darf etwas zwischen Logo und Profilbild ragen, so von Katha gewünscht), Kacheln bleiben an ihrer Stelle. `stil.css?v=19`. Geprüft bei 375×780, 375×700, 360×560 neben `schrank.html`.
+
 - **01.12.2026 · Katha/Claude(Laptop.Code):** Auf Kathas Wunsch Logo und Profilbild auf der Startseite (Handy) immer 52 px wie in Schrank, Garderobe und Freunde: Verkleinerung auf 40 px in der kompakten Stufe (≤ 720 px Höhe) entfernt. Damit bei ≤ 600 px Höhe nichts abgeschnitten wird, dort nur Rand oben/unten 6 px, Abstand zwischen den Zahlenkarten und unter den Panel-Überschriften 6 px; Schrift und Abstand um „Hallo“ unverändert. `stil.css?v=18`. Geprüft bei 360×560 und 412×700 im Vergleich mit `schrank.html`.
 
 - **01.12.2026 · Katha/Claude(Laptop.Code):** Auf Kathas Wunsch Schrift in den Kacheln der Startseite (Handy) größer: Zahl `clamp(1.5rem, 4.3dvh, 2.2rem)`, Beschriftung `clamp(1rem, 2.6dvh, 1.3rem)`, Avatar `clamp(.95rem, 2.4dvh, 1.15rem)`; „Gespeicherte Outfits“ etwas kleiner und immer einzeilig (sonst Umbruch, der Höhe kostet). In der kompakten Stufe (≤ 720 px Höhe) wächst die Schrift weniger (Zahl 1,2–1,7 rem, Beschriftung 0,85–1,15 rem), weil sonst bei 390×740 bzw. 360×560 die untere Kachelreihe abgeschnitten wurde. `stil.css?v=17`. Geprüft bei 390×780, 390×740, 375×722, 412×700, 375×600, 360×560.
