@@ -220,15 +220,20 @@ async function profilbildEinsetzen(kreis, url) {
 
 /** Tab-Leiste unten auf Handy und Tablet (Mockups docs/mockups/handy/ und /tablet/). Am Desktop
  *  blendet stil.css sie aus. Kommt mit seitenkopf() auf jede innere Seite. Der Tab der aktuellen
- *  Seite ist hervorgehoben; Seiten, die zu keinem Tab gehören (z. B. Freunde), heben keinen hervor. */
-// Die fünf Tabs: Beschriftung, Symbol, Ziel und auf welchen Seiten der Tab als „aktiv“ gilt
+ *  Seite ist hervorgehoben; Seiten, die zu keinem Tab gehören, heben keinen hervor. */
+// Die Tabs: Beschriftung, Symbol, Ziel und auf welchen Seiten der Tab als „aktiv“ gilt.
+// „nur“ (Wunsch Katha, 01.12.2026): Auf dem Handy steht an vierter Stelle „Freunde“, auf dem
+// Tablet „Nachrichten“. Beide Tabs werden gebaut, stil.css blendet je nach Breite einen aus
+// (Klassen tab-nur-handy / tab-nur-tablet). Die Neuigkeiten erreicht man am Handy über Profil → News.
 const TABS = [
   { text: "Start", symbol: "haus", href: "hauptmenue.html", seiten: ["hauptmenue.html"] },
   { text: "Schrank", textLang: "Kleiderschrank", symbol: "schrank", href: "schrank.html",
     seiten: ["schrank.html", "kleidung-hochladen.html", "kleidungsstueck.html"] },
   { text: "Garderobe", symbol: "buegel", href: "outfits.html",
     seiten: ["outfits.html", "outfit-erstellen.html", "avatar-konfigurator.html"] },
-  { text: "Nachrichten", symbol: "brief", href: "nachrichten.html", seiten: ["nachrichten.html"] },
+  { text: "Nachrichten", symbol: "brief", href: "nachrichten.html", seiten: ["nachrichten.html"], nur: "tablet" },
+  { text: "Freunde", symbol: "freunde", href: "freunde.html",
+    seiten: ["freunde.html", "freund-schrank.html", "freund-garderobe.html"], nur: "handy" },
   { text: "Profil", symbol: "person", href: "profil.html", seiten: ["profil.html"] },
 ];
 
@@ -242,6 +247,7 @@ function tableiste() {
   for (const tab of TABS) {
     const link = document.createElement("a");
     link.href = tab.href;
+    if (tab.nur) link.classList.add(`tab-nur-${tab.nur}`);
     if (tab.seiten.includes(seite)) link.setAttribute("aria-current", "page");
     link.innerHTML = SYMBOL[tab.symbol];
     const text = document.createElement("span");
@@ -281,7 +287,8 @@ function fussleiste(knoepfe) {
     knopf.className = `knopf ${art}`;
     // Reine Navigationsknöpfe, die genauso in der Tab-Leiste stehen (gleiches Ziel und Symbol, z. B. „Hauptmenü“),
     // blendet stil.css auf Handy/Tablet aus. „Abbrechen“ → outfits.html bleibt, weil es ein anderes Symbol hat.
-    if (TABS.some((t) => t.href === href && t.symbol === symbol)) knopf.classList.add("wie-tab");
+    // Tabs mit „nur“ zählen nicht, weil sie nicht auf Handy UND Tablet in der Leiste stehen.
+    if (TABS.some((t) => !t.nur && t.href === href && t.symbol === symbol)) knopf.classList.add("wie-tab");
     knopf.innerHTML = SYMBOL[symbol] || "";
     knopf.append(` ${text}`);
     leiste.append(knopf);

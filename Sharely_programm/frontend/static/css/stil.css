@@ -674,6 +674,8 @@ a.menue-zeile { text-decoration: none; }
     background: var(--rot); color: var(--auf-dunkel); font-size: .72rem; display: flex; align-items: center; justify-content: center;
   }
   .tableiste .kurz.mit-lang { display: none; }
+  /* Tablet: Tab „Nachrichten“, kein Tab „Freunde“ (auf dem Handy umgekehrt, siehe unten) */
+  .tableiste .tab-nur-handy { display: none; }
   .tableiste a[aria-current="page"] { background: var(--primaer-hell); color: var(--primaer); }
   .tableiste a:focus-visible { outline: 2px solid var(--primaer); outline-offset: 2px; }
   body.mit-tableiste { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
@@ -695,6 +697,9 @@ a.menue-zeile { text-decoration: none; }
   .tableiste a { font-size: .75rem; }
   .tableiste .kurz.mit-lang { display: inline; }
   .tableiste .lang { display: none; }
+  /* Handy (Wunsch Katha, 01.12.2026): „Freunde“ statt „Nachrichten“; Neuigkeiten über Profil → News */
+  .tableiste .tab-nur-handy { display: flex; }
+  .tableiste .tab-nur-tablet { display: none; }
   .seitenkopf { grid-template-columns: 1fr auto; }
   .seitenkopf h1 { grid-column: 1 / -1; grid-row: 2; }
   .logo-kachel { width: 60px; height: 60px; border-radius: 16px; }
@@ -885,7 +890,9 @@ a.menue-zeile { text-decoration: none; }
   .garderobe-reihe .zahl-karte { max-width: none; grid-template-columns: auto; justify-content: start; }
   .garderobe-reihe .zahl-karte .rund { width: 36px; height: 36px; }
   .hauptmenue { gap: 16px; }
-  .seiten-kacheln { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  /* Kachelzeile Freunde/Nachrichten/Angebote auf dem Handy ganz weg (Wunsch Katha, 01.12.2026):
+     Freunde sind ein Tab unten, Neuigkeiten unter Profil → News, Angebote kommen noch */
+  .seiten-kacheln { display: none; }
   .seiten-kachel { min-height: 92px; font-size: .95rem; gap: 6px; padding: 10px 4px; }
   .seiten-kachel svg { height: 32px; }
   .seiten-kachel .neu-marke, .seiten-kachel .bald { font-size: .7rem; padding: 2px 7px; top: 6px !important; right: 6px !important; }
@@ -1020,6 +1027,7 @@ a.menue-zeile { text-decoration: none; }
 
 .zwei-karten { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: stretch; }
 .zwei-karten > .weisse-karte { margin-top: 0; }
+.zwei-karten.nur-eine { grid-template-columns: minmax(0, 1fr); } /* z. B. Nachrichten als „News“ */
 .karte-titel { display: flex; align-items: center; gap: 16px; margin-bottom: 18px; }
 .karte-titel h2 { font-size: 1.75rem; }
 .karte-titel p { margin: 2px 0 0; color: var(--text-leise); font-size: .95rem; }
