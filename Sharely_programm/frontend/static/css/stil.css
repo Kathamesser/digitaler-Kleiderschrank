@@ -864,11 +864,10 @@ a.menue-zeile { text-decoration: none; }
   .wortmarke, .nutzer-chip .name { display: none; }
   .nutzer-chip { padding: 0; background: none; box-shadow: none; }
   .nutzer-chip .initiale { width: 52px; height: 52px; font-size: 1.3rem; }
-  /* Nur Startseite (Hauptmenü): „Hallo“ und darunter der Name, zentriert unter Logo und Profilbild */
-  .seite:has(.hauptmenue) > .seitenkopf { margin-bottom: 12px; row-gap: 6px; }
-  .seite:has(.hauptmenue) > .seitenkopf h1 { text-align: center; line-height: 1.1; white-space: nowrap; }
+  /* Nur Startseite (Hauptmenü): „Hallo“ und darunter der Name, gleich groß und linksbündig unter dem Logo */
+  .seite:has(.hauptmenue) > .seitenkopf { margin-bottom: 14px; }
+  .seite:has(.hauptmenue) > .seitenkopf h1 { line-height: 1.1; white-space: nowrap; }
   .gruss-hallo, .gruss-name { display: block; }
-  .gruss-hallo { font-size: 1.3rem; }
   /* Name immer in einer Zeile; hauptmenue.html verkleinert die Schrift bei langen Namen, ganz lange enden mit „…“ */
   .gruss-name { overflow: hidden; text-overflow: ellipsis; }
 
@@ -904,20 +903,25 @@ a.menue-zeile { text-decoration: none; }
      „overflow: hidden“ verhindert das Scrollen. dvh = Höhe, die der Handy-Browser gerade wirklich zeigt. */
   body.mit-tableiste:has(.hauptmenue) { height: 100dvh; overflow: hidden; padding-bottom: 0; }
   .seite:has(> .hauptmenue) {
-    min-height: 0; height: calc(100dvh - 84px - env(safe-area-inset-bottom)); padding-top: 14px; padding-bottom: 10px;
+    min-height: 0; height: calc(100dvh - 84px - env(safe-area-inset-bottom)); padding-top: 20px; padding-bottom: 14px;
   }
-  .seite:has(> .hauptmenue) .logo-kachel, .seite:has(> .hauptmenue) .nutzer-chip .initiale { width: 46px; height: 46px; }
-  .hauptmenue .panel { padding: 12px 12px 14px; }
-  .hauptmenue .panel h2 { margin-bottom: 10px; }
-  .hauptmenue .panel + .panel { margin-top: 12px; }
+  /* Bildschirm ganz ausfüllen: Die beiden Bereiche wachsen nach unten bis zur Tab-Leiste mit
+     (übriger Platz wird gleichmäßig verteilt), die Karten darin werden entsprechend höher. */
+  .hauptmenue { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .hauptmenue > div { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .hauptmenue .panel { flex: 1 1 auto; display: flex; flex-direction: column; padding: 14px 12px 14px; }
+  .hauptmenue .panel h2 { margin-bottom: 12px; }
+  .hauptmenue .panel + .panel { margin-top: 14px; }
+  .hauptmenue .zahl-karten { flex: 1; grid-auto-rows: 1fr; }
+  .hauptmenue .zahl-karte { align-content: center; }
+  .hauptmenue .garderobe-reihe { flex: 1; align-items: stretch; }
   .hauptmenue .avatar-kachel { min-height: 96px; }
   /* Sehr niedrige Handys (z. B. iPhone SE mit Browserleisten): Startseite noch enger, damit sie
      ohne Scrollen passt. Verschachtelt: gilt nur, wenn auch die Handy-Regel oben gilt. */
   @media (max-height: 680px) {
     .seite:has(> .hauptmenue) { padding-top: 10px; padding-bottom: 8px; }
     .seite:has(> .hauptmenue) .logo-kachel, .seite:has(> .hauptmenue) .nutzer-chip .initiale { width: 40px; height: 40px; }
-    .seite:has(.hauptmenue) > .seitenkopf { row-gap: 2px; margin-bottom: 8px; }
-    .gruss-hallo { font-size: 1.1rem; }
+    .seite:has(.hauptmenue) > .seitenkopf { row-gap: 8px; margin-bottom: 8px; }
     .seite:has(.hauptmenue) > .seitenkopf h1 { font-size: 1.6rem; }
     .hauptmenue .panel { padding: 10px 10px 12px; }
     .hauptmenue .panel h2 { font-size: 1.05rem; margin-bottom: 8px; }

@@ -6,7 +6,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sharely – Hauptmenü</title>
-  <link rel="stylesheet" href="../static/css/stil.css?v=8">
+  <link rel="stylesheet" href="../static/css/stil.css?v=9">
   <script src="../static/js/gemeinsam.js?v=4"></script>
   <script src="../static/js/beispieldaten.js?v=2"></script>
 </head>
@@ -79,16 +79,18 @@
   // höchstens bis zur Mindestgröße; was dann noch zu lang ist, schneidet stil.css mit „…“ ab.
   const HANDY = window.matchMedia("(max-width: 767px)");
   function begruessungEinpassen() {
-    const name = document.querySelector(".seitenkopf .gruss-name");
+    const h1 = document.querySelector(".seitenkopf h1");
+    const name = h1 && h1.querySelector(".gruss-name");
     if (!name) return; // Name noch nicht geladen
-    name.style.fontSize = ""; // erst zurück auf die Größe aus stil.css
+    h1.style.fontSize = ""; // erst zurück auf die Größe aus stil.css
     if (!HANDY.matches) return; // Desktop/Tablet: nichts tun
-    let groesse = parseFloat(getComputedStyle(name).fontSize); // in Pixeln
+    // Verkleinert wird die ganze Überschrift, damit „Hallo“ und Name immer gleich groß sind
+    let groesse = parseFloat(getComputedStyle(h1).fontSize); // in Pixeln
     const MINDESTENS = 14;
     // scrollWidth = Breite des ganzen Namens, clientWidth = Platz, den die Zeile hat
     while (name.scrollWidth > name.clientWidth && groesse > MINDESTENS) {
       groesse -= 1;
-      name.style.fontSize = groesse + "px";
+      h1.style.fontSize = groesse + "px";
     }
   }
   // Der Name kommt erst vom Backend: neu einpassen, sobald sich der Text ändert, und bei
