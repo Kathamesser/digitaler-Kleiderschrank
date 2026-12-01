@@ -41,19 +41,19 @@ Beispiel:
 }
 ```
 
-## Schlüssel in `regler` (47 Stück)
+## Schlüssel in `regler` (44 Stück, seit 01.12.2026)
 
 Die Schlüssel sind kleingeschrieben, ohne Umlaute und mit `_` getrennt. Rechts steht das Target aus `AVATAR-REGLER.md`, jeweils ohne `min_`/`max_`.
 
 **Grundform (6):** `geschlecht` (gender), `alter` (age), `gewicht` (weight), `muskeln` (muscle), `koerpergroesse` (height), `proportionen` (bodyproportions)
 
-**Maße (20):** `brustumfang` (bust-circ), `unterbrustumfang` (underbust-circ), `taillenumfang` (waist-circ), `hueftumfang` (hips-circ), `halsumfang` (neck-circ), `halslaenge` (neck-height), `schulterbreite` (shoulder-dist), `brustbreite_vorn` (frontchest-dist), `rueckenlaenge` (napetowaist-dist), `abstand_taille_huefte` (waisttohip-dist), `oberarmumfang` (upperarm-circ), `oberarmlaenge` (upperarm-length), `unterarmlaenge` (lowerarm-length), `handgelenkumfang` (wrist-circ), `oberschenkelumfang` (thigh-circ), `knieumfang` (knee-circ), `wadenumfang` (calf-circ), `knoechelumfang` (ankle-circ), `oberschenkellaenge_mass` (measure upperleg-height), `unterschenkellaenge_mass` (measure lowerleg-height)
+**Maße (19):** `brustumfang` (bust-circ), `unterbrustumfang` (underbust-circ), `taillenumfang` (waist-circ), `hueftumfang` (hips-circ), `halsumfang` (neck-circ), `halslaenge` (neck-height), `schulterbreite` (shoulder-dist), `brustbreite_vorn` (frontchest-dist), `rueckenlaenge` (napetowaist-dist), `abstand_taille_huefte` (waisttohip-dist), `oberarmumfang` (upperarm-circ), `oberarmlaenge` (upperarm-length), `unterarmlaenge` (lowerarm-length), `handgelenkumfang` (wrist-circ), `oberschenkelumfang` (thigh-circ), `knieumfang` (knee-circ), `wadenumfang` (calf-circ), `knoechelumfang` (ankle-circ), `beinlaenge` (measure upperleg-height + lowerleg-height, verknüpft, siehe `AVATAR-REGLER.md` 4)
 
 **Körperform (14):** `oberkoerper_breite`, `oberkoerper_tiefe`, `oberkoerper_laenge`, `v_form`, `brustmuskeln`, `rueckenmuskeln`, `huefte_breite`, `huefte_tiefe`, `huefte_hoehe`, `taillenhoehe`, `bauch`, `po`, `brustgroesse`, `brustform`
 
-**Arme, Beine, Füße (7):** `fussgroesse`, `oberarme`, `oberschenkel`, `unterschenkel`, `beinstellung`, `oberschenkel_laenge`, `unterschenkel_laenge`
+**Arme, Beine, Füße (5):** `fussgroesse`, `oberarme`, `oberschenkel`, `unterschenkel`, `beinstellung`
 
-Zuordnung zu den Targets in derselben Reihenfolge wie in `AVATAR-REGLER.md` 3.3 und 3.4. Die Längen gibt es doppelt (einmal aus `measure_`, einmal aus `armslegs_`), deshalb tragen die `measure_`-Varianten den Zusatz `_mass`.
+Zuordnung zu den Targets in derselben Reihenfolge wie in `AVATAR-REGLER.md` 3.3 und 3.4. Bis `regler_version` 1 gab es die Beinlängen doppelt (`oberschenkellaenge_mass`, `unterschenkellaenge_mass`, `oberschenkel_laenge`, `unterschenkel_laenge`); seit 01.12.2026 ersetzt sie `beinlaenge`, beim Umrechnen alter Figuren bekommt es den Mittelwert der vier. Die Schlösser des Editors werden nicht gespeichert (nur im Browser).
 
 **Figurtyp-Schlüssel (20):** wie die Target-Namen in `AVATAR-REGLER.md` 3.5 ohne `max_figur_`, z. B. `frau_apfel`, `mann_trapez`.
 

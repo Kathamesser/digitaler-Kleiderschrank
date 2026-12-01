@@ -10,7 +10,7 @@ Wie alle Seiten: im Ordner `Sharely_programm` `python seiten_server.py` starten 
 
 | Datei | Inhalt |
 |---|---|
-| `regler.js` | Alle 47 Regler mit Schlüssel (`FIGUR-DATENMODELL.md`), Beschriftung links/rechts und Morph Target (`AVATAR-REGLER.md`), die 20 Figurtypen, der verknüpfte Regler „Gesamtumfang“, Reglergrenzen und `morphWerte()` (Reglerstellung → Morph-Werte nach `AVATAR-REGLER.md` Abschnitt 1). **Ändert sich ein Regler, zuerst `AVATAR-REGLER.md` anpassen, dann diese Datei.** |
+| `regler.js` | Alle 44 Regler mit Schlüssel (`FIGUR-DATENMODELL.md`), Beschriftung links/rechts und Morph Target (`AVATAR-REGLER.md`), die 20 Figurtypen, der verknüpfte Regler „Gesamtumfang“, Reglergrenzen und `morphWerte()` (Reglerstellung → Morph-Werte nach `AVATAR-REGLER.md` Abschnitt 1). **Ändert sich ein Regler, zuerst `AVATAR-REGLER.md` anpassen, dann diese Datei.** |
 | `avatar.js` | `AvatarAnsicht`: GLB laden, Morph-Werte auf Körper und Augen setzen, Drehen/Zoomen (`OrbitControls`), Ansichten vorne/seite/hinten, Zentimeter messen (`messen()`, Methode wie `docs/avatar/ZENTIMETER.md` Abschnitt 5). Ohne Oberfläche, damit React/Vue es übernehmen können. |
 | `konfigurator.js` | Die Oberfläche: Regler-Bereiche bauen, Werte anzeigen (z. B. „schlanker 40“), cm-Werte anzeigen und eingeben, Figurtyp wählen, Entwurf merken. |
 
@@ -34,3 +34,6 @@ Die Avatar-Dateien liegen in `Sharely_programm/assets/avatar/`: `Avatar_Editorge
 - **Speichern über die API** (`/api/figuren`, 0–3 Figuren je Nutzer): Das Backend-Modul `figuren` ist noch leer. `alsFigur()` in `konfigurator.js` liefert schon das passende Format.
 - **Alter (erledigt 01.12.2026, jetzt „Körperhaltung“ mit Größenausgleich):** Die Morph Targets wirken linear. `min_age` bei −31 macht die Figur deshalb rund 33 cm kleiner (laut `messpunkte.json`: `min_age` = −105,8 cm bei −100), obwohl 18 Jahre gemeint sind. Die Untergrenze sollte das Team mit Blick darauf entscheiden.
 - Beschriftung von „Proportionen“ am Modell prüfen (`AVATAR-REGLER.md` 5).
+- **Schlösser** (seit 01.12.2026): Neben jedem cm-Wert ein Vorhängeschloss. Zu = Maß bleibt fest, der Editor stellt den zugehörigen Regler (`BESITZER`) selbst nach (`halten()`), andere Regler stoppen an der möglichen Grenze. Standard: nur Körpergröße zu; zum Ändern der Größe erst das Schloss öffnen, dann wandert die Größe mit anderen Reglern mit. Gespeichert nur im `localStorage` (`sharely.avatar.schloesser`).
+- **Beinlänge:** ein Regler statt Ober-/Unterschenkellänge (je zweimal), mit cm-Wert der Schrittlänge. Gewichte siehe `AVATAR-REGLER.md` 4.
+- **cm-Werte** auch bei Körperform- und Arme/Beine-Reglern, die ein Maß deutlich verändern (z. B. Po → Hüftumfang, Bauch → Taillenumfang).

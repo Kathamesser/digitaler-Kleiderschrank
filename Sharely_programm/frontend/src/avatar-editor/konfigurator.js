@@ -10,9 +10,14 @@
 import { AvatarAnsicht, MESSPUNKTE_URL } from "./avatar.js";
 import {
   GRUPPEN, REGLER, GESAMTUMFANG, FIGURTYPEN, FUER_BEIDE, REGLER_VERSION, morphWerte,
-  GESCHLECHT_STUFEN, geschlechtStufe, groessenWirkungSetzen, figurUmrechnen, groesseDurchRegler,
-  moeglicherBereich, wirktAufGroesse,
+  GESCHLECHT_STUFEN, geschlechtStufe, wirkungSetzen, figurUmrechnen, groesseDurchRegler, reglerFuerGroesse,
+  moeglicherBereich, bisMoeglich, halten, geht, istGesperrt, modellBand, BESITZER,
 } from "./regler.js";
+
+// Gesperrte Maße (Schlösser) merkt sich nur dieser Browser, nicht die Datenbank (Entscheidung Christian, 01.12.2026)
+const SCHLOSS_SCHLUESSEL = "sharely.avatar.schloesser";
+const SYMBOL_ZU = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg>';
+const SYMBOL_AUF = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 7.7-1.6"/></svg>';
 
 // Bis es /api/figuren gibt, bleibt die Figur nur in diesem Browser (localStorage).
 const SPEICHER_SCHLUESSEL = "sharely.avatar.entwurf";
@@ -42,7 +47,12 @@ let messpunkte = null;
 // den morphWerte zusätzlich ausgleicht (siehe regler.js, groesseAusgleichen)
 let basisGroesse = null;
 let groessenKorrektur = 0;
-const morphs = () => morphWerte(zustand.regler, zustand.figurtyp, groessenKorrektur);
+// Schlösser: groesseFest = Körpergröße gesperrt; ziele = gesperrte Maße mit Sollwert im Rechenmodell,
+// sollCm = derselbe Sollwert in echten cm (beim Sperren gemessen). Anfangs ist nur die Körpergröße gesperrt.
+const sperre = { groesseFest: true, ziele: {} };
+const sollCm = {};
+const morphs = () => morphWerte(zustand.regler, zustand.figurtyp, groessenKorrektur, sperre.groesseFest);
+const bandGesperrt = (band) => (band === "koerpergroesse" ? sperre.groesseFest : band in sperre.ziele);
 let cm = {};
 const zeilen = {}; // schluessel → { eingabe, wert, ruecksetzen, cmFeld }
 
@@ -79,18 +89,22 @@ function reglerZeile({ schluessel, name, links, rechts, min, max, band }, beiAen
   const ruecksetzen = zeile.querySelector(".regler-null");
   ruecksetzen.onclick = () => beiAenderung(0);
 
-  let cmFeld = null;
+  // cm-Feld mit Schloss: Ein gesperrtes Maß bleibt fest, egal was andere Regler tun
+  let cmFeld = null, schloss = null;
   if (band) {
-    const box = document.createElement("label");
+    const box = document.createElement("div");
     box.className = "regler-cm";
-    box.innerHTML = `<span>Gemessen</span><input type="number" step="0.5" inputmode="decimal"> <span>cm</span>`;
-    box.querySelector("input").setAttribute("aria-label", `${name} in Zentimetern`);
+    box.innerHTML = `<span>Gemessen</span><input type="number" step="0.5" inputmode="decimal"> <span>cm</span>
+      <button type="button" class="regler-schloss" aria-pressed="false"></button>`;
     cmFeld = box.querySelector("input");
+    cmFeld.setAttribute("aria-label", `${name} in Zentimetern`);
     cmFeld.addEventListener("change", () => zentimeterEingeben(schluessel, band, Number(cmFeld.value.replace(",", "."))));
+    schloss = box.querySelector("button");
+    schloss.onclick = () => schlossUmschalten(band);
     zeile.append(box);
   }
   const regler = REGLER.find((x) => x.schluessel === schluessel); // fehlt bei Gesamtumfang und Stärke
-  zeilen[schluessel] = { eingabe, wert: zeile.querySelector(".regler-wert"), ruecksetzen, cmFeld, min, max, links, rechts, regler };
+  zeilen[schluessel] = { eingabe, wert: zeile.querySelector(".regler-wert"), ruecksetzen, cmFeld, schloss, band, min, max, links, rechts, regler };
   return zeile;
 }
 
@@ -170,7 +184,7 @@ function figurtypBereich() {
     <div class="pillen" id="figurtypen-b"></div>`);
   const staerke = reglerZeile(
     { schluessel: "figurtyp_staerke", name: "Stärke", links: "schwach", rechts: "voll", min: 0, max: 100 },
-    (v) => { if (zustand.figurtyp) zustand.figurtyp.staerke = v; aktualisieren(); },
+    staerkeSetzen,
   );
   liste.append(staerke);
 }
@@ -215,69 +229,173 @@ function figurtypenZeigen() {
 
 // ---------- Werte ändern ----------
 
-// Wert auf eine ganze Zahl runden und in die Grenzen des Reglers zwingen
-// Zusätzlich die mögliche Grenze bei widersprüchlichen Einstellungen (regler.js, moeglicherBereich):
-// Der Regler bleibt dann an der Grenze stehen statt bis zum Anschlag zu gehen.
+// Wert auf eine ganze Zahl runden und in die festen Grenzen des Reglers zwingen (ohne Schlösser, z. B. beim Laden)
 function begrenzt(schluessel, v) {
-  const r = REGLER.find((x) => x.schluessel === schluessel);
-  const { min, max } = r ? moeglicherBereich(zustand.regler, zustand.figurtyp, r) : zeilen[schluessel];
-  if (schluessel === "geschlecht") {
-    const stufe = geschlechtStufe(v);
-    return stufe >= min && stufe <= max ? stufe : zustand.regler.geschlecht;
-  }
+  const { min, max } = zeilen[schluessel];
+  if (schluessel === "geschlecht") return geschlechtStufe(v);
   return Math.max(min, Math.min(max, Math.round(v)));
 }
 
-// Einen Regler setzen. Ändert sich das Geschlecht, passt die Auswahl der Figurtypen an.
+/**
+ * Neuen Stand übernehmen, wenn er mit den Schlössern geht: halten() stellt die Besitzer der gesperrten Maße nach.
+ * Liefert false (und ändert nichts), wenn ein gesperrtes Maß oder die Größe nicht zu halten wäre.
+ */
+function uebernehmen(regler, figurtyp) {
+  const ergebnis = halten(regler, figurtyp, sperre, Infinity);
+  const jetzt = halten(zustand.regler, zustand.figurtyp, sperre, Infinity).fehler;
+  if (ergebnis.fehler > Math.max(0.3, jetzt + 0.05)) return false;
+  zustand.regler = ergebnis.regler;
+  zustand.figurtyp = figurtyp;
+  return true;
+}
+
+// Einen Regler setzen. Ein gesperrter Regler bewegt sich nicht; sonst geht er höchstens bis zur möglichen
+// Grenze (regler.js, bisMoeglich). Ändert sich das Geschlecht, passt die Auswahl der Figurtypen an.
 function reglerSetzen(schluessel, v) {
+  const r = REGLER.find((x) => x.schluessel === schluessel);
   const vorher = zustand.regler.geschlecht;
-  zustand.regler[schluessel] = begrenzt(schluessel, v);
+  if (!istGesperrt(r, sperre)) {
+    v = begrenzt(schluessel, v);
+    if (schluessel === "geschlecht") {
+      if (!geht(zustand.regler, zustand.figurtyp, sperre, r, v)) v = vorher;
+    } else {
+      v = bisMoeglich(zustand.regler, zustand.figurtyp, sperre, r, v);
+    }
+    uebernehmen({ ...zustand.regler, [schluessel]: v }, zustand.figurtyp);
+  }
   if (schluessel === "geschlecht" && vorher !== zustand.regler.geschlecht) figurtypenZeigen();
   aktualisieren();
 }
 
-// Regler „Gesamtumfang“: um wie viel er sich seit dem letzten Mal bewegt hat, um so viel
-// werden alle Umfang-Regler gleichzeitig verschoben
-function gesamtumfangSetzen(v) {
-  const schritt = v - gesamtumfangVorher;
-  gesamtumfangVorher = v;
-  for (const [schluessel, gewicht] of Object.entries(GESAMTUMFANG)) {
-    zustand.regler[schluessel] = begrenzt(schluessel, zustand.regler[schluessel] + schritt * gewicht);
+// Größte Änderung von a Richtung b, die mit den Schlössern geht (für Gesamtumfang und Figurtyp-Stärke)
+function bisMoeglichMit(stand, a, b) {
+  const tol = Math.max(0.3, halten(stand(a).regler, stand(a).figurtyp, sperre, Infinity).fehler + 0.05);
+  const geht = (x) => halten(stand(x).regler, stand(x).figurtyp, sperre, tol).ok;
+  if (geht(b)) return b;
+  let ok = a, nein = b;
+  while (Math.abs(nein - ok) > 1) {
+    const mitte = Math.round((ok + nein) / 2);
+    if (geht(mitte)) ok = mitte; else nein = mitte;
   }
+  return ok;
+}
+
+// Regler „Gesamtumfang“: um wie viel er sich seit dem letzten Mal bewegt hat, um so viel
+// werden alle Umfang-Regler gleichzeitig verschoben (gesperrte bleiben stehen, sie halten ihr Maß)
+function gesamtumfangSetzen(v) {
+  const ausgang = { ...zustand.regler };
+  const stand = (wert) => {
+    const regler = { ...ausgang };
+    for (const [schluessel, gewicht] of Object.entries(GESAMTUMFANG)) {
+      const r = REGLER.find((x) => x.schluessel === schluessel);
+      if (!istGesperrt(r, sperre)) regler[schluessel] = begrenzt(schluessel, ausgang[schluessel] + (wert - gesamtumfangVorher) * gewicht);
+    }
+    return { regler, figurtyp: zustand.figurtyp };
+  };
+  const wert = bisMoeglichMit(stand, gesamtumfangVorher, v);
+  if (uebernehmen(stand(wert).regler, zustand.figurtyp)) gesamtumfangVorher = wert;
   aktualisieren();
 }
 
 // Figurtyp (z. B. „Sanduhr“) wählen oder abwählen; die Stärke bleibt erhalten, anfangs 60 %
 function figurtypWaehlen(typ) {
-  zustand.figurtyp = typ ? { typ, staerke: zustand.figurtyp?.staerke || 60 } : null;
+  const neu = typ ? { typ, staerke: zustand.figurtyp?.staerke || 60 } : null;
+  if (!uebernehmen({ ...zustand.regler }, neu)) meldung("Dieser Figurtyp geht mit den gesperrten Maßen nicht.");
+  figurtypenZeigen();
   aktualisieren();
 }
 
+// Stärke des Figurtyps, höchstens bis zur möglichen Grenze
+function staerkeSetzen(v) {
+  if (!zustand.figurtyp) return;
+  const stand = (wert) => ({ regler: { ...zustand.regler }, figurtyp: { ...zustand.figurtyp, staerke: wert } });
+  const wert = bisMoeglichMit(stand, zustand.figurtyp.staerke, v);
+  uebernehmen(stand(wert).regler, stand(wert).figurtyp);
+  aktualisieren();
+}
+
+// ---------- Schlösser ----------
+
+// Maß sperren oder freigeben. Die Figur ändert sich dabei nicht: beim Sperren wird der jetzige Wert festgehalten.
+function schlossUmschalten(band) {
+  if (band === "koerpergroesse") {
+    // Größenausgleich an- bzw. ausschalten, ohne dass die Figur springt: Der Größenregler wird so umgestellt,
+    // dass die Größe vorher und nachher gleich ist.
+    const werte = morphs();
+    if (sperre.groesseFest) {
+      const v = werte.max_height > 0 ? werte.max_height * 100 : -werte.min_height * 100;
+      zustand.regler.koerpergroesse = begrenzt("koerpergroesse", v);
+      sperre.groesseFest = false;
+    } else if (basisGroesse !== null) {
+      zustand.regler.koerpergroesse = begrenzt("koerpergroesse", reglerFuerGroesse(cm.koerpergroesse - basisGroesse));
+      sperre.groesseFest = true;
+    } else sperre.groesseFest = true;
+    groessenKorrektur = 0;
+  } else if (band in sperre.ziele) {
+    delete sperre.ziele[band];
+    delete sollCm[band];
+  } else {
+    if (!messpunkte) return;
+    sperre.ziele[band] = modellBand(morphWerte(zustand.regler, zustand.figurtyp, 0, sperre.groesseFest), band);
+    sollCm[band] = cm[band];
+  }
+  schloesserSpeichern();
+  aktualisieren();
+}
+
+function schloesserSpeichern() {
+  try {
+    localStorage.setItem(SCHLOSS_SCHLUESSEL, JSON.stringify({ groesse: sperre.groesseFest, masse: Object.keys(sperre.ziele) }));
+  } catch { /* privates Fenster o. Ä. */ }
+}
+
+// Gemerkte Schlösser nach dem Laden der Figur wieder setzen (Sollwerte = die jetzt gemessenen Werte)
+function schloesserLaden() {
+  try {
+    const gemerkt = JSON.parse(localStorage.getItem(SCHLOSS_SCHLUESSEL));
+    if (!gemerkt) return;
+    sperre.groesseFest = gemerkt.groesse !== false;
+    ansicht.setzeMorphWerte(morphs());
+    cm = ansicht.messen(messpunkte);
+    for (const band of gemerkt.masse || []) {
+      if (!(band in BESITZER)) continue;
+      sperre.ziele[band] = modellBand(morphWerte(zustand.regler, zustand.figurtyp, 0, sperre.groesseFest), band);
+      sollCm[band] = cm[band];
+    }
+  } catch { /* nichts gemerkt */ }
+}
+
 /**
- * Wunschwert in cm → Reglerstellung (ZENTIMETER.md 5, „Eingabe in cm“): Steigung aus messpunkte.json,
- * Regler verschieben, neu messen, bis die Abweichung unter 0,3 cm liegt.
+ * Wunschwert in cm → Reglerstellung (ZENTIMETER.md 5, „Eingabe in cm“): Steigung aus dem Rechenmodell
+ * (mit Größenausgleich und Schlössern), Regler verschieben, neu messen, bis die Abweichung unter 0,3 cm liegt.
  */
 // Einfach erklärt: Man tippt z. B. „80 cm Taille“ ein. Die Funktion schätzt, wie weit der Regler
-// dafür wandern muss, verschiebt ihn, misst nach und korrigiert, höchstens sechs Runden lang.
+// dafür wandern muss, verschiebt ihn, misst nach und korrigiert, höchstens acht Runden lang.
 function zentimeterEingeben(schluessel, band, ziel) {
-  if (!Number.isFinite(ziel) || !messpunkte) return;
+  if (!Number.isFinite(ziel) || !messpunkte || bandGesperrt(band)) return;
   const r = REGLER.find((x) => x.schluessel === schluessel);
-  const wirkung = messpunkte.wirkung_je_target_cm;
-  for (let runde = 0; runde < 6; runde++) {
+  const modell = (regler) => modellBand(morphWerte(halten(regler, zustand.figurtyp, sperre).regler, zustand.figurtyp, 0, sperre.groesseFest), band);
+  for (let runde = 0; runde < 8; runde++) {
     cm = ansicht.messen(messpunkte);
     const fehlt = ziel - cm[band];
     if (Math.abs(fehlt) < 0.3) break;
     const v = zustand.regler[schluessel];
-    // cm je Reglerschritt auf der Seite, auf der der Regler steht bzw. in die er sich bewegt
-    const seiteMax = v > 0 || (v === 0 && fehlt * (wirkung[`max_${r.target}`]?.[band] || 0) > 0);
-    const steigung = seiteMax ? (wirkung[`max_${r.target}`]?.[band] || 0) / 100 : -(wirkung[`min_${r.target}`]?.[band] || 0) / 100;
-    if (Math.abs(steigung) < 1e-3) break;
-    let neu = begrenzt(schluessel, v + fehlt / steigung);
+    // cm je Reglerschritt nach oben bzw. unten (im Modell); genommen wird die Seite, die zum Ziel führt
+    const jetzt = modell(zustand.regler);
+    const hoch = modell({ ...zustand.regler, [schluessel]: v + 1 }) - jetzt;
+    const runter = jetzt - modell({ ...zustand.regler, [schluessel]: v - 1 });
+    let schritt = 0;
+    if (Math.abs(hoch) > 1e-3 && fehlt / hoch > 0) schritt = fehlt / hoch;
+    else if (Math.abs(runter) > 1e-3 && fehlt / runter < 0) schritt = fehlt / runter;
+    if (!schritt) break;
+    let neu = begrenzt(schluessel, v + schritt);
     if (v !== 0 && Math.sign(neu) !== Math.sign(v) && neu !== 0) neu = 0; // erst bis neutral, dann die andere Seite
+    neu = bisMoeglich(zustand.regler, zustand.figurtyp, sperre, r, neu);
     if (neu === v) break;
-    zustand.regler[schluessel] = neu;
+    uebernehmen({ ...zustand.regler, [schluessel]: neu }, zustand.figurtyp);
     ansicht.setzeMorphWerte(morphs());
   }
+  cm = ansicht.messen(messpunkte);
   aktualisieren();
   const ergebnis = cm[band];
   if (Math.abs(ergebnis - ziel) >= 0.5) {
@@ -293,14 +411,24 @@ function zentimeterEingeben(schluessel, band, ziel) {
 let messungGeplant = false;
 function aktualisieren() {
   ansicht.setzeMorphWerte(morphs());
+  zeilenZeigen();
+  speichern();
+  if (!messungGeplant && messpunkte) {
+    messungGeplant = true;
+    requestAnimationFrame(() => { messungGeplant = false; masseZeigen(); });
+  }
+  bereicheSpaeter();
+}
+
+// Alle Regler, Werte und Schlösser so zeigen, wie sie in zustand und sperre stehen
+function zeilenZeigen() {
   for (const [schluessel, z] of Object.entries(zeilen)) {
     if (z.auswahl) {
-      const r = REGLER.find((x) => x.schluessel === schluessel);
-      const bereich = moeglicherBereich(zustand.regler, zustand.figurtyp, r);
       for (const k of z.auswahl) {
         k.checked = Number(k.value) === zustand.regler[schluessel];
-        k.disabled = Number(k.value) < bereich.min || Number(k.value) > bereich.max;
-        k.parentElement.title = k.disabled ? "Geht mit den übrigen Einstellungen nicht (Körpergröße)" : "";
+        const frei = bereiche.geschlecht?.[k.value] ?? true;
+        k.disabled = !frei;
+        k.parentElement.title = frei ? "" : "Geht mit den gesperrten Maßen bzw. der Körpergröße nicht";
       }
       continue;
     }
@@ -309,21 +437,44 @@ function aktualisieren() {
       : zustand.regler[schluessel];
     z.eingabe.value = v;
     z.eingabe.style.setProperty("--wert", `${((v - z.min) / (z.max - z.min)) * 100}%`);
-    // Mögliche Grenze auf der Spur anzeigen: Bereiche außerhalb sind ausgegraut
-    const r = z.regler;
-    const frei = r && wirktAufGroesse(r) ? moeglicherBereich(zustand.regler, zustand.figurtyp, r) : { min: z.min, max: z.max };
+    // Mögliche Grenze auf der Spur anzeigen: Bereiche außerhalb sind dunkler
+    const frei = (z.regler && bereiche[schluessel]) || { min: z.min, max: z.max };
     z.eingabe.style.setProperty("--frei-links", `${((frei.min - z.min) / (z.max - z.min)) * 100}%`);
     z.eingabe.style.setProperty("--frei-rechts", `${((frei.max - z.min) / (z.max - z.min)) * 100}%`);
-    z.eingabe.closest(".regler-zeile").classList.toggle("an-grenze", frei.min > z.min || frei.max < z.max);
+    const gesperrt = z.regler ? istGesperrt(z.regler, sperre) : false;
+    z.eingabe.disabled = gesperrt || (schluessel === "figurtyp_staerke" && !zustand.figurtyp);
     z.wert.textContent = wertText(schluessel, v, z);
-    z.ruecksetzen.hidden = v === 0 || schluessel === "figurtyp_staerke";
+    z.ruecksetzen.hidden = v === 0 || schluessel === "figurtyp_staerke" || gesperrt;
+    if (z.schloss) {
+      const zu = bandGesperrt(z.band);
+      z.schloss.innerHTML = zu ? SYMBOL_ZU : SYMBOL_AUF;
+      z.schloss.setAttribute("aria-pressed", String(zu));
+      z.schloss.title = zu ? "Gesperrt: Dieses Maß bleibt fest. Klicken zum Freigeben."
+        : "Frei: Dieses Maß darf sich mit anderen Reglern ändern. Klicken zum Sperren.";
+      z.schloss.setAttribute("aria-label", `${z.regler?.name || ""} ${zu ? "freigeben" : "sperren"}`);
+      z.cmFeld.disabled = zu;
+      z.eingabe.closest(".regler-zeile").classList.toggle("gesperrt", zu);
+    }
   }
-  zeilen.figurtyp_staerke.eingabe.disabled = !zustand.figurtyp;
-  speichern();
-  if (!messungGeplant && messpunkte) {
-    messungGeplant = true;
-    requestAnimationFrame(() => { messungGeplant = false; masseZeigen(); });
-  }
+}
+
+// Mögliche Bereiche aller Regler (für die dunkle Markierung auf der Spur). Das Durchrechnen dauert mit Schlössern
+// etwas, deshalb erst, wenn eine Weile (120 ms) nichts mehr bewegt wurde.
+let bereiche = {};
+let bereicheZeit;
+function bereicheSpaeter() {
+  clearTimeout(bereicheZeit);
+  bereicheZeit = setTimeout(() => {
+    const neu = {};
+    for (const r of REGLER) {
+      if (r.schluessel === "geschlecht") {
+        neu.geschlecht = Object.fromEntries(GESCHLECHT_STUFEN.map(({ wert }) =>
+          [wert, wert === zustand.regler.geschlecht || geht(zustand.regler, zustand.figurtyp, sperre, r, wert)]));
+      } else neu[r.schluessel] = moeglicherBereich(zustand.regler, zustand.figurtyp, sperre, r);
+    }
+    bereiche = neu;
+    zeilenZeigen();
+  }, 120);
 }
 
 // Text neben dem Regler: „neutral“, „fülliger 40“, beim Alter „≈ 32 Jahre“, bei der Stärke „60 %“
@@ -340,16 +491,28 @@ const zahl = (x) => x.toLocaleString("de-DE", { minimumFractionDigits: 1, maximu
 function masseZeigen() {
   cm = ansicht.messen(messpunkte);
   // Feste Körpergröße: weicht die gemessene Größe von der Sollgröße ab (Rest der Näherung), nachregeln
-  if (basisGroesse !== null) {
-    const soll = basisGroesse + groesseDurchRegler(zustand.regler.koerpergroesse);
-    for (let runde = 0; runde < 3; runde++) {
-      const abweichung = cm.koerpergroesse - soll;
-      if (Math.abs(abweichung) < 0.05) break;
-      groessenKorrektur += abweichung;
-      ansicht.setzeMorphWerte(morphs());
-      cm = ansicht.messen(messpunkte);
+  // Gesperrte Maße ebenso: Das Rechenmodell ist eine Näherung, den gemessenen Rest gleicht ein angepasster
+  // Sollwert im Modell aus, danach stellt halten() die Besitzer-Regler neu ein.
+  let verschoben = false;
+  for (let runde = 0; runde < 3; runde++) {
+    let fertig = true;
+    if (basisGroesse !== null && sperre.groesseFest) {
+      const abweichung = cm.koerpergroesse - (basisGroesse + groesseDurchRegler(zustand.regler.koerpergroesse));
+      if (Math.abs(abweichung) >= 0.05) { groessenKorrektur += abweichung; fertig = false; }
     }
+    // Sollwert im Modell = was das Modell jetzt rechnet + was in echt noch fehlt (sammelt sich nicht auf)
+    const werteJetzt = morphWerte(zustand.regler, zustand.figurtyp, 0, sperre.groesseFest);
+    for (const band of Object.keys(sperre.ziele)) {
+      const fehlt = sollCm[band] - cm[band];
+      if (Math.abs(fehlt) >= 0.15) { sperre.ziele[band] = modellBand(werteJetzt, band) + fehlt; fertig = false; }
+    }
+    if (fertig) break;
+    const ergebnis = halten(zustand.regler, zustand.figurtyp, sperre);
+    if (ergebnis.ok) { zustand.regler = ergebnis.regler; verschoben = true; }
+    ansicht.setzeMorphWerte(morphs());
+    cm = ansicht.messen(messpunkte);
   }
+  if (verschoben) { zeilenZeigen(); speichern(); }
   for (const r of REGLER) {
     const feld = zeilen[r.schluessel]?.cmFeld;
     if (feld && document.activeElement !== feld) feld.value = cm[r.band].toFixed(1);
@@ -422,9 +585,10 @@ try {
     fetch(MESSPUNKTE_URL),
   ]);
   messpunkte = await antwort.json();
-  groessenWirkungSetzen(messpunkte.wirkung_je_target_cm);
+  wirkungSetzen(messpunkte);
   ansicht.setzeMorphWerte(morphWerte({}, null));
   basisGroesse = ansicht.messen(messpunkte).koerpergroesse;
+  schloesserLaden();
   $("laden").hidden = true;
   aktualisieren();
 } catch (fehler) {
@@ -433,4 +597,7 @@ try {
 }
 
 // Für Tests und spätere Speicherung über die API
-window.avatarKonfigurator = { zustand, alsFigur, reglerSetzen, morphWerte, figurtypWaehlen, zentimeterEingeben, messen: () => ansicht.messen(messpunkte) };
+window.avatarKonfigurator = {
+  zustand, sperre, alsFigur, reglerSetzen, morphWerte, figurtypWaehlen, zentimeterEingeben, schlossUmschalten,
+  gesamtumfangSetzen, staerkeSetzen, messen: () => ansicht.messen(messpunkte), bereiche: () => bereiche,
+};

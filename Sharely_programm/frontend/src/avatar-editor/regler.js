@@ -54,12 +54,24 @@ const GROESSE_CM = {
   max_bodyproportions: 0.5, min_bodyproportions: -0.3, "min_armslegs_foot-scale-decr-incr": 0.3,
 };
 
+/**
+ * Wirkung jedes Targets auf alle Messstellen in cm (wirkung_je_target_cm aus messpunkte.json) und die Maße der
+ * Standardfigur. Damit rechnet das Rechenmodell für die Schlösser (siehe halten()). Vor dem Laden kennt es nur
+ * die Körpergröße (GROESSE_CM).
+ */
+const WIRKUNG = {};
+const STANDARD_CM = {};
+for (const [t, cm] of Object.entries(GROESSE_CM)) WIRKUNG[t] = { koerpergroesse: cm };
+
 /** Aktuelle Werte aus messpunkte.json übernehmen (nach einem Neubau der GLB stimmen sie dann automatisch). */
-export function groessenWirkungSetzen(wirkung) {
-  for (const [t, w] of Object.entries(wirkung || {})) {
-    const cm = w?.koerpergroesse;
-    if (Number.isFinite(cm)) GROESSE_CM[t] = cm;
+export function wirkungSetzen(messpunkte) {
+  for (const [t, w] of Object.entries(messpunkte?.wirkung_je_target_cm || {})) {
+    WIRKUNG[t] = { ...w };
+    if (Number.isFinite(w?.koerpergroesse)) GROESSE_CM[t] = w.koerpergroesse;
   }
+  for (const [band, m] of Object.entries(messpunkte?.masse || {})) STANDARD_CM[band] = m.standardfigur_cm;
+  STANDARD_CM.koerpergroesse = messpunkte?.koerpergroesse?.standardfigur_cm;
+  beinGewichteSetzen();
 }
 
 /**
@@ -103,52 +115,93 @@ const MASSE = [
   ["knieumfang", "Knieumfang", "knee-circ"],
   ["wadenumfang", "Wadenumfang", "calf-circ"],
   ["knoechelumfang", "Knöchelumfang", "ankle-circ"],
-  ["oberschenkellaenge_mass", "Oberschenkellänge", "upperleg-height"],
-  ["unterschenkellaenge_mass", "Unterschenkellänge", "lowerleg-height"],
 ].map(([schluessel, name, band]) => [schluessel, name, `measure_${band}-decr-incr`, "kleiner", "größer", band]);
 
+/**
+ * Verknüpfter Regler „Beinlänge“ (Entscheidung Christian, 01.12.2026): ersetzt die Regler Oberschenkellänge und
+ * Unterschenkellänge (Maße) sowie Oberschenkel-Länge und Unterschenkel-Länge (Arme, Beine), die in MakeHuman
+ * doppelt vorkamen und gleich wirkten. Er bewegt measure_upperleg-height und measure_lowerleg-height so, dass
+ * Ober- und Unterschenkel um denselben Prozentsatz länger bzw. kürzer werden (Gewichte siehe beinGewichteSetzen).
+ * cm-Wert und Schloss: Schrittlänge.
+ */
+const BEIN_OBEN = "measure_upperleg-height-decr-incr";
+const BEIN_UNTEN = "measure_lowerleg-height-decr-incr";
+const BEINLAENGE = ["beinlaenge", "Beinlänge", null, "kürzer", "länger", "schrittlaenge"];
+// Stand GLB 12.10.2026; beinGewichteSetzen() rechnet sie nach dem Laden aus messpunkte.json neu
+const BEIN_ZIELE = [
+  { target: BEIN_OBEN, min: 0.56, max: 0.53 },
+  { target: BEIN_UNTEN, min: 1, max: 1 },
+];
+function beinGewichteSetzen() {
+  const ob = STANDARD_CM["upperleg-height"], un = STANDARD_CM["lowerleg-height"];
+  for (const seite of ["min", "max"]) {
+    const po = Math.abs(WIRKUNG[`${seite}_${BEIN_OBEN}`]?.["upperleg-height"] || 0) / ob;
+    const pu = Math.abs(WIRKUNG[`${seite}_${BEIN_UNTEN}`]?.["lowerleg-height"] || 0) / un;
+    if (!(po > 0 && pu > 0)) continue;
+    // Der Teil mit der stärkeren prozentualen Wirkung wird abgeschwächt, der andere wirkt voll
+    BEIN_ZIELE[0][seite] = po > pu ? pu / po : 1;
+    BEIN_ZIELE[1][seite] = po > pu ? 1 : po / pu;
+  }
+}
+
 const KOERPERFORM = [
-  ["oberkoerper_breite", "Oberkörper Breite", "torso_scale-horiz-decr-incr", "schmaler", "breiter"],
+  ["oberkoerper_breite", "Oberkörper Breite", "torso_scale-horiz-decr-incr", "schmaler", "breiter", "schulterbreite_ruecken"],
   ["oberkoerper_tiefe", "Oberkörper Tiefe", "torso_scale-depth-decr-incr", "flacher", "tiefer"],
-  ["oberkoerper_laenge", "Oberkörper Länge", "torso_scale-vert-decr-incr", "kürzer", "länger"],
+  ["oberkoerper_laenge", "Oberkörper Länge", "torso_scale-vert-decr-incr", "kürzer", "länger", "napetowaist-dist"],
   ["v_form", "V-Form", "torso_vshape-decr-incr", "weniger", "mehr"],
   ["brustmuskeln", "Brustmuskeln", "torso_muscle-pectoral-decr-incr", "weniger", "mehr"],
   ["rueckenmuskeln", "Rückenmuskeln", "torso_muscle-dorsi-decr-incr", "weniger", "mehr"],
-  ["huefte_breite", "Hüfte Breite", "hip_scale-horiz-decr-incr", "schmaler", "breiter"],
+  ["huefte_breite", "Hüfte Breite", "hip_scale-horiz-decr-incr", "schmaler", "breiter", "hips-circ"],
   ["huefte_tiefe", "Hüfte Tiefe", "hip_scale-depth-decr-incr", "flacher", "tiefer"],
   ["huefte_hoehe", "Hüfte Höhe", "hip_scale-vert-decr-incr", "niedriger", "höher"],
   ["taillenhoehe", "Taillenhöhe", "hip_waist-down-up", "tiefer", "höher"],
-  ["bauch", "Bauch", "stomach_pregnant-decr-incr", "flacher", "runder"],
-  ["po", "Po", "buttocks_volume-decr-incr", "kleiner", "größer"],
-  ["brustgroesse", "Brustgröße", "breast_breastsize", "kleiner", "größer"],
+  ["bauch", "Bauch", "stomach_pregnant-decr-incr", "flacher", "runder", "waist-circ"],
+  ["po", "Po", "buttocks_volume-decr-incr", "kleiner", "größer", "hips-circ"],
+  ["brustgroesse", "Brustgröße", "breast_breastsize", "kleiner", "größer", "bust-circ"],
   ["brustform", "Brustform", "breast_breastfirmness", "weicher", "fester"],
 ];
 
 const ARME_BEINE = [
   ["fussgroesse", "Fußgröße", "armslegs_foot-scale-decr-incr", "kleiner", "größer", "fusslaenge"],
-  ["oberarme", "Oberarme", "armslegs_upperarm-fat-decr-incr", "schlanker", "kräftiger"],
-  ["oberschenkel", "Oberschenkel", "armslegs_upperleg-fat-decr-incr", "schlanker", "kräftiger"],
-  ["unterschenkel", "Unterschenkel", "armslegs_lowerleg-fat-decr-incr", "schlanker", "kräftiger"],
+  ["oberarme", "Oberarme", "armslegs_upperarm-fat-decr-incr", "schlanker", "kräftiger", "upperarm-circ"],
+  ["oberschenkel", "Oberschenkel", "armslegs_upperleg-fat-decr-incr", "schlanker", "kräftiger", "thigh-circ"],
+  ["unterschenkel", "Unterschenkel", "armslegs_lowerleg-fat-decr-incr", "schlanker", "kräftiger", "calf-circ"],
   ["beinstellung", "Beinstellung", "armslegs_leg-valgus-decr-incr", "O-Beine", "X-Beine"],
-  ["oberschenkel_laenge", "Oberschenkel-Länge", "armslegs_upperlegs-height-decr-incr", "kürzer", "länger"],
-  ["unterschenkel_laenge", "Unterschenkel-Länge", "armslegs_lowerlegs-height-decr-incr", "kürzer", "länger"],
 ];
+
+/** Targets ohne eigenen Regler mehr (Doppelungen, ersetzt durch „Beinlänge“): bleiben immer 0. */
+const STILLGELEGT = ["armslegs_upperlegs-height-decr-incr", "armslegs_lowerlegs-height-decr-incr"];
 
 // Macht aus einer Listenzeile (siehe oben) einen Regler mit benannten Feldern und seinen Grenzen
 // (Standard −100 bis +100, für Alter und Körpergröße die engeren Grenzen aus GRENZEN)
-const alsRegler = (gruppe) => ([schluessel, name, target, links, rechts, band]) =>
-  ({ schluessel, name, target, links, rechts, band, gruppe, ...(GRENZEN[schluessel] || { min: -100, max: 100 }) });
+// ziele = welche Targets der Regler bewegt und wie stark (Gewicht je Seite); normal genau eins mit Gewicht 1
+const alsRegler = (gruppe) => ([schluessel, name, target, links, rechts, band]) => ({
+  schluessel, name, target, links, rechts, band, gruppe, ...(GRENZEN[schluessel] || { min: -100, max: 100 }),
+  ziele: schluessel === "beinlaenge" ? BEIN_ZIELE : [{ target, min: 1, max: 1 }],
+});
 
 /** Bereiche des Editors in Anzeige-Reihenfolge. */
 export const GRUPPEN = [
   { id: "grundform", name: "Grundform", regler: GRUNDFORM.map(alsRegler("grundform")) },
-  { id: "masse", name: "Maße", regler: MASSE.map(alsRegler("masse")) },
+  { id: "masse", name: "Maße", regler: [...MASSE, BEINLAENGE].map(alsRegler("masse")) },
   { id: "koerperform", name: "Körperform", regler: KOERPERFORM.map(alsRegler("koerperform")) },
   { id: "arme_beine", name: "Arme, Beine, Füße", regler: ARME_BEINE.map(alsRegler("arme_beine")) },
 ];
 
-/** Alle 47 Regler als flache Liste. */
+/** Alle 44 Regler als flache Liste. */
 export const REGLER = GRUPPEN.flatMap((g) => g.regler);
+const NACH_SCHLUESSEL = Object.fromEntries(REGLER.map((r) => [r.schluessel, r]));
+
+/**
+ * Schlösser (Entscheidung Christian, 01.12.2026): Gesperrt wird ein Maß (Messband), nicht ein Regler. Den Wert
+ * hält dann sein „Besitzer“: der Regler unter „Maße“ mit diesem Band, sonst der erste Regler mit diesem Band.
+ * Andere Regler mit demselben Band (z. B. „Po“ beim Hüftumfang) bleiben beweglich, der Besitzer gleicht aus.
+ * Die Körpergröße hält kein Regler, sondern der Größenausgleich über height.
+ */
+export const BESITZER = {};
+for (const r of [...REGLER.filter((x) => x.gruppe === "masse"), ...REGLER]) {
+  if (r.band && !(r.band in BESITZER)) BESITZER[r.band] = r.schluessel;
+}
 
 /**
  * Verknüpfter Regler „Gesamtumfang“ (AVATAR-REGLER.md Abschnitt 4, Vorschlag): verschiebt alle
@@ -192,9 +245,10 @@ export const FUER_BEIDE = ["mann_hueftbetont"];
  * Fehlende Regler zählen als 0. Ergebnis enthält alle Targets, auch die auf 0.
  */
 // Beispiel: Regler „Gewicht“ auf −40 → min_weight = 0,4 und max_weight = 0 (40 % in Richtung „schlanker“).
-export function morphWerte(regler, figurtyp, korrekturCm = 0) {
+// groesseFest = false: Körpergröße nicht gesperrt, dann gibt es keinen Ausgleich und andere Regler ändern die Größe mit.
+export function morphWerte(regler, figurtyp, korrekturCm = 0, groesseFest = true) {
   const werte = rohWerte(regler, figurtyp);
-  groesseAusgleichen(werte, korrekturCm);
+  if (groesseFest) groesseAusgleichen(werte, korrekturCm);
   return werte;
 }
 
@@ -204,9 +258,12 @@ function rohWerte(regler, figurtyp) {
   for (const r of REGLER) {
     let v = Math.max(r.min, Math.min(r.max, regler[r.schluessel] || 0));
     if (r.schluessel === "geschlecht") v = geschlechtStufe(v);
-    werte[`min_${r.target}`] = v < 0 ? -v / 100 : 0;
-    werte[`max_${r.target}`] = v > 0 ? v / 100 : 0;
+    for (const z of r.ziele) {
+      werte[`min_${z.target}`] = v < 0 ? (-v / 100) * z.min : 0;
+      werte[`max_${z.target}`] = v > 0 ? (v / 100) * z.max : 0;
+    }
   }
+  for (const t of STILLGELEGT) { werte[`min_${t}`] = 0; werte[`max_${t}`] = 0; }
   for (const f of FIGURTYPEN) werte[f.target] = 0;
   if (figurtyp && figurtyp.typ) werte[`max_figur_${figurtyp.typ}`] = (figurtyp.staerke || 0) / 100;
   return werte;
@@ -244,32 +301,111 @@ function groessenBedarf(werte) {
  * Ein kleiner Rest (GRENZE_ANTEIL) bleibt für den nachgemessenen Ausgleich frei.
  */
 const GRENZE_ANTEIL = 0.97;
-function machbar(regler, figurtyp) {
-  const cm = groessenBedarf(rohWerte(regler, figurtyp));
-  return cm >= GRENZE_ANTEIL * GROESSE_CM.min_height && cm <= GRENZE_ANTEIL * GROESSE_CM.max_height;
+// Wie viele cm der Größenausgleich über seiner Grenze läge (0 = geht)
+function groesseUeberGrenze(werte) {
+  const cm = groessenBedarf(werte);
+  return Math.max(0, GRENZE_ANTEIL * GROESSE_CM.min_height - cm, cm - GRENZE_ANTEIL * GROESSE_CM.max_height);
 }
 
-/** Ob ein Regler die Körpergröße beeinflusst (dann kann seine mögliche Spanne von den anderen abhängen). */
-export function wirktAufGroesse(r) {
-  return r.target === "height" || Math.abs(GROESSE_CM[`min_${r.target}`] || 0) >= 0.05
-    || Math.abs(GROESSE_CM[`max_${r.target}`] || 0) >= 0.05;
+/** Rechenmodell: Änderung eines Maßes gegenüber der Standardfigur in cm, linear aus wirkung_je_target_cm. */
+export function modellBand(werte, band) {
+  let cm = 0;
+  for (const [t, w] of Object.entries(werte)) if (w) cm += w * (WIRKUNG[t]?.[band] || 0);
+  return cm;
 }
 
 /**
- * Bereich {min, max}, in dem sich Regler r bei den übrigen aktuellen Werten bewegen kann, ohne dass die Größe
- * nicht mehr ausgeglichen werden kann. Gesucht wird vom aktuellen Wert aus in beide Richtungen.
- * Ist schon der aktuelle Stand nicht machbar (alter Entwurf), gibt es keine Einschränkung.
+ * Gesperrte Maße halten: Stellt die Besitzer-Regler der gesperrten Maße so ein, dass das Rechenmodell für jedes
+ * Maß seinen Sollwert trifft. sperre = { groesseFest, ziele: { band: Sollwert im Modell } }.
+ * Liefert { regler, ok, fehler }; fehler = größte Abweichung in cm (gesperrtes Maß oder Größenausgleich über
+ * seiner Grenze), ok = fehler höchstens toleranz. Nicht ok heißt: Ein Besitzer müsste über seinen Anschlag. Das Ergebnis misst der Konfigurator danach noch am echten Modell nach.
  */
-export function moeglicherBereich(regler, figurtyp, r) {
-  if (!wirktAufGroesse(r)) return { min: r.min, max: r.max };
-  const probe = { ...regler };
-  const geht = (v) => { probe[r.schluessel] = v; return machbar(probe, figurtyp); };
-  const jetzt = Math.max(r.min, Math.min(r.max, regler[r.schluessel] || 0));
-  if (!geht(jetzt)) return { min: r.min, max: r.max };
-  let min = jetzt, max = jetzt;
-  while (min > r.min && geht(min - 1)) min--;
-  while (max < r.max && geht(max + 1)) max++;
-  return { min, max };
+export function halten(regler, figurtyp, sperre, toleranz = 0.3) {
+  const r = { ...regler };
+  const liste = Object.entries(sperre.ziele || {}).map(([band, soll]) => ({ band, soll, b: NACH_SCHLUESSEL[BESITZER[band]] }))
+    .filter((e) => e.b);
+  const ist = (x, band) => modellBand(morphWerte(x, figurtyp, 0, sperre.groesseFest), band);
+  for (let runde = 0; runde < 12 && liste.length; runde++) {
+    let groessterFehler = 0;
+    for (const e of liste) {
+      const k = e.b.schluessel;
+      const jetzt = ist(r, e.band);
+      const fehl = e.soll - jetzt;
+      groessterFehler = Math.max(groessterFehler, Math.abs(fehl));
+      if (Math.abs(fehl) < 0.01) continue;
+      const v = r[k];
+      // Steigung (cm je Reglerschritt) nach oben und nach unten, im Modell gemessen
+      const hoch = ist({ ...r, [k]: v + 1 }, e.band) - jetzt;
+      const runter = jetzt - ist({ ...r, [k]: v - 1 }, e.band);
+      let neu = v;
+      if (hoch && fehl / hoch > 0) neu = v + fehl / hoch;
+      else if (runter && fehl / runter < 0) neu = v + fehl / runter;
+      if (v > 0 && neu < 0) neu = 0; // über neutral hinweg: erst bis 0, dann mit der Steigung der anderen Seite
+      if (v < 0 && neu > 0) neu = 0;
+      r[k] = Math.max(e.b.min, Math.min(e.b.max, neu));
+    }
+    if (groessterFehler < 0.02) break;
+  }
+  let fehler = 0;
+  for (const e of liste) {
+    r[e.b.schluessel] = Math.round(r[e.b.schluessel]);
+    fehler = Math.max(fehler, Math.abs(e.soll - ist(r, e.band)));
+  }
+  if (sperre.groesseFest) fehler = Math.max(fehler, groesseUeberGrenze(rohWerte(r, figurtyp)));
+  return { regler: r, ok: fehler <= toleranz, fehler };
+}
+
+/** Ob Regler r gerade gesperrt ist (er hält ein gesperrtes Maß bzw. ist die gesperrte Körpergröße). */
+export function istGesperrt(r, sperre) {
+  if (r.schluessel === "koerpergroesse") return !!sperre.groesseFest;
+  return Object.keys(sperre.ziele || {}).some((band) => BESITZER[band] === r.schluessel);
+}
+
+/** Ob Regler r die Figur auf v stellen kann, ohne dass ein gesperrtes Maß oder die Größe nicht mehr zu halten ist. */
+export function geht(regler, figurtyp, sperre, r, v, toleranz = 0.3) {
+  return halten({ ...regler, [r.schluessel]: v }, figurtyp, sperre, toleranz).ok;
+}
+
+// Toleranz für Bewegungen: 0,3 cm, oder etwas mehr, wenn der jetzige Stand schon knapp darüber liegt (z. B. weil
+// das Nachmessen den Sollwert verschoben hat). So bleibt ein Regler an der Grenze beweglich, statt alles freizugeben.
+function toleranzJetzt(regler, figurtyp, sperre) {
+  return Math.max(0.3, halten(regler, figurtyp, sperre, Infinity).fehler + 0.05);
+}
+
+/**
+ * Mögliche Grenze bei widersprüchlichen Einstellungen (Entscheidung Christian, 01.12.2026): Bereich {min, max},
+ * in dem sich Regler r bei den übrigen aktuellen Werten und Schlössern bewegen kann. Gesucht wird vom aktuellen
+ * Wert aus in beide Richtungen, erst in 5er-Schritten, dann genau. Ein gesperrter Regler steht fest.
+ */
+export function moeglicherBereich(regler, figurtyp, sperre, r) {
+  const jetzt = Math.max(r.min, Math.min(r.max, Math.round(regler[r.schluessel] || 0)));
+  if (istGesperrt(r, sperre)) return { min: jetzt, max: jetzt };
+  const ohneSchloss = !sperre.groesseFest && !Object.keys(sperre.ziele || {}).length;
+  if (ohneSchloss) return { min: r.min, max: r.max };
+  const tol = toleranzJetzt(regler, figurtyp, sperre);
+  const rand = (richtung, grenze) => {
+    let ok = jetzt;
+    for (let v = jetzt + 5 * richtung; richtung > 0 ? v <= grenze : v >= grenze; v += 5 * richtung) {
+      if (!geht(regler, figurtyp, sperre, r, v, tol)) break;
+      ok = v;
+    }
+    while (ok !== grenze && geht(regler, figurtyp, sperre, r, ok + richtung, tol)) ok += richtung;
+    return ok;
+  };
+  return { min: rand(-1, r.min), max: rand(1, r.max) };
+}
+
+/** Wie weit Regler r von seinem jetzigen Wert Richtung ziel gehen kann (bleibt an der möglichen Grenze stehen). */
+export function bisMoeglich(regler, figurtyp, sperre, r, ziel) {
+  const jetzt = Math.round(regler[r.schluessel] || 0);
+  const tol = toleranzJetzt(regler, figurtyp, sperre);
+  if (geht(regler, figurtyp, sperre, r, ziel, tol)) return ziel;
+  let ok = jetzt, nein = ziel; // binäre Suche zwischen machbar und nicht machbar
+  while (Math.abs(nein - ok) > 1) {
+    const mitte = Math.round((ok + nein) / 2);
+    if (geht(regler, figurtyp, sperre, r, mitte, tol)) ok = mitte; else nein = mitte;
+  }
+  return ok;
 }
 
 /**
@@ -280,19 +416,36 @@ export function groesseDurchRegler(v) {
   return v < 0 ? (-v / 100) * GROESSE_CM.min_height : (v / 100) * GROESSE_CM.max_height;
 }
 
+/** Umkehrung: Reglerwert „Körpergröße“, der die Figur um cm größer (+) oder kleiner (−) macht (nicht gerundet). */
+export function reglerFuerGroesse(cm) {
+  return cm < 0 ? (-cm / GROESSE_CM.min_height) * 100 : (cm / GROESSE_CM.max_height) * 100;
+}
+
 /**
  * Ältere gespeicherte Figur auf die aktuelle REGLER_VERSION bringen.
  * 1 → 2: Geschlecht auf die nächste Stufe (−100/0/+100) runden. Liefert null, wenn die Version unbekannt ist.
  */
 export function figurUmrechnen(figur) {
   if (!figur) return null;
-  if (figur.regler_version === REGLER_VERSION) return figur;
+  // Entwürfe aus der Zeit vor „Beinlänge“ (gleiche Version 2, noch nicht hochgeladen) ebenfalls umrechnen
+  if (figur.regler_version === REGLER_VERSION) return { ...figur, regler: beinlaengeUmrechnen({ ...(figur.regler || {}) }) };
   if (figur.regler_version === 1) {
     const regler = { ...(figur.regler || {}) };
     if ("geschlecht" in regler) regler.geschlecht = geschlechtStufe(regler.geschlecht);
-    return { ...figur, regler, regler_version: REGLER_VERSION };
+    return { ...figur, regler: beinlaengeUmrechnen(regler), regler_version: REGLER_VERSION };
   }
   return null;
+}
+
+/** Alte Längenregler (Ober-/Unterschenkel, je zweimal) → ein Wert „beinlaenge“ = Mittelwert der vorhandenen. */
+function beinlaengeUmrechnen(regler) {
+  const alt = ["oberschenkellaenge_mass", "unterschenkellaenge_mass", "oberschenkel_laenge", "unterschenkel_laenge"];
+  const werte = alt.filter((k) => k in regler).map((k) => regler[k]);
+  for (const k of alt) delete regler[k];
+  if (werte.length && !("beinlaenge" in regler)) {
+    regler.beinlaenge = Math.max(-100, Math.min(100, Math.round(werte.reduce((a, b) => a + b, 0) / werte.length)));
+  }
+  return regler;
 }
 
 /**

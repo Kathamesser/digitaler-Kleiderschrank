@@ -1334,6 +1334,14 @@ a.menue-zeile { text-decoration: none; }
 .regler-zeile input[type="range"]:disabled { opacity: .4; cursor: not-allowed; }
 .regler-zeile input[type="range"]:focus-visible { outline: 2px solid var(--primaer); outline-offset: 2px; border-radius: 4px; }
 .regler-cm { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 4px; font-size: .9rem; color: var(--text-leise); }
+.regler-schloss {
+  display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; padding: 0;
+  border: 1.5px solid var(--feld-rand); border-radius: var(--rund-klein); background: var(--flaeche); color: var(--text-leise); cursor: pointer;
+}
+.regler-schloss svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.regler-schloss[aria-pressed="true"] { background: var(--dunkel); border-color: var(--dunkel); color: var(--auf-dunkel); }
+.regler-schloss:focus-visible { outline: 2px solid var(--primaer); outline-offset: 2px; }
+.regler-cm input:disabled { opacity: .7; cursor: not-allowed; }
 .regler-cm input {
   width: 84px; padding: 4px 8px; border: 1.5px solid var(--feld-rand); border-radius: var(--rund-klein); background: var(--feld);
   font: inherit; color: var(--text); text-align: right; font-variant-numeric: tabular-nums;
