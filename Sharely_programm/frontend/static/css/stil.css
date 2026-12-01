@@ -928,6 +928,13 @@ a.menue-zeile { text-decoration: none; }
   .hauptmenue .zahl-karte span:last-child { font-size: clamp(.9rem, 2.2dvh, 1.1rem); }
   /* Outfits-Karte wie die Karten darüber: Symbol und Zahl nebeneinander, Beschriftung darunter */
   .hauptmenue .garderobe-reihe .zahl-karte { grid-template-columns: auto 1fr; justify-content: stretch; }
+  /* Inhalt aller Kacheln mittig (Wunsch Katha, 01.12.2026): Symbol + Zahl als Paar in der Mitte, Text darunter zentriert */
+  /* Flex mit Umbruch statt Raster: Sonst bestimmt der Text darunter die Spaltenbreite und Symbol und Zahl rücken auseinander */
+  .hauptmenue .zahl-karte,
+  .hauptmenue .garderobe-reihe .zahl-karte {
+    display: flex; flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: center; align-content: center; text-align: center;
+  }
+  .hauptmenue .zahl-karte span:last-child { flex-basis: 100%; }
   .hauptmenue .avatar-kachel { width: 104px; min-height: 0; }
   .hauptmenue .avatar-kachel > span { font-size: clamp(.85rem, 2.1dvh, 1rem); gap: 6px; }
   .hauptmenue .avatar-kachel svg { width: clamp(24px, 4.2dvh, 32px); height: clamp(24px, 4.2dvh, 32px); }
