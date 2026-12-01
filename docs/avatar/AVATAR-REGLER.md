@@ -127,7 +127,7 @@ Diese Regler entsprechen den Spalten in Größentabellen. Links ist immer kleine
 
 ### 3.5 Figurtyp (Schnellauswahl)
 
-Die 20 Figurtypen gibt es nur als `max_`. Es sind fertige Körperform-Mischungen. Im Editor ist das eine Auswahl (Kacheln oder Dropdown) plus ein Stärke-Regler von 0 bis 100, und es ist immer nur ein Figurtyp aktiv. Die `frau_`-Typen stehen bei der weiblichen, die `mann_`-Typen bei der männlichen Seite des Geschlechtsreglers. Der Editor zeigt je nach Geschlechtsregler zuerst den passenden Satz. „Hüftbetont" erscheint in beiden Sätzen. Für füllige Figuren lassen sich die Typen mit dem Gewichtsregler kombinieren.
+Die 20 Figurtypen gibt es nur als `max_`. Es sind fertige Körperform-Mischungen. Im Editor ist das eine Auswahl (Kacheln oder Dropdown) plus ein Stärke-Regler von 0 bis 100, und es ist immer nur ein Figurtyp aktiv. Die `frau_`-Typen stehen bei der weiblichen, die `mann_`-Typen bei der männlichen Seite des Geschlechtsreglers. Der Editor zeigt nur die Typen, die zum gewählten Geschlecht passen: Weiblich → die `frau_`-Typen und „Hüftbetont", Männlich → die `mann_`-Typen, Neutral → alle, getrennt nach „Weibliche“ und „Männliche Figurtypen“ (Entscheidung Christian, 01.12.2026). Passt ein gewählter Typ nach einem Geschlechtswechsel nicht mehr, wird er abgewählt. Für füllige Figuren lassen sich die Typen mit dem Gewichtsregler kombinieren.
 
 Auswahl, Umbenennung und das Aussortieren von `adrenal` hat Christian am 12.10.2026 entschieden. Vorschaubilder und Begründung stehen in `FIGURTYPEN.md`.
 

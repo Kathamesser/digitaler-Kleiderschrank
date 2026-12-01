@@ -156,6 +156,8 @@ function figurtypBereich() {
   const liste = bereich("Figurtyp", false,
     "Fertige Körperform als Schnellauswahl. Es ist immer nur ein Typ aktiv, die Stärke bestimmt, wie deutlich er wirkt.");
   liste.insertAdjacentHTML("beforeend", `
+    <div class="pillen" id="figurtyp-keiner"></div>
+    <p class="feldname" id="figurtypen-a-titel"></p>
     <div class="pillen" id="figurtypen-a"></div>
     <p class="feldname" id="figurtypen-b-titel"></p>
     <div class="pillen" id="figurtypen-b"></div>`);
@@ -166,34 +168,42 @@ function figurtypBereich() {
   liste.append(staerke);
 }
 
-/** Figurtypen als Pillen; der zum Geschlechtsregler passende Satz steht oben. */
+/**
+ * Welche Figurtypen zum gewählten Geschlecht passen (Entscheidung Christian, 01.12.2026):
+ * Weiblich → nur die weiblichen (plus „Hüftbetont“), Männlich → nur die männlichen, Neutral → alle.
+ */
+function figurtypSaetze() {
+  const g = zustand.regler.geschlecht;
+  const frau = { titel: "Weibliche Figurtypen", typen: FIGURTYPEN.filter((f) => f.typ.startsWith("frau_")) };
+  const mann = { titel: "Männliche Figurtypen", typen: FIGURTYPEN.filter((f) => f.typ.startsWith("mann_")) };
+  if (g < 0) return [{ titel: "", typen: [...frau.typen, ...FIGURTYPEN.filter((f) => FUER_BEIDE.includes(f.typ))] }];
+  if (g > 0) return [{ titel: "", typen: mann.typen }];
+  return [frau, mann];
+}
+
+/** Figurtypen als Pillen zeigen. Passt der gewählte Typ nicht mehr zum Geschlecht, wird er abgewählt. */
 function figurtypenZeigen() {
-  const frauZuerst = zustand.regler.geschlecht <= 0;
-  const saetze = {
-    frau: FIGURTYPEN.filter((f) => f.typ.startsWith("frau_") || FUER_BEIDE.includes(f.typ)),
-    mann: FIGURTYPEN.filter((f) => f.typ.startsWith("mann_")),
+  const saetze = figurtypSaetze();
+  if (zustand.figurtyp && !saetze.some((s) => s.typen.some((f) => f.typ === zustand.figurtyp.typ))) zustand.figurtyp = null;
+  const pille = (f) => {
+    const label = document.createElement("label");
+    label.title = f.bild;
+    const eingabe = Object.assign(document.createElement("input"), { type: "radio", name: "figurtyp", value: f.typ });
+    eingabe.checked = (zustand.figurtyp?.typ || "") === f.typ;
+    eingabe.onchange = () => figurtypWaehlen(f.typ);
+    const text = document.createElement("span");
+    text.textContent = f.name;
+    label.append(eingabe, text);
+    return label;
   };
-  const [oben, unten] = frauZuerst ? ["frau", "mann"] : ["mann", "frau"];
-  $("figurtypen-b-titel").textContent = oben === "frau" ? "Weitere (männliche Figurtypen)" : "Weitere (weibliche Figurtypen)";
-  for (const [ziel, satz, mitKeiner] of [["figurtypen-a", saetze[oben], true], ["figurtypen-b", saetze[unten], false]]) {
-    const box = $(ziel);
-    box.replaceChildren();
-    const eintraege = mitKeiner ? [{ typ: "", name: "Keiner", bild: "nur die Regler" }, ...satz] : satz;
-    for (const f of eintraege) {
-      const label = document.createElement("label");
-      label.title = f.bild;
-      const eingabe = Object.assign(document.createElement("input"), { type: "radio", name: "figurtyp", value: f.typ });
-      eingabe.checked = (zustand.figurtyp?.typ || "") === f.typ && (ziel === "figurtypen-a" || !mitKeiner);
-      eingabe.onchange = () => figurtypWaehlen(f.typ);
-      const text = document.createElement("span");
-      text.textContent = f.name;
-      label.append(eingabe, text);
-      box.append(label);
-    }
+  $("figurtyp-keiner").replaceChildren(pille({ typ: "", name: "Keiner", bild: "nur die Regler" }));
+  for (const [i, id] of [[0, "a"], [1, "b"]]) {
+    const satz = saetze[i];
+    $(`figurtypen-${id}-titel`).textContent = satz?.titel || "";
+    $(`figurtypen-${id}-titel`).hidden = !satz?.titel;
+    $(`figurtypen-${id}`).replaceChildren(...(satz ? satz.typen.map(pille) : []));
+    $(`figurtypen-${id}`).hidden = !satz;
   }
-  // Hüftbetont kann in beiden Sätzen stehen: nur eine Pille markieren
-  const markiert = document.querySelectorAll('input[name="figurtyp"]:checked');
-  markiert.forEach((e, i) => { if (i > 0) e.checked = false; });
 }
 
 // ---------- Werte ändern ----------
@@ -205,11 +215,11 @@ function begrenzt(schluessel, v) {
   return Math.max(min, Math.min(max, Math.round(v)));
 }
 
-// Einen Regler setzen. Wechselt dabei das Geschlecht die Seite, passt die Auswahl der Figurtypen an.
+// Einen Regler setzen. Ändert sich das Geschlecht, passt die Auswahl der Figurtypen an.
 function reglerSetzen(schluessel, v) {
   const vorher = zustand.regler.geschlecht;
   zustand.regler[schluessel] = begrenzt(schluessel, v);
-  if (schluessel === "geschlecht" && Math.sign(vorher || -1) !== Math.sign(zustand.regler.geschlecht || -1)) figurtypenZeigen();
+  if (schluessel === "geschlecht" && vorher !== zustand.regler.geschlecht) figurtypenZeigen();
   aktualisieren();
 }
 
