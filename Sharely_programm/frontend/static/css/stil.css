@@ -916,6 +916,21 @@ a.menue-zeile { text-decoration: none; }
   .hauptmenue .zahl-karte { align-content: center; }
   .hauptmenue .garderobe-reihe { flex: 1; align-items: stretch; }
   .hauptmenue .avatar-kachel { min-height: 96px; }
+  /* Die Kacheln sind durch das Ausfüllen groß geworden: Symbol, Zahl und Beschriftung mitwachsen lassen,
+     damit die Schrift nicht verloren wirkt (Wunsch Katha, 01.12.2026).
+     clamp(kleinste, bevorzugt, größte): Die Größe hängt an der Bildschirmhöhe (dvh), so wird alles auf
+     hohen Handys groß und auf niedrigen von selbst kleiner – die Seite passt trotzdem ohne Scrollen. */
+  .hauptmenue .zahl-karte { padding: clamp(7px, 1.5dvh, 12px) 12px; gap: clamp(4px, 1dvh, 8px) 10px; }
+  .hauptmenue .zahl-karte .rund,
+  .hauptmenue .garderobe-reihe .zahl-karte .rund { width: clamp(28px, 5dvh, 40px); height: clamp(28px, 5dvh, 40px); }
+  .hauptmenue .zahl-karte .rund svg { width: clamp(15px, 2.6dvh, 20px); height: clamp(15px, 2.6dvh, 20px); }
+  .hauptmenue .zahl-karte b { font-size: clamp(1.35rem, 3.8dvh, 1.9rem); }
+  .hauptmenue .zahl-karte span:last-child { font-size: clamp(.9rem, 2.2dvh, 1.1rem); }
+  /* Outfits-Karte wie die Karten darüber: Symbol und Zahl nebeneinander, Beschriftung darunter */
+  .hauptmenue .garderobe-reihe .zahl-karte { grid-template-columns: auto 1fr; justify-content: stretch; }
+  .hauptmenue .avatar-kachel { width: 104px; min-height: 0; }
+  .hauptmenue .avatar-kachel > span { font-size: clamp(.85rem, 2.1dvh, 1rem); gap: 6px; }
+  .hauptmenue .avatar-kachel svg { width: clamp(24px, 4.2dvh, 32px); height: clamp(24px, 4.2dvh, 32px); }
   /* Sehr niedrige Handys (z. B. iPhone SE mit Browserleisten): Startseite noch enger, damit sie
      ohne Scrollen passt. Verschachtelt: gilt nur, wenn auch die Handy-Regel oben gilt. */
   @media (max-height: 680px) {
@@ -927,11 +942,6 @@ a.menue-zeile { text-decoration: none; }
     .hauptmenue .panel h2 { font-size: 1.05rem; margin-bottom: 8px; }
     .hauptmenue .panel h2 .symbol-kasten { width: 28px; height: 28px; }
     .hauptmenue .panel + .panel { margin-top: 10px; }
-    .hauptmenue .zahl-karte { padding: 7px 9px; gap: 4px 8px; }
-    /* Outfits-Karte wie die Karten darüber (Symbol und Zahl nebeneinander), Avatar-Kachel gleich hoch */
-    .hauptmenue .garderobe-reihe .zahl-karte { grid-template-columns: auto 1fr; justify-content: stretch; }
-    .hauptmenue .garderobe-reihe .zahl-karte .rund { width: 28px; height: 28px; }
-    .hauptmenue .avatar-kachel { min-height: 0; }
   }
 
   /* Hauptaktion als runder Plus-Knopf unten rechts über der Tab-Leiste */

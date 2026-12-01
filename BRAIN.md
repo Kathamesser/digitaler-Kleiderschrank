@@ -182,6 +182,8 @@ Gute Zusammenarbeit! 🤝
 
 ## Log (neueste Einträge oben)
 
+- **01.12.2026 · Katha/Claude(Laptop.Code):** Auf Kathas Wunsch („kleine Schrift wirkt in den großen Kacheln verloren“, nach eigenem Empfinden) Startseite Handy: Symbole, Zahlen und Beschriftungen der Zahlenkarten, der Outfits-Karte und der Avatar-Kachel wachsen mit der Bildschirmhöhe (`clamp(…, dvh, …)`, z. B. Zahl 1,35–1,9 rem, Beschriftung 0,9–1,1 rem, Symbol 28–40 px); Outfits-Karte wie die Karten darüber (Symbol und Zahl nebeneinander). Enge Stufe für niedrige Bildschirme jetzt bis 680 px Höhe und nur noch für Kopf und Abstände. `stil.css?v=11`. Geprüft bei 390×780, 412×700, 375×640, 375×560: nichts abgeschnitten.
+
 - **01.12.2026 · Katha/Claude(Laptop.Code):** Auf Kathas Wunsch Zahlenkarten der Startseite umbenannt (alle Ansichten, nur Beschriftung in `hauptmenue.html`): „Eigene Artikel“ → „Eigenes“, „Wunschartikel“ → „Gewünscht“, „Geliehene Artikel“ → „Geliehen“, „Verliehene Artikel“ → „Verliehen“.
 
 - **01.12.2026 · Katha/Claude(Laptop.Code):** Auf Kathas Rückmeldung zum Eintrag darunter („gefällt gar nicht“): „Hallo“ und Name wieder linksbündig und gleich groß (2 rem wie heute früh, zwei Zeilen); `begruessungEinpassen()` verkleinert jetzt die ganze Überschrift statt nur den Namen. Startseite füllt den Bildschirm ganz aus: `.hauptmenue`, der innere Block und die Panels sind auf dem Handy Flex-Spalten, die beiden Bereiche wachsen bis zur Tab-Leiste mit, Zahlenkarten/Avatar-Kachel strecken sich (`grid-auto-rows: 1fr`), Logo/Profilbild wieder 52 px. Kein Scrollen bleibt. `stil.css?v=9`. Geprüft bei 390×760, 412×680, 375×560 und Desktop 1300 px.
