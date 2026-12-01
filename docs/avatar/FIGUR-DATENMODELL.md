@@ -23,7 +23,7 @@ Fehlt ein Regler im Dokument, gilt er als 0. So bleiben alte Figuren gültig, we
 | `name` | String | ja | vom Nutzer vergeben, z. B. „Ich im Sommer" |
 | `regler_version` | Int | ja | Version der Regler-Zuordnung, aktuell `2`. Ändert sich die GLB so, dass alte Werte anders wirken, wird hochgezählt und umgerechnet. Version 2 (01.12.2026): `geschlecht` nur −100, 0 oder +100, Körpergröße unabhängig vom Geschlecht; Umrechnung 1 → 2 rundet `geschlecht` auf die nächste Stufe (`figurUmrechnen()` in `regler.js`). |
 | `regler` | Objekt | ja | Reglerwerte −100 bis +100, Schlüssel siehe unten |
-| `figurtyp` | Objekt oder `null` | nein | `{ "typ": "frau_sanduhr-kurvig", "staerke": 40 }`, `staerke` 0 bis 100. Es ist immer höchstens ein Typ aktiv. |
+| `figurtyp` | Objekt oder `null` | nein | `{ "typ": "frau_sanduhr-kurvig", "staerke": 40, "angewendet": { "taillenumfang": -22, … }, "offen": ["hips-circ"] }`, `staerke` 0 bis 100. Es ist immer höchstens ein Typ aktiv. Seit 01.12.2026 wirkt er über die Regler: Die Werte in `regler` enthalten seine Wirkung schon, `angewendet` sagt, um wie viel er welche Regler verschoben hat (zum Abwählen), `offen` = Maße, die er nicht ändern konnte. Ältere Figuren ohne `angewendet` bekommen ihn beim Laden neu über die Regler. |
 | `erstellt_am` | Date | ja | |
 | `geaendert_am` | Date | ja | |
 

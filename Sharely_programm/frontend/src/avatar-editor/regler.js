@@ -265,7 +265,7 @@ function rohWerte(regler, figurtyp) {
   }
   for (const t of STILLGELEGT) { werte[`min_${t}`] = 0; werte[`max_${t}`] = 0; }
   for (const f of FIGURTYPEN) werte[f.target] = 0;
-  if (figurtyp && figurtyp.typ) werte[`max_figur_${figurtyp.typ}`] = (figurtyp.staerke || 0) / 100;
+  // Figurtypen wirken seit 01.12.2026 nicht mehr als eigene Form, sondern über Reglerwerte (figurtypAnwenden)
   return werte;
 }
 
@@ -320,19 +320,35 @@ export function modellBand(werte, band) {
  * Liefert { regler, ok, fehler }; fehler = größte Abweichung in cm (gesperrtes Maß oder Größenausgleich über
  * seiner Grenze), ok = fehler höchstens toleranz. Nicht ok heißt: Ein Besitzer müsste über seinen Anschlag. Das Ergebnis misst der Konfigurator danach noch am echten Modell nach.
  */
-export function halten(regler, figurtyp, sperre, toleranz = 0.3) {
+// mitHelfern: Kommt der Besitzer an seinen Anschlag, übernehmen weitere freie Regler mit demselben Maß den Rest
+// (z. B. „Bauch“ beim Taillenumfang); nur für Figurtypen, damit Schlösser keine fremden Regler bewegen.
+export function halten(regler, figurtyp, sperre, toleranz = 0.3, mitHelfern = false) {
   const r = { ...regler };
-  const liste = Object.entries(sperre.ziele || {}).map(([band, soll]) => ({ band, soll, b: NACH_SCHLUESSEL[BESITZER[band]] }))
-    .filter((e) => e.b);
+  const gesperrteBesitzer = new Set(Object.keys(sperre.ziele || {}).map((band) => BESITZER[band]));
+  const liste = Object.entries(sperre.ziele || {}).map(([band, soll]) => {
+    const b = NACH_SCHLUESSEL[BESITZER[band]];
+    const helfer = mitHelfern ? REGLER.filter((x) => x.band === band && x !== b && !gesperrteBesitzer.has(x.schluessel)) : [];
+    return { band, soll, b, besitzer: b ? [b, ...helfer] : [] };
+  }).filter((e) => e.b);
   const ist = (x, band) => modellBand(morphWerte(x, figurtyp, 0, sperre.groesseFest), band);
   for (let runde = 0; runde < 12 && liste.length; runde++) {
     let groessterFehler = 0;
     for (const e of liste) {
-      const k = e.b.schluessel;
       const jetzt = ist(r, e.band);
       const fehl = e.soll - jetzt;
       groessterFehler = Math.max(groessterFehler, Math.abs(fehl));
       if (Math.abs(fehl) < 0.01) continue;
+      // Wer stellt nach: der erste Regler (Besitzer, dann Helfer), der in die nötige Richtung noch Platz hat
+      let x = e.b;
+      for (const kandidat of e.besitzer) {
+        const vk = r[kandidat.schluessel];
+        const hochK = ist({ ...r, [kandidat.schluessel]: vk + 1 }, e.band) - jetzt;
+        const runterK = jetzt - ist({ ...r, [kandidat.schluessel]: vk - 1 }, e.band);
+        const kannHoch = vk < kandidat.max && hochK && fehl / hochK > 0;
+        const kannRunter = vk > kandidat.min && runterK && fehl / runterK < 0;
+        if (kannHoch || kannRunter) { x = kandidat; break; }
+      }
+      const k = x.schluessel;
       const v = r[k];
       // Steigung (cm je Reglerschritt) nach oben und nach unten, im Modell gemessen
       const hoch = ist({ ...r, [k]: v + 1 }, e.band) - jetzt;
@@ -342,17 +358,81 @@ export function halten(regler, figurtyp, sperre, toleranz = 0.3) {
       else if (runter && fehl / runter < 0) neu = v + fehl / runter;
       if (v > 0 && neu < 0) neu = 0; // über neutral hinweg: erst bis 0, dann mit der Steigung der anderen Seite
       if (v < 0 && neu > 0) neu = 0;
-      r[k] = Math.max(e.b.min, Math.min(e.b.max, neu));
+      r[k] = Math.max(x.min, Math.min(x.max, neu));
     }
     if (groessterFehler < 0.02) break;
   }
   let fehler = 0;
+  for (const e of liste) for (const x of e.besitzer) r[x.schluessel] = Math.round(r[x.schluessel]);
   for (const e of liste) {
-    r[e.b.schluessel] = Math.round(r[e.b.schluessel]);
     fehler = Math.max(fehler, Math.abs(e.soll - ist(r, e.band)));
   }
   if (sperre.groesseFest) fehler = Math.max(fehler, groesseUeberGrenze(rohWerte(r, figurtyp)));
   return { regler: r, ok: fehler <= toleranz, fehler };
+}
+
+/**
+ * Figurtyp pro Maß über Regler (Entscheidung Christian, 01.12.2026): Ein Figurtyp ist keine eigene Form mehr, sondern
+ * eine Vorgabe, um wie viele cm er jedes Maß ändert (wirkung_je_target_cm von max_figur_<typ> × Stärke). Diese
+ * Änderung stellt der Regler des Maßes (BESITZER) ein. Pro Maß gilt ganz oder gar nicht: Ist das Maß gesperrt oder
+ * schafft sein Regler die Änderung nicht vollständig (Anschlag, Grenze), bleibt das Maß unverändert und kommt in
+ * „offen“. Liefert { regler, angewendet: {schluessel: Änderung des Reglers}, offen: [Maße] }.
+ * Bänder unter MINDEST_CM bleiben weg, damit nicht jeder Regler ein bisschen wandert.
+ */
+const MINDEST_CM = 0.3;
+export function figurtypAnwenden(basis, typ, staerke, sperre) {
+  basis = { ...Object.fromEntries(REGLER.map((r) => [r.schluessel, 0])), ...basis };
+  const wirkung = WIRKUNG[`max_figur_${typ}`] || {};
+  const ausgang = morphWerte(basis, null, 0, sperre.groesseFest);
+  const fehlerVorher = halten(basis, null, sperre, Infinity).fehler;
+  // Jedes betroffene Maß: modus „aendern“ (Figurtyp ganz umsetzen), „halten“ (bleibt wie vorher, weil es nicht ganz
+  // geht) oder „frei“ (nicht einmal halten geht, dann rechnet der Ausgleich es nicht mit)
+  let masse = [];
+  const gesperrt = [];
+  for (const [band, cmJe] of Object.entries(wirkung)) {
+    const cm = cmJe * (staerke / 100);
+    const b = NACH_SCHLUESSEL[BESITZER[band]];
+    if (band === "koerpergroesse" || !b || Math.abs(cm) < MINDEST_CM) continue;
+    if (band in (sperre.ziele || {}) || istGesperrt(b, sperre)) gesperrt.push(band);
+    else masse.push({ band, vorher: modellBand(ausgang, band), soll: modellBand(ausgang, band) + cm, modus: "aendern" });
+  }
+  const ziel = (m) => (m.modus === "aendern" ? m.soll : m.vorher);
+  let erg = { regler: { ...basis } };
+  for (let runde = 0; runde < 60; runde++) {
+    const ziele = { ...(sperre.ziele || {}) };
+    for (const m of masse) if (m.modus !== "frei") ziele[m.band] = ziel(m);
+    erg = halten(basis, null, { groesseFest: sperre.groesseFest, ziele }, Infinity, true);
+    const werte = morphWerte(erg.regler, null, 0, sperre.groesseFest);
+    const abw = (m) => Math.abs(ziel(m) - modellBand(werte, m.band));
+    const daneben = masse.filter((m) => m.modus !== "frei" && abw(m) > MINDEST_CM);
+    if (!daneben.length && erg.fehler <= Math.max(MINDEST_CM, fehlerVorher + 0.05)) break;
+    // Ganz oder gar nicht: Das Maß mit der größten Abweichung wird nicht geändert, sondern gehalten; geht auch das
+    // nicht, wird es freigegeben. Passen alle, aber ein Schloss oder die Größe nicht, wird die größte Änderung gehalten.
+    let m = daneben.length ? daneben.reduce((a, x) => (abw(x) > abw(a) ? x : a)) : null;
+    if (!m) {
+      const aendernde = masse.filter((x) => x.modus === "aendern");
+      if (!aendernde.length) { erg = { regler: { ...basis } }; masse.forEach((x) => (x.modus = "halten")); break; }
+      m = aendernde.reduce((a, x) => (Math.abs(x.soll - x.vorher) > Math.abs(a.soll - a.vorher) ? x : a));
+    }
+    m.modus = m.modus === "aendern" ? "halten" : "frei";
+  }
+  const angewendet = {};
+  for (const x of REGLER) {
+    const d = erg.regler[x.schluessel] - basis[x.schluessel];
+    if (d && !istGesperrt(x, sperre)) angewendet[x.schluessel] = d;
+  }
+  const offen = [...gesperrt, ...masse.filter((m) => m.modus !== "aendern").map((m) => m.band)];
+  return { regler: erg.regler, angewendet, offen };
+}
+
+/** Wirkung eines angewendeten Figurtyps wieder abziehen (Regler zurück um ihre Änderung, in ihren Grenzen). */
+export function figurtypEntfernen(regler, angewendet) {
+  const r = { ...regler };
+  for (const [k, d] of Object.entries(angewendet || {})) {
+    const x = NACH_SCHLUESSEL[k];
+    if (x) r[k] = Math.max(x.min, Math.min(x.max, Math.round((r[k] || 0) - d)));
+  }
+  return r;
 }
 
 /** Ob Regler r gerade gesperrt ist (er hält ein gesperrtes Maß bzw. ist die gesperrte Körpergröße). */
