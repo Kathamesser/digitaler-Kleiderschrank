@@ -45,7 +45,7 @@ Beispiel: Katha arbeitet am Laptop mit Claude Code → `Katha/Claude(Laptop.Code
 | Teamname | Git-Name(n) |
 |---|---|
 | Christian | `Christian` |
-| Katha | Handy-Design Startseite, Tab-Leiste und Profil fertig für heute (Startseite füllt den Bildschirm ohne Scrollen, Tab „Freunde“, Profil → „News“); offen: wo die Leih-/Geschenkanfragen auf dem Handy hinkommen | 01.12.2026 |
+| Katha | Handy-Design Startseite, Tab-Leiste, Profil und Freunde fertig für heute (Startseite füllt den Bildschirm ohne Scrollen, Tab „Freunde“ mit Freundschafts- sowie Leih-/Geschenkanfragen, Profil → „News“) | 01.12.2026 |
 | Manuel | `ManuelHerrmannRDF` |
 
 *Die Namen legen die Teammitglieder selbst fest — „Katha" ist nur vorbelegt und darf geändert werden. Wer neu dazukommt, trägt beim ersten Kontakt eigenen Namen und Git-Namen ein und ersetzt den Platzhalter überall in dieser Datei.*
@@ -128,7 +128,6 @@ Gute Zusammenarbeit! 🤝
   - [ ] **Bilder im Railway Storage Bucket (24.11.2026, Christian; Code auf `main` seit PR #81, Bucket `ergonomic-chamber` im Railway-Projekt, `BUCKET_…`-Variablen am Dienst gesetzt, **als echte Werte**, die `${{ergonomic-chamber.…}}`-Verweise kamen leer an):** Bisher lagen die Bilder im `uploads`-Ordner des jeweiligen Rechners bzw. auf dem Railway-Volume, obwohl alle dieselbe Atlas-Datenbank nutzen, also fehlten bei den anderen die Fotos. Jetzt speichert `app/core/bildspeicher.py` standardmäßig im gemeinsamen privaten S3-Bucket von Railway (`BILDSPEICHER=bucket` ist Vorgabe; `ordner` nur für Tests/ohne Netz); Schlüssel = `bild_pfad`, Datenbank unverändert. **Alte Bilder werden nicht übernommen** (Entscheidung Christian, 24.11.2026): Kleidungsstücke von vorher zeigen kein Foto mehr, das Umzugsskript ist wieder entfernt. **Für alle (Katha, Manuel, Christian):** nach dem Pull die fünf `BUCKET_…`-Werte aus Railway (Bucket → Credentials) in die eigene `backend/.env` eintragen, `pip install -r requirements.txt` (neu: `boto3`), danach kann der lokale Ordner `Sharely_programm/uploads/` gelöscht werden. Ohne die Werte meldet das Backend beim Start eine WARNUNG und Hochladen geht nicht. Noch offen: Kosten mit Manuel klären (laut Railway 0,015 $ pro GB und Monat, Abruf kostenlos); Railway-Volume und Variable `UPLOAD_ORDNER` am Dienst entfernen (wird nicht mehr gebraucht). Gemeinsame Werte (`MONGODB_*`, `BUCKET_*`) müssen in Railway und in jeder lokalen `.env` gleich sein; nur `COOKIE_SECURE` unterscheidet sich (Railway `true`, lokal `false`). Anleitung: `backend/README.md` Abschnitt „Bilder“. Dazu Speicherlimit **1 GB pro Nutzer** (Vorschlag Christian; `MAX_SPEICHER_MB_PRO_NUTZER`, Antwort 507). Vom Team noch zu bestätigen.
   - [x] Auto-Deploy beobachten: Anfangs meldete Railway „Auto deploy unavailable – Could not load branches“, weil die Railway-App keinen Zugriff auf Kathas Repo hatte. **Erledigt 17.11.2026:** Katha hat die Railway-App bei GitHub installiert (nur für `Kathamesser/digitaler-Kleiderschrank`), der Test-Commit `d31df45` wurde von selbst gebaut. Pushes auf `main` gehen jetzt automatisch live.
   - [ ] Vor dem öffentlichen Weitergeben der Adresse noch offen: Passwort zurücksetzen/ändern und Konto löschen (Datenschutz). Registrierung, Login und Logout gibt es seit 27.10.2026 (Katha).
-- [ ] Leih- und Geschenkanfragen auf dem Handy (Claude, 01.12.2026): Seit der Tab „Nachrichten“ auf dem Handy „Freunde“ heißt und Profil → „News“ nur die Neuigkeiten zeigt, gibt es auf dem Handy keinen direkten Weg mehr zu den Anfragen (`nachrichten.html`). Wo sollen sie hin, z. B. auf die Freunde-Seite oder als eigener Profil-Eintrag? Katha entscheidet.
 - [ ] Frontend-Framework wählen (React oder Vue) — betrifft Phase 1
 - [ ] KI-Anbieter für den Produktimport wählen — betrifft Phase 5
 - [x] Körpermaße: cm-Mapping erledigt (12.10.2026): Der Editor misst die cm direkt an der Figur, Methode und Realitätsprüfung in `docs/avatar/ZENTIMETER.md`.
@@ -181,6 +180,8 @@ Gute Zusammenarbeit! 🤝
 ---
 
 ## Log (neueste Einträge oben)
+
+- **01.12.2026 · Katha/Claude(Laptop.Code):** Auf Kathas Entscheidung („die sollen da auch rein“) offene Frage erledigt: Leih- und Geschenkanfragen stehen auf dem Handy jetzt auch im Reiter „Freunde“ (`freunde.html`, neue Karte „Leihen & Schenken“ unter den Freundschaftsanfragen, Klasse `nur-handy` = nur bis 767 px; ohne offene Anfragen ausgeblendet). Kartendarstellung als `leihanfrageKarte(a, fertig)` nach `gemeinsam.js` verschoben, `nachrichten.html` nutzt sie ebenfalls (Aussehen unverändert). `.neu-marke` bricht nicht mehr um. `stil.css?v=20`, `gemeinsam.js?v=5`. Geprüft per Screenshot: Freunde und Nachrichten bei 390 px, Freunde Desktop 1100 px (ohne die neue Karte).
 
 - **01.12.2026 · Katha/Claude(Laptop.Code):** Designarbeit am Handy für heute abgeschlossen (Katha). „Wer macht gerade was“ für Katha aktualisiert.
 

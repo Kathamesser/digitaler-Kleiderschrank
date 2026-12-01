@@ -550,7 +550,7 @@ textarea { resize: vertical; min-height: 90px; }
 .karte-kopf { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
 .karte-kopf h2 { font-size: 1.75rem; }
 .karte-kopf small { color: var(--text-leise); font-size: 1rem; }
-.neu-marke { background: var(--rot); color: var(--auf-dunkel); font-weight: 700; font-size: .95rem; padding: 4px 14px; border-radius: var(--rund-pille); }
+.neu-marke { background: var(--rot); color: var(--auf-dunkel); font-weight: 700; font-size: .95rem; padding: 4px 14px; border-radius: var(--rund-pille); white-space: nowrap; flex-shrink: 0; }
 .neu-marke.gruen { background: var(--primaer); }
 .anfrage { display: flex; align-items: center; gap: 14px; background: #faf6ef; border-radius: var(--rund); padding: 12px 14px; }
 .anfrage + .anfrage { margin-top: 12px; }
@@ -781,6 +781,8 @@ a.menue-zeile { text-decoration: none; }
 
 /* nur-mobil: nur auf Handy/Tablet sichtbar, nur-desktop: nur ab 1024 px (gleiche Grenze wie oben) */
 @media (min-width: 1024px) { .nur-mobil { display: none !important; } }
+/* nur-handy: nur bis 767 px sichtbar (z. B. Leih-/Geschenkanfragen auf der Freunde-Seite) */
+@media (min-width: 768px) { .nur-handy { display: none !important; } }
 @media (max-width: 1023px) {
   .nur-desktop { display: none !important; }
   /* Kopf: Logo und Nutzer oben, Seitentitel darunter mittig */

@@ -301,6 +301,40 @@ function fussleiste(knoepfe) {
   document.querySelector("main").append(leiste);
 }
 
+/** Karte für eine Leih- oder Geschenkanfrage eines Freundes (Nachrichten-Seite und, auf dem Handy,
+ *  Freunde-Seite). a: Eintrag wie in LEIHANFRAGEN_BEISPIEL. fertig(text): wird nach „Annehmen“ oder
+ *  „Ablehnen“ mit einem Bestätigungstext aufgerufen; die Seite entfernt dann die Anfrage und zeigt den Text. */
+function leihanfrageKarte(a, fertig) {
+  const karte = document.createElement("article");
+  karte.className = "anfrage-karte";
+  const leihen = a.typ === "leihen";
+  const frist = a.bis ? `bis ${a.bis}` : "unbefristet";
+  karte.innerHTML = `
+    <span class="initiale ${a.ton}"></span>
+    <div class="text"><strong></strong><span></span><small></small></div>
+    <span class="typ-marke ${a.typ}">${leihen ? SYMBOL.tausch : SYMBOL.geschenk} ${leihen ? "Leihen" : "Geschenk"}</span>
+    <div class="aktionen">
+      <span class="teil"><span class="mini-kachel ${a.teilTon}">${SYMBOL.buegel}</span><span class="teil-name"></span></span>
+      <button type="button" class="knopf">Annehmen</button>
+      <button type="button" class="knopf-rand">Ablehnen</button>
+    </div>`;
+  // Namen und Texte per textContent, damit sie nie als HTML gelesen werden
+  karte.querySelector(".initiale").textContent = a.von[0];
+  karte.querySelector("strong").textContent = a.von;
+  karte.querySelector(".text span").textContent = leihen
+    ? `möchte deine ${a.teil} leihen · ${frist}`
+    : `möchte deine ${a.teil} geschenkt bekommen`;
+  karte.querySelector("small").textContent = a.wann;
+  karte.querySelector(".teil-name").textContent = a.teil;
+  const vorname = a.von.split(" ")[0];
+  // Annehmen: leihen → Teil wird verliehen; verschenken → Besitzwechsel (ERM Entscheidung 4)
+  karte.querySelector(".knopf").onclick = () => fertig(leihen
+    ? `${a.teil} ist jetzt an ${vorname} verliehen.`
+    : `${a.teil} gehört jetzt ${vorname}.`);
+  karte.querySelector(".knopf-rand").onclick = () => fertig(`Anfrage von ${vorname} abgelehnt.`);
+  return karte;
+}
+
 /** Symbole in Platzhalter-Elemente setzen: <span data-symbol="zurueck"></span> */
 function symboleEinsetzen(wurzel = document) {
   for (const el of wurzel.querySelectorAll("[data-symbol]")) el.innerHTML = SYMBOL[el.dataset.symbol];

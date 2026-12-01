@@ -7,8 +7,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sharely – Freunde</title>
-  <link rel="stylesheet" href="../static/css/stil.css?v=19">
-  <script src="../static/js/gemeinsam.js?v=4"></script>
+  <link rel="stylesheet" href="../static/css/stil.css?v=20">
+  <script src="../static/js/gemeinsam.js?v=5"></script>
   <script src="../static/js/beispieldaten.js?v=2"></script>
 </head>
 <body>
@@ -28,6 +28,12 @@
       <section class="weisse-karte" id="anfragen-karte">
         <div class="karte-kopf"><h2>Anfragen</h2><span class="neu-marke" id="anfragen-zahl"></span></div>
         <div id="anfragen"></div>
+      </section>
+      <!-- Nur Handy (Wunsch Katha, 01.12.2026): Dort gibt es keinen Tab „Nachrichten“, deshalb stehen die
+           Leih- und Geschenkanfragen auch hier. Auf Tablet/Desktop bleiben sie nur auf der Nachrichten-Seite. -->
+      <section class="weisse-karte nur-handy" id="leih-karte">
+        <div class="karte-kopf"><h2>Leihen &amp; Schenken</h2><span class="neu-marke" id="leih-zahl"></span></div>
+        <div id="leihanfragen"></div>
       </section>
       <section class="weisse-karte">
         <div class="karte-kopf"><h2>Freundesliste</h2><small id="freunde-zahl"></small></div>
@@ -179,9 +185,23 @@
     zeigeMeldungKurz(`Anfrage an ${gefunden.nutzername} gesendet. Sobald sie angenommen ist, steht ${gefunden.nutzername} in deiner Freundesliste.`);
   };
 
+  // Leih- und Geschenkanfragen (nur auf dem Handy sichtbar, siehe stil.css .nur-handy).
+  // Karte aus gemeinsam.js wie auf der Nachrichten-Seite; ohne offene Anfragen verschwindet die Karte.
+  const LEIHANFRAGEN = [...LEIHANFRAGEN_BEISPIEL];
+  function zeigeLeihanfragen() {
+    document.getElementById("leihanfragen").replaceChildren(...LEIHANFRAGEN.map((a) => leihanfrageKarte(a, (text) => {
+      LEIHANFRAGEN.splice(LEIHANFRAGEN.indexOf(a), 1);
+      zeigeLeihanfragen();
+      zeigeMeldungKurz(text);
+    })));
+    document.getElementById("leih-zahl").textContent = `${LEIHANFRAGEN.length} neu`;
+    document.getElementById("leih-karte").hidden = !LEIHANFRAGEN.length;
+  }
+
   // Start: Suche verdrahten, Anfragen und Freundesliste anzeigen
   document.getElementById("suche").oninput = zeigeFreunde;
   zeigeAnfragen();
+  zeigeLeihanfragen();
   zeigeFreunde();
 </script>
 </body>

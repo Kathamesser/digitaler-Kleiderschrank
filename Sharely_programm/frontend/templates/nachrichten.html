@@ -5,8 +5,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sharely – Nachrichten</title>
-  <link rel="stylesheet" href="../static/css/stil.css?v=19">
-  <script src="../static/js/gemeinsam.js?v=4"></script>
+  <link rel="stylesheet" href="../static/css/stil.css?v=20">
+  <script src="../static/js/gemeinsam.js?v=5"></script>
   <script src="../static/js/beispieldaten.js?v=2"></script>
 </head>
 <body>
@@ -65,36 +65,12 @@
       box.innerHTML = '<p class="leise">Keine offenen Anfragen.</p>';
       return;
     }
-    box.replaceChildren(...anfragen.map((a) => {
-      const karte = document.createElement("article");
-      karte.className = "anfrage-karte";
-      const leihen = a.typ === "leihen";
-      const frist = a.bis ? `bis ${a.bis}` : "unbefristet";
-      karte.innerHTML = `
-        <span class="initiale ${a.ton}"></span>
-        <div class="text"><strong></strong><span></span><small></small></div>
-        <span class="typ-marke ${a.typ}">${leihen ? SYMBOL.tausch : SYMBOL.geschenk} ${leihen ? "Leihen" : "Geschenk"}</span>
-        <div class="aktionen">
-          <span class="teil"><span class="mini-kachel ${a.teilTon}">${SYMBOL.buegel}</span><span class="teil-name"></span></span>
-          <button type="button" class="knopf">Annehmen</button>
-          <button type="button" class="knopf-rand">Ablehnen</button>
-        </div>`;
-      karte.querySelector(".initiale").textContent = a.von[0];
-      karte.querySelector("strong").textContent = a.von;
-      karte.querySelector(".text span").textContent = leihen
-        ? `möchte deine ${a.teil} leihen · ${frist}`
-        : `möchte deine ${a.teil} geschenkt bekommen`;
-      karte.querySelector("small").textContent = a.wann;
-      karte.querySelector(".teil-name").textContent = a.teil;
-      const fertig = (text) => { anfragen.splice(anfragen.indexOf(a), 1); zeigeAnfragen(); zeigeMeldung(meldung, text, "ok"); };
-      const vorname = a.von.split(" ")[0];
-      // Annehmen: leihen → Teil wird verliehen; verschenken → Besitzwechsel (ERM Entscheidung 4)
-      karte.querySelector(".knopf").onclick = () => fertig(leihen
-        ? `${a.teil} ist jetzt an ${vorname} verliehen.`
-        : `${a.teil} gehört jetzt ${vorname}.`);
-      karte.querySelector(".knopf-rand").onclick = () => fertig(`Anfrage von ${vorname} abgelehnt.`);
-      return karte;
-    }));
+    // Karte baut leihanfrageKarte() aus gemeinsam.js (auch von der Freunde-Seite genutzt)
+    box.replaceChildren(...anfragen.map((a) => leihanfrageKarte(a, (text) => {
+      anfragen.splice(anfragen.indexOf(a), 1);
+      zeigeAnfragen();
+      zeigeMeldung(meldung, text, "ok");
+    })));
   }
 
   // Art einer Neuigkeit → [Beschriftung, Symbol]
