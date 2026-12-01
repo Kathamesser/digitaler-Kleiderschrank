@@ -112,6 +112,8 @@ Diese Regler entsprechen den Spalten in Größentabellen. Links ist immer kleine
 
 **Gelöscht am 01.12.2026 (Entscheidung Christian, nach Messung):** Oberkörper Breite (`torso_scale-horiz-decr-incr`, macht den ganzen Rumpf breiter, abgedeckt durch Brust-, Unterbrust- und Taillenumfang), Taillenhöhe (`hip_waist-down-up`, verschiebt nur Rückenlänge und Abstand Taille–Hüfte, abgedeckt durch die beiden Maße-Regler) und Beinstellung (`armslegs_leg-valgus-decr-incr`, O-/X-Beine, ändert kein Maß nennenswert, ohne Bedeutung für die Passform). Die Targets bleiben in der GLB, im Editor immer 0. V-Form bleibt (Verhältnis Schulter zu Taille, kein anderer Regler kann das) und hält jetzt das Schloss der Rückenbreite.
 
+**Anzeige im Editor (Einsortierung Christian, 01.12.2026):** Der Bereich „Arme, Beine, Füße“ zeigt auch die Arm- und Bein-Maße aus 3.2 (Oberarmumfang, Oberarmlänge, Unterarmlänge, Handgelenkumfang, Beinlänge, Oberschenkel-, Knie-, Waden-, Knöchelumfang), geordnet Arme, Beine, Fuß. Unter „Maße“ bleibt der Rumpf. Fachlich bleiben es Maße (Besitzer für Schlösser, Figurtyp); in `regler.js` trennt `FACHLICH` die Logik von der Anzeige (`GRUPPEN`). Die Bereiche haben keinen Erklärtext mehr.
+
 ### 3.4 Arme, Beine, Füße (Bereich „Feinanpassung")
 
 | UI-Regler | links (min) | rechts (max) | Target |

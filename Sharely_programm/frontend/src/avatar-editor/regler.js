@@ -186,17 +186,34 @@ const alsRegler = (gruppe) => ([schluessel, name, target, links, rechts, band]) 
   ziele: schluessel === "beinlaenge" ? BEIN_ZIELE : [{ target, min: 1, max: 1 }],
 });
 
-/** Bereiche des Editors in Anzeige-Reihenfolge. */
-export const GRUPPEN = [
-  { id: "grundform", name: "Grundform", regler: GRUNDFORM.map(alsRegler("grundform")) },
-  { id: "masse", name: "Maße", regler: [...MASSE, BEINLAENGE].map(alsRegler("masse")) },
-  { id: "koerperform", name: "Körperform", regler: KOERPERFORM.map(alsRegler("koerperform")) },
-  { id: "arme_beine", name: "Arme, Beine, Füße", regler: ARME_BEINE.map(alsRegler("arme_beine")) },
-];
+// Fachliche Gruppen: Davon hängt die Logik ab (Besitzer eines Maßes ist der Regler aus „masse“, der Figurtyp stellt
+// nur Maße-Regler ein, seine Grundform sind die „grundform“-Regler). Wo ein Regler angezeigt wird, steht in GRUPPEN.
+const FACHLICH = {
+  grundform: GRUNDFORM.map(alsRegler("grundform")),
+  masse: [...MASSE, BEINLAENGE].map(alsRegler("masse")),
+  koerperform: KOERPERFORM.map(alsRegler("koerperform")),
+  arme_beine: ARME_BEINE.map(alsRegler("arme_beine")),
+};
 
 /** Alle 41 Regler als flache Liste. */
-export const REGLER = GRUPPEN.flatMap((g) => g.regler);
+export const REGLER = Object.values(FACHLICH).flat();
 const NACH_SCHLUESSEL = Object.fromEntries(REGLER.map((r) => [r.schluessel, r]));
+
+/**
+ * Bereiche des Editors in Anzeige-Reihenfolge (Einsortierung Christian, 01.12.2026): Die Arm- und Bein-Maße stehen
+ * unter „Arme, Beine, Füße“ (Arme, dann Beine, dann Fuß), unter „Maße“ bleibt der Rumpf. Fachlich bleiben sie Maße.
+ */
+const ARME_BEINE_ANZEIGE = [
+  "oberarmumfang", "oberarme", "oberarmlaenge", "unterarmlaenge", "handgelenkumfang",
+  "beinlaenge", "oberschenkelumfang", "oberschenkel", "knieumfang", "wadenumfang", "unterschenkel", "knoechelumfang",
+  "fussgroesse",
+];
+export const GRUPPEN = [
+  { id: "grundform", name: "Grundform", regler: FACHLICH.grundform },
+  { id: "masse", name: "Maße", regler: FACHLICH.masse.filter((r) => !ARME_BEINE_ANZEIGE.includes(r.schluessel)) },
+  { id: "koerperform", name: "Körperform", regler: FACHLICH.koerperform },
+  { id: "arme_beine", name: "Arme, Beine, Füße", regler: ARME_BEINE_ANZEIGE.map((k) => NACH_SCHLUESSEL[k]) },
+];
 
 /**
  * Schlösser (Entscheidung Christian, 01.12.2026): Gesperrt wird ein Maß (Messband), nicht ein Regler. Den Wert

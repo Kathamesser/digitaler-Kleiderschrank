@@ -150,12 +150,6 @@ function bereich(titel, offen, hinweis) {
 
 // Alle Bereiche mit allen Reglern einmal beim Start aufbauen
 function oberflaecheBauen() {
-  const hinweise = {
-    grundform: "Fang hier an: Diese Regler bestimmen die Figur im Großen. Doppelklick auf einen Regler setzt ihn auf neutral.",
-    masse: "Wie die Spalten einer Größentabelle. Du kannst auch direkt einen Wert in cm eintragen, der Regler stellt sich dann passend ein.",
-    koerperform: "Feinschliff der Silhouette.",
-    arme_beine: null,
-  };
   // Geschlecht steht als eigene Karte über der Grundform (Entscheidung Christian, 01.12.2026)
   const oben = document.createElement("div");
   oben.className = "regler-bereich konf-geschlecht";
@@ -166,7 +160,7 @@ function oberflaecheBauen() {
   geschlechtFensterBauen();
   for (const gruppe of GRUPPEN) {
     if (gruppe.id === "masse") figurtypBereich();
-    const liste = bereich(gruppe.name, gruppe.id === "grundform", hinweise[gruppe.id]);
+    const liste = bereich(gruppe.name, gruppe.id === "grundform"); // ohne Erklärtext (Wunsch Christian, 01.12.2026)
     if (gruppe.id === "masse") {
       // Verknüpfter Regler: bewegt alle Umfänge gleichzeitig, wird nicht gespeichert
       const zeile = reglerZeile(
@@ -187,8 +181,7 @@ let letzterTyp = null;
 let staerkeWahl = 60;
 
 function figurtypBereich() {
-  const liste = bereich("Figurtyp", false,
-    "Fertige Körperform als Schnellstart: Ein Klick stellt die Maße passend ein, danach kannst du alles frei weiter anpassen. Gesperrte Maße bleiben, was nicht ganz geht, wird bis zur Grenze geändert. Nochmal klicken wendet den Typ erneut an, z. B. nach dem Öffnen eines Schlosses.");
+  const liste = bereich("Figurtyp", false);
   liste.insertAdjacentHTML("beforeend", `
     <p class="feldname" id="figurtypen-a-titel"></p>
     <div class="pillen" id="figurtypen-a"></div>

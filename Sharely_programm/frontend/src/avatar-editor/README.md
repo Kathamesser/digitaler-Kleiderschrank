@@ -18,7 +18,7 @@ Die Avatar-Dateien liegen in `Sharely_programm/assets/avatar/`: `Avatar_Editorge
 
 ## Was der Konfigurator kann
 
-- **Bereiche:** Grundform (offen), Figurtyp, Maße, Körperform, Arme/Beine/Füße, genau nach `AVATAR-REGLER.md` Abschnitt 3.
+- **Bereiche:** Geschlecht (eigene Karte), Grundform (offen), Figurtyp, Maße (Rumpf), Körperform, Arme/Beine/Füße (mit den Arm- und Bein-Maßen, seit 01.12.2026), ohne Erklärtexte. Fachliche Zuordnung nach `AVATAR-REGLER.md` Abschnitt 3 (`FACHLICH` in `regler.js`), Anzeige in `GRUPPEN`.
 - **Regler −100…+100**, 0 = neutral. Die Spur ist von neutral bis zum Wert eingefärbt. ↺ oder Doppelklick setzt einen Regler zurück. (Den Schnellstart „Weiblich“, „Männlich“, „Neutral“ gibt es seit 01.12.2026 nicht mehr, Geschlecht ist jetzt eine Auswahl in der Grundform.)
 - **Grenzen** (Vorschläge, Teamentscheidung offen, in `regler.js` → `GRENZEN`): Körperhaltung (Schlüssel `alter`) −31 bis +100, Körpergröße −40 bis +45 (≈ 144 bis 205 cm).
 - **Figurtyp:** Pillen, der zum Geschlecht passende Satz, dazu Stärke 0–100 (siehe „Figurtyp als Aktion“ unten).
