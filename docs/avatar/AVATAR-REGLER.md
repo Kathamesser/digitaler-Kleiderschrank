@@ -97,7 +97,6 @@ Diese Regler entsprechen den Spalten in Größentabellen. Links ist immer kleine
 
 | UI-Regler | links (min) | rechts (max) | Target |
 |---|---|---|---|
-| Oberkörper Breite | schmaler | breiter | `torso_scale-horiz-decr-incr` |
 | Oberkörper Tiefe | flacher | tiefer | `torso_scale-depth-decr-incr` |
 | Oberkörper Länge | kürzer | länger | `torso_scale-vert-decr-incr` |
 | V-Form | weniger | mehr | `torso_vshape-decr-incr` |
@@ -106,11 +105,12 @@ Diese Regler entsprechen den Spalten in Größentabellen. Links ist immer kleine
 | Hüfte Breite | schmaler | breiter | `hip_scale-horiz-decr-incr` |
 | Hüfte Tiefe | flacher | tiefer | `hip_scale-depth-decr-incr` |
 | Hüfte Höhe | niedriger | höher | `hip_scale-vert-decr-incr` |
-| Taillenhöhe | tiefer | höher | `hip_waist-down-up` |
 | Bauch | flacher | runder | `stomach_pregnant-decr-incr` |
 | Po | kleiner | größer | `buttocks_volume-decr-incr` |
 | Brustgröße | kleiner | größer | `breast_breastsize` |
 | Brustform | weicher | fester | `breast_breastfirmness` |
+
+**Gelöscht am 01.12.2026 (Entscheidung Christian, nach Messung):** Oberkörper Breite (`torso_scale-horiz-decr-incr`, macht den ganzen Rumpf breiter, abgedeckt durch Brust-, Unterbrust- und Taillenumfang), Taillenhöhe (`hip_waist-down-up`, verschiebt nur Rückenlänge und Abstand Taille–Hüfte, abgedeckt durch die beiden Maße-Regler) und Beinstellung (`armslegs_leg-valgus-decr-incr`, O-/X-Beine, ändert kein Maß nennenswert, ohne Bedeutung für die Passform). Die Targets bleiben in der GLB, im Editor immer 0. V-Form bleibt (Verhältnis Schulter zu Taille, kein anderer Regler kann das) und hält jetzt das Schloss der Rückenbreite.
 
 ### 3.4 Arme, Beine, Füße (Bereich „Feinanpassung")
 
@@ -120,7 +120,6 @@ Diese Regler entsprechen den Spalten in Größentabellen. Links ist immer kleine
 | Oberarme | schlanker | kräftiger | `armslegs_upperarm-fat-decr-incr` |
 | Oberschenkel | schlanker | kräftiger | `armslegs_upperleg-fat-decr-incr` |
 | Unterschenkel | schlanker | kräftiger | `armslegs_lowerleg-fat-decr-incr` |
-| Beinstellung | O-Beine | X-Beine | `armslegs_leg-valgus-decr-incr` |
 
 Die früheren Regler Oberschenkel-/Unterschenkel-Länge (`armslegs_upperlegs-height-decr-incr`, `armslegs_lowerlegs-height-decr-incr`) sind seit 01.12.2026 stillgelegt (immer 0). Sie wirkten genauso wie die `measure_`-Längen; beides steckt jetzt im Regler „Beinlänge“ (3.2, Abschnitt 4).
 

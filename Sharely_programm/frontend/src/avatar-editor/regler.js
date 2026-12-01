@@ -145,16 +145,14 @@ function beinGewichteSetzen() {
 }
 
 const KOERPERFORM = [
-  ["oberkoerper_breite", "Oberkörper Breite", "torso_scale-horiz-decr-incr", "schmaler", "breiter", "schulterbreite_ruecken"],
   ["oberkoerper_tiefe", "Oberkörper Tiefe", "torso_scale-depth-decr-incr", "flacher", "tiefer"],
   ["oberkoerper_laenge", "Oberkörper Länge", "torso_scale-vert-decr-incr", "kürzer", "länger", "napetowaist-dist"],
-  ["v_form", "V-Form", "torso_vshape-decr-incr", "weniger", "mehr"],
+  ["v_form", "V-Form", "torso_vshape-decr-incr", "weniger", "mehr", "schulterbreite_ruecken"],
   ["brustmuskeln", "Brustmuskeln", "torso_muscle-pectoral-decr-incr", "weniger", "mehr"],
   ["rueckenmuskeln", "Rückenmuskeln", "torso_muscle-dorsi-decr-incr", "weniger", "mehr"],
   ["huefte_breite", "Hüfte Breite", "hip_scale-horiz-decr-incr", "schmaler", "breiter", "hips-circ"],
   ["huefte_tiefe", "Hüfte Tiefe", "hip_scale-depth-decr-incr", "flacher", "tiefer"],
   ["huefte_hoehe", "Hüfte Höhe", "hip_scale-vert-decr-incr", "niedriger", "höher"],
-  ["taillenhoehe", "Taillenhöhe", "hip_waist-down-up", "tiefer", "höher"],
   ["bauch", "Bauch", "stomach_pregnant-decr-incr", "flacher", "runder", "waist-circ"],
   ["po", "Po", "buttocks_volume-decr-incr", "kleiner", "größer", "hips-circ"],
   ["brustgroesse", "Brustgröße", "breast_breastsize", "kleiner", "größer", "bust-circ"],
@@ -166,11 +164,19 @@ const ARME_BEINE = [
   ["oberarme", "Oberarme", "armslegs_upperarm-fat-decr-incr", "schlanker", "kräftiger", "upperarm-circ"],
   ["oberschenkel", "Oberschenkel", "armslegs_upperleg-fat-decr-incr", "schlanker", "kräftiger", "thigh-circ"],
   ["unterschenkel", "Unterschenkel", "armslegs_lowerleg-fat-decr-incr", "schlanker", "kräftiger", "calf-circ"],
-  ["beinstellung", "Beinstellung", "armslegs_leg-valgus-decr-incr", "O-Beine", "X-Beine"],
 ];
 
-/** Targets ohne eigenen Regler mehr (Doppelungen, ersetzt durch „Beinlänge“): bleiben immer 0. */
-const STILLGELEGT = ["armslegs_upperlegs-height-decr-incr", "armslegs_lowerlegs-height-decr-incr"];
+/**
+ * Targets ohne eigenen Regler mehr: bleiben immer 0. Ober-/Unterschenkellänge (Doppelungen, ersetzt durch
+ * „Beinlänge“); Oberkörper Breite, Taillenhöhe und Beinstellung (Entscheidung Christian, 01.12.2026: abgedeckt
+ * durch die Maße-Regler bzw. für die Passform ohne Bedeutung).
+ */
+const STILLGELEGT = [
+  "armslegs_upperlegs-height-decr-incr", "armslegs_lowerlegs-height-decr-incr",
+  "torso_scale-horiz-decr-incr", "hip_waist-down-up", "armslegs_leg-valgus-decr-incr",
+];
+// Schlüssel dieser gelöschten Regler, fallen beim Umrechnen alter Figuren weg
+const GELOESCHT = ["oberkoerper_breite", "taillenhoehe", "beinstellung"];
 
 // Macht aus einer Listenzeile (siehe oben) einen Regler mit benannten Feldern und seinen Grenzen
 // (Standard −100 bis +100, für Alter und Körpergröße die engeren Grenzen aus GRENZEN)
@@ -188,7 +194,7 @@ export const GRUPPEN = [
   { id: "arme_beine", name: "Arme, Beine, Füße", regler: ARME_BEINE.map(alsRegler("arme_beine")) },
 ];
 
-/** Alle 44 Regler als flache Liste. */
+/** Alle 41 Regler als flache Liste. */
 export const REGLER = GRUPPEN.flatMap((g) => g.regler);
 const NACH_SCHLUESSEL = Object.fromEntries(REGLER.map((r) => [r.schluessel, r]));
 
@@ -504,6 +510,7 @@ export function figurUmrechnen(figur) {
 
 /** Alte Längenregler (Ober-/Unterschenkel, je zweimal) → ein Wert „beinlaenge“ = Mittelwert der vorhandenen. */
 function beinlaengeUmrechnen(regler) {
+  for (const k of GELOESCHT) delete regler[k];
   const alt = ["oberschenkellaenge_mass", "unterschenkellaenge_mass", "oberschenkel_laenge", "unterschenkel_laenge"];
   const werte = alt.filter((k) => k in regler).map((k) => regler[k]);
   for (const k of alt) delete regler[k];

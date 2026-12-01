@@ -10,7 +10,7 @@ Wie alle Seiten: im Ordner `Sharely_programm` `python seiten_server.py` starten 
 
 | Datei | Inhalt |
 |---|---|
-| `regler.js` | Alle 44 Regler mit Schlüssel (`FIGUR-DATENMODELL.md`), Beschriftung links/rechts und Morph Target (`AVATAR-REGLER.md`), die 20 Figurtypen, der verknüpfte Regler „Gesamtumfang“, Reglergrenzen und `morphWerte()` (Reglerstellung → Morph-Werte nach `AVATAR-REGLER.md` Abschnitt 1). **Ändert sich ein Regler, zuerst `AVATAR-REGLER.md` anpassen, dann diese Datei.** |
+| `regler.js` | Alle 41 Regler mit Schlüssel (`FIGUR-DATENMODELL.md`), Beschriftung links/rechts und Morph Target (`AVATAR-REGLER.md`), die 20 Figurtypen, der verknüpfte Regler „Gesamtumfang“, Reglergrenzen und `morphWerte()` (Reglerstellung → Morph-Werte nach `AVATAR-REGLER.md` Abschnitt 1). **Ändert sich ein Regler, zuerst `AVATAR-REGLER.md` anpassen, dann diese Datei.** |
 | `avatar.js` | `AvatarAnsicht`: GLB laden, Morph-Werte auf Körper und Augen setzen, Drehen/Zoomen (`OrbitControls`), Ansichten vorne/seite/hinten, Zentimeter messen (`messen()`, Methode wie `docs/avatar/ZENTIMETER.md` Abschnitt 5). Ohne Oberfläche, damit React/Vue es übernehmen können. |
 | `konfigurator.js` | Die Oberfläche: Regler-Bereiche bauen, Werte anzeigen (z. B. „schlanker 40“), cm-Werte anzeigen und eingeben, Figurtyp wählen, Entwurf merken. |
 

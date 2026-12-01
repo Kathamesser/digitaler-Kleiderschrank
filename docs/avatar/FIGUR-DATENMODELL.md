@@ -41,7 +41,7 @@ Beispiel:
 }
 ```
 
-## Schlüssel in `regler` (44 Stück, seit 01.12.2026)
+## Schlüssel in `regler` (41 Stück, seit 01.12.2026)
 
 Die Schlüssel sind kleingeschrieben, ohne Umlaute und mit `_` getrennt. Rechts steht das Target aus `AVATAR-REGLER.md`, jeweils ohne `min_`/`max_`.
 
@@ -49,11 +49,11 @@ Die Schlüssel sind kleingeschrieben, ohne Umlaute und mit `_` getrennt. Rechts 
 
 **Maße (19):** `brustumfang` (bust-circ), `unterbrustumfang` (underbust-circ), `taillenumfang` (waist-circ), `hueftumfang` (hips-circ), `halsumfang` (neck-circ), `halslaenge` (neck-height), `schulterbreite` (shoulder-dist), `brustbreite_vorn` (frontchest-dist), `rueckenlaenge` (napetowaist-dist), `abstand_taille_huefte` (waisttohip-dist), `oberarmumfang` (upperarm-circ), `oberarmlaenge` (upperarm-length), `unterarmlaenge` (lowerarm-length), `handgelenkumfang` (wrist-circ), `oberschenkelumfang` (thigh-circ), `knieumfang` (knee-circ), `wadenumfang` (calf-circ), `knoechelumfang` (ankle-circ), `beinlaenge` (measure upperleg-height + lowerleg-height, verknüpft, siehe `AVATAR-REGLER.md` 4)
 
-**Körperform (14):** `oberkoerper_breite`, `oberkoerper_tiefe`, `oberkoerper_laenge`, `v_form`, `brustmuskeln`, `rueckenmuskeln`, `huefte_breite`, `huefte_tiefe`, `huefte_hoehe`, `taillenhoehe`, `bauch`, `po`, `brustgroesse`, `brustform`
+**Körperform (12):** `oberkoerper_tiefe`, `oberkoerper_laenge`, `v_form`, `brustmuskeln`, `rueckenmuskeln`, `huefte_breite`, `huefte_tiefe`, `huefte_hoehe`, `bauch`, `po`, `brustgroesse`, `brustform`
 
-**Arme, Beine, Füße (5):** `fussgroesse`, `oberarme`, `oberschenkel`, `unterschenkel`, `beinstellung`
+**Arme, Beine, Füße (4):** `fussgroesse`, `oberarme`, `oberschenkel`, `unterschenkel`
 
-Zuordnung zu den Targets in derselben Reihenfolge wie in `AVATAR-REGLER.md` 3.3 und 3.4. Bis `regler_version` 1 gab es die Beinlängen doppelt (`oberschenkellaenge_mass`, `unterschenkellaenge_mass`, `oberschenkel_laenge`, `unterschenkel_laenge`); seit 01.12.2026 ersetzt sie `beinlaenge`, beim Umrechnen alter Figuren bekommt es den Mittelwert der vier. Die Schlösser des Editors werden nicht gespeichert (nur im Browser).
+Zuordnung zu den Targets in derselben Reihenfolge wie in `AVATAR-REGLER.md` 3.3 und 3.4. Bis `regler_version` 1 gab es die Beinlängen doppelt (`oberschenkellaenge_mass`, `unterschenkellaenge_mass`, `oberschenkel_laenge`, `unterschenkel_laenge`); seit 01.12.2026 ersetzt sie `beinlaenge`, beim Umrechnen alter Figuren bekommt es den Mittelwert der vier. Die Schlösser des Editors werden nicht gespeichert (nur im Browser). `oberkoerper_breite`, `taillenhoehe` und `beinstellung` gibt es seit 01.12.2026 nicht mehr, sie fallen beim Umrechnen alter Figuren weg.
 
 **Figurtyp-Schlüssel (20):** wie die Target-Namen in `AVATAR-REGLER.md` 3.5 ohne `max_figur_`, z. B. `frau_apfel`, `mann_trapez`.
 
