@@ -95,7 +95,20 @@
       <button type="button" class="symbolknopf" data-schliessen aria-label="Filter schließen" data-symbol="schliessen"></button>
     </header>
     <div class="blatt-inhalt">
-      <span class="titel" style="margin-top: 0">Name</span>
+      <!-- Favorit und Privat ganz oben wie im Filter des Kleiderschranks (Wunsch Katha, 01.12.2026).
+           for=… ist nötig, sonst schaltet ein Klick auf den Balken nur das „i“ statt des Schalters (siehe schrank.html) -->
+      <label class="schalter-kasten" for="filter-favorit">
+        <span data-symbol="herz"></span>
+        <span class="text"><strong>Favorit</strong><button type="button" class="info-knopf" aria-expanded="false" aria-label="Was bedeutet Favorit?" data-symbol="info"></button><span class="erklaerung"><span class="strich"> – </span>nur Lieblingsoutfits anzeigen</span></span>
+        <span class="schalter"><input type="checkbox" id="filter-favorit" name="favorit" value="true"><span class="bahn"></span></span>
+      </label>
+      <label class="schalter-kasten" for="filter-privat">
+        <span data-symbol="schloss"></span>
+        <span class="text"><strong>Privat</strong><button type="button" class="info-knopf" aria-expanded="false" aria-label="Was bedeutet Privat?" data-symbol="info"></button><span class="erklaerung"><span class="strich"> – </span>nur Outfits anzeigen, die Freunde nicht sehen</span></span>
+        <span class="schalter"><input type="checkbox" id="filter-privat" name="privat" value="true"><span class="bahn"></span></span>
+      </label>
+
+      <span class="titel">Name</span>
       <label class="suche" style="min-height: 52px">
         <span data-symbol="lupe"></span>
         <input type="search" name="name" placeholder="z. B. Business Look" aria-label="Name des Outfits">
@@ -120,7 +133,7 @@
 
 <script>
   // So funktioniert diese Seite (Garderobe, Meine Outfits):
-  // Links der eigene Avatar, rechts die eigenen Outfits als Karten mit Suche und Filter (Name,
+  // Links der eigene Avatar, rechts die eigenen Outfits als Karten mit Suche und Filter (Favorit, Privat, Name,
   // enthaltenes Teil; Kategorie kommt mit dem Modul Kategorien). Ein Klick öffnet die
   // Outfit-Details mit Herz (Favorit) und Löschen. Seit 01.12.2026 echte Daten vom Backend:
   // die Outfits aus GET /api/outfits, Fotos und Namen der Teile aus GET /api/kleidung.
@@ -205,14 +218,27 @@
     auswahlliste("f-teil", "teil", [...imOutfit.values()]);
   }
 
+  // Handy: Erklärung zu Favorit/Privat erst nach Tippen auf das „i“ (der Knopf schaltet den Schalter nicht mit um)
+  for (const knopf of formular.querySelectorAll(".info-knopf")) {
+    knopf.onclick = (e) => {
+      e.preventDefault();
+      knopf.setAttribute("aria-expanded", String(knopf.getAttribute("aria-expanded") !== "true"));
+    };
+  }
+
   // Was ist im Filter gerade eingegeben bzw. angekreuzt?
   function kriterien() {
     const daten = new FormData(formular);
-    return { name: (daten.get("name") || "").trim().toLowerCase(), kategorie: daten.getAll("kategorie"), teil: daten.getAll("teil") };
+    return {
+      name: (daten.get("name") || "").trim().toLowerCase(), kategorie: daten.getAll("kategorie"), teil: daten.getAll("teil"),
+      favorit: daten.has("favorit"), privat: daten.has("privat"),
+    };
   }
-  const anzahlAktiv = (f) => Boolean(f.name) + Boolean(f.kategorie.length) + Boolean(f.teil.length);
-  // Innerhalb einer Liste reicht ein Treffer (oder), zwischen Name und Teil müssen beide passen (und)
+  const anzahlAktiv = (f) => Boolean(f.name) + Boolean(f.kategorie.length) + Boolean(f.teil.length) + f.favorit + f.privat;
+  // Innerhalb einer Liste reicht ein Treffer (oder), zwischen den Bereichen müssen alle passen (und)
   const passtZuFilter = (o, f) => o.name.toLowerCase().includes(f.name)
+    && (!f.favorit || o.favorit)
+    && (!f.privat || o.privat)
     && (!f.teil.length || f.teil.some((id) => o.teile.some((t) => t.kleidungsstueck_id === id)));
 
   filterknopf.onclick = () => blatt.showModal();
