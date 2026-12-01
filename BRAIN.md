@@ -182,6 +182,8 @@ Gute Zusammenarbeit! 🤝
 
 ## Log (neueste Einträge oben)
 
+- **01.12.2026 · Katha/Claude(Laptop.Code):** Auf Kathas Wunsch Schrift in den Kacheln der Startseite (Handy) größer: Zahl `clamp(1.5rem, 4.3dvh, 2.2rem)`, Beschriftung `clamp(1rem, 2.6dvh, 1.3rem)`, Avatar `clamp(.95rem, 2.4dvh, 1.15rem)`; „Gespeicherte Outfits“ etwas kleiner und immer einzeilig (sonst Umbruch, der Höhe kostet). In der kompakten Stufe (≤ 720 px Höhe) wächst die Schrift weniger (Zahl 1,2–1,7 rem, Beschriftung 0,85–1,15 rem), weil sonst bei 390×740 bzw. 360×560 die untere Kachelreihe abgeschnitten wurde. `stil.css?v=17`. Geprüft bei 390×780, 390×740, 375×722, 412×700, 375×600, 360×560.
+
 - **01.12.2026 · Katha/Claude(Laptop.Code):** Auf Kathas Wunsch Startseite Handy: „Hallo“ und Name wieder zentriert, Abstand darüber und darunter nochmals größer (`clamp(18px, 5,4dvh, 50px)`, kompakte Stufe jetzt bis 720 px Höhe mit je 20 px, weil bei 412×700 sonst die untere Kachelreihe abgeschnitten wurde). `stil.css?v=16`. Geprüft bei 390×780, 390×740, 412×722, 412×700, 375×640, 375×560.
 
 - **01.12.2026 · Katha/Claude(Laptop.Code):** Auf Kathas Wunsch Abstand über und unter „Hallo …“ (Startseite Handy) noch etwas größer: `clamp(16px, 4,4dvh, 40px)`, bei ≤ 680 px Höhe je 16 px. `stil.css?v=15`. Geprüft bei 390×780, 412×700, 375×640, 375×560.

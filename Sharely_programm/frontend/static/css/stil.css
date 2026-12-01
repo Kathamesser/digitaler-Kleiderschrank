@@ -926,8 +926,10 @@ a.menue-zeile { text-decoration: none; }
   .hauptmenue .zahl-karte .rund,
   .hauptmenue .garderobe-reihe .zahl-karte .rund { width: clamp(28px, 5dvh, 40px); height: clamp(28px, 5dvh, 40px); }
   .hauptmenue .zahl-karte .rund svg { width: clamp(15px, 2.6dvh, 20px); height: clamp(15px, 2.6dvh, 20px); }
-  .hauptmenue .zahl-karte b { font-size: clamp(1.35rem, 3.8dvh, 1.9rem); }
-  .hauptmenue .zahl-karte span:last-child { font-size: clamp(.9rem, 2.2dvh, 1.1rem); }
+  .hauptmenue .zahl-karte b { font-size: clamp(1.5rem, 4.3dvh, 2.2rem); }
+  .hauptmenue .zahl-karte span:last-child { font-size: clamp(1rem, 2.6dvh, 1.3rem); }
+  /* „Gespeicherte Outfits“ ist lang: etwas kleiner und immer einzeilig, sonst kostet der Umbruch Höhe */
+  .hauptmenue .garderobe-reihe .zahl-karte span:last-child { font-size: clamp(.95rem, 2.3dvh, 1.15rem); white-space: nowrap; }
   /* Outfits-Karte wie die Karten darüber: Symbol und Zahl nebeneinander, Beschriftung darunter */
   .hauptmenue .garderobe-reihe .zahl-karte { grid-template-columns: auto 1fr; justify-content: stretch; }
   /* Inhalt aller Kacheln mittig (Wunsch Katha, 01.12.2026): Symbol + Zahl als Paar in der Mitte, Text darunter zentriert */
@@ -938,7 +940,7 @@ a.menue-zeile { text-decoration: none; }
   }
   .hauptmenue .zahl-karte span:last-child { flex-basis: 100%; }
   .hauptmenue .avatar-kachel { width: 104px; min-height: 0; }
-  .hauptmenue .avatar-kachel > span { font-size: clamp(.85rem, 2.1dvh, 1rem); gap: 6px; }
+  .hauptmenue .avatar-kachel > span { font-size: clamp(.95rem, 2.4dvh, 1.15rem); gap: 6px; }
   .hauptmenue .avatar-kachel svg { width: clamp(24px, 4.2dvh, 32px); height: clamp(24px, 4.2dvh, 32px); }
   /* Sehr niedrige Handys (z. B. iPhone SE mit Browserleisten): Startseite noch enger, damit sie
      ohne Scrollen passt. Verschachtelt: gilt nur, wenn auch die Handy-Regel oben gilt. */
@@ -951,6 +953,10 @@ a.menue-zeile { text-decoration: none; }
     .hauptmenue .panel h2 { font-size: 1.05rem; margin-bottom: 8px; }
     .hauptmenue .panel h2 .symbol-kasten { width: 28px; height: 28px; }
     .hauptmenue .panel + .panel { margin-top: 10px; }
+    /* Schrift in den Kacheln wächst hier weniger stark, damit die untere Kachelreihe nicht abgeschnitten wird */
+    .hauptmenue .zahl-karte b { font-size: clamp(1.2rem, 3.7dvh, 1.7rem); }
+    .hauptmenue .zahl-karte span:last-child { font-size: clamp(.85rem, 2.3dvh, 1.15rem); }
+    .hauptmenue .garderobe-reihe .zahl-karte span:last-child { font-size: clamp(.8rem, 2.1dvh, 1.05rem); }
   }
 
   /* Hauptaktion als runder Plus-Knopf unten rechts über der Tab-Leiste */
