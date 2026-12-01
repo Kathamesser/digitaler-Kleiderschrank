@@ -7,8 +7,44 @@
 // (z. B. fülliger). Dazu gehören je zwei Verformungen im 3D-Modell: min_… (links) und max_… (rechts).
 // Diese Datei ist nur eine Liste mit Rechenregeln, sie zeichnet nichts selbst.
 
-/** Version der Regler-Zuordnung, wird mit jeder Figur gespeichert (FIGUR-DATENMODELL.md). */
-export const REGLER_VERSION = 1;
+/**
+ * Version der Regler-Zuordnung, wird mit jeder Figur gespeichert (FIGUR-DATENMODELL.md).
+ * 2 (01.12.2026): Geschlecht nur noch −100/0/+100, Körpergröße unabhängig vom Geschlecht (siehe unten).
+ * Figuren mit Version 1 rechnet figurUmrechnen() um.
+ */
+export const REGLER_VERSION = 2;
+
+/**
+ * Geschlecht ist eine Auswahl aus drei Stufen statt eines stufenlosen Reglers (Entscheidung Christian, 01.12.2026).
+ * Gespeichert wird weiter ein Reglerwert, aber nur −100, 0 oder +100.
+ */
+export const GESCHLECHT_STUFEN = [
+  { wert: -100, name: "Weiblich" },
+  { wert: 0, name: "Neutral" },
+  { wert: 100, name: "Männlich" },
+];
+
+/** Nächste erlaubte Geschlecht-Stufe zu einem beliebigen Wert (für alte Figuren mit Zwischenwerten). */
+export function geschlechtStufe(v) {
+  return GESCHLECHT_STUFEN.reduce((a, b) => (Math.abs(b.wert - v) < Math.abs(a.wert - v) ? b : a)).wert;
+}
+
+/**
+ * Körpergröße unabhängig vom Geschlecht (Entscheidung Christian, 01.12.2026): min_gender macht die Figur
+ * kleiner, max_gender größer. Diese Größenänderung wird über das height-Target wieder ausgeglichen, so dass
+ * die Körpergröße bei jedem Geschlecht gleich bleibt und nur der Regler „Körpergröße“ sie ändert.
+ * Werte = cm Körpergröße bei vollem Target (wirkung_je_target_cm in messpunkte.json). Die Zahlen hier sind
+ * der Stand der GLB vom 12.10.2026; der Konfigurator überschreibt sie beim Laden mit groessenWirkungSetzen().
+ */
+const GROESSE_CM = { min_gender: -7.0, max_gender: 7.1, min_height: -36.7, max_height: 72.3 };
+
+/** Aktuelle Werte aus messpunkte.json übernehmen (nach einem Neubau der GLB stimmen sie dann automatisch). */
+export function groessenWirkungSetzen(wirkung) {
+  for (const t of Object.keys(GROESSE_CM)) {
+    const cm = wirkung?.[t]?.koerpergroesse;
+    if (Number.isFinite(cm) && cm !== 0) GROESSE_CM[t] = cm;
+  }
+}
 
 /**
  * Grenzen einzelner Regler, wo die volle Spanne −100…+100 keinen erwachsenen Menschen ergibt.
@@ -143,13 +179,43 @@ export const FUER_BEIDE = ["mann_hueftbetont"];
 export function morphWerte(regler, figurtyp) {
   const werte = {};
   for (const r of REGLER) {
-    const v = Math.max(r.min, Math.min(r.max, regler[r.schluessel] || 0));
+    let v = Math.max(r.min, Math.min(r.max, regler[r.schluessel] || 0));
+    if (r.schluessel === "geschlecht") v = geschlechtStufe(v);
     werte[`min_${r.target}`] = v < 0 ? -v / 100 : 0;
     werte[`max_${r.target}`] = v > 0 ? v / 100 : 0;
   }
+  groesseAusgleichen(werte);
   for (const f of FIGURTYPEN) werte[f.target] = 0;
   if (figurtyp && figurtyp.typ) werte[`max_figur_${figurtyp.typ}`] = (figurtyp.staerke || 0) / 100;
   return werte;
+}
+
+/**
+ * Größenausgleich fürs Geschlecht (siehe GROESSE_CM): Was das Geschlecht an cm dazu- oder wegnimmt, wird
+ * zur Wirkung des Größenreglers gegengerechnet und wieder auf min_height ODER max_height verteilt
+ * (nie beide, AVATAR-REGLER.md Abschnitt 1). Der gespeicherte Reglerwert „koerpergroesse“ bleibt unverändert.
+ */
+// Beispiel: weiblich (min_gender = 1) macht 7,0 cm kleiner → max_height = 7,0 / 72,3 ≈ 0,097 gleicht das aus.
+function groesseAusgleichen(werte) {
+  const cm = werte.min_height * GROESSE_CM.min_height + werte.max_height * GROESSE_CM.max_height
+    - werte.min_gender * GROESSE_CM.min_gender - werte.max_gender * GROESSE_CM.max_gender;
+  werte.min_height = cm < 0 ? Math.min(1, cm / GROESSE_CM.min_height) : 0;
+  werte.max_height = cm > 0 ? Math.min(1, cm / GROESSE_CM.max_height) : 0;
+}
+
+/**
+ * Ältere gespeicherte Figur auf die aktuelle REGLER_VERSION bringen.
+ * 1 → 2: Geschlecht auf die nächste Stufe (−100/0/+100) runden. Liefert null, wenn die Version unbekannt ist.
+ */
+export function figurUmrechnen(figur) {
+  if (!figur) return null;
+  if (figur.regler_version === REGLER_VERSION) return figur;
+  if (figur.regler_version === 1) {
+    const regler = { ...(figur.regler || {}) };
+    if ("geschlecht" in regler) regler.geschlecht = geschlechtStufe(regler.geschlecht);
+    return { ...figur, regler, regler_version: REGLER_VERSION };
+  }
+  return null;
 }
 
 /**

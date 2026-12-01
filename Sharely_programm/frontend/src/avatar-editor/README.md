@@ -25,6 +25,7 @@ Die Avatar-Dateien liegen in `Sharely_programm/assets/avatar/`: `Avatar_Editorge
 - **Gesamtumfang:** verschiebt alle 11 Umfang-Maße gleichzeitig (Vorschlag aus `AVATAR-REGLER.md` 4). Wird nicht gespeichert, nur die einzelnen Regler.
 - **Zentimeter:** Übersicht „Deine Maße“ neben dem Avatar, dazu bei jedem Maß-Regler, bei Körpergröße und Fußgröße der gemessene Wert. Wer dort einen Wert in cm einträgt, bekommt den Regler passend gestellt (ZENTIMETER.md 5, „Eingabe in cm“). Geht der Wert mit den Grenzen nicht, sagt die Seite, wie nah sie herankommt. Die Messung stimmt auf 0,1 cm mit dem Python-Skript überein (geprüft 27.10.2026 an Standard-, Frauen- und Männerfigur).
 - **Entwurf merken:** Die Figur steht im Format von `FIGUR-DATENMODELL.md` (`name`, `regler_version`, `regler` nur mit Werten ≠ 0, `figurtyp`) im `localStorage` des Browsers und ist nach dem Neuladen wieder da.
+- **Geschlecht:** drei Knöpfe (Weiblich/Neutral/Männlich = −100/0/+100) statt Regler; die Körpergröße bleibt dabei gleich (`groesseAusgleichen()` in `regler.js`, siehe `AVATAR-REGLER.md` Abschnitt 4). Ältere Entwürfe rechnet `figurUmrechnen()` auf die aktuelle `regler_version` um.
 
 ## Noch offen
 

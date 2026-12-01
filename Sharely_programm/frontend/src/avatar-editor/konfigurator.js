@@ -10,6 +10,7 @@
 import { AvatarAnsicht, MESSPUNKTE_URL } from "./avatar.js";
 import {
   GRUPPEN, REGLER, GESAMTUMFANG, FIGURTYPEN, FUER_BEIDE, REGLER_VERSION, morphWerte, alterInJahren,
+  GESCHLECHT_STUFEN, geschlechtStufe, groessenWirkungSetzen, figurUmrechnen,
 } from "./regler.js";
 
 // Bis es /api/figuren gibt, bleibt die Figur nur in diesem Browser (localStorage).
@@ -86,6 +87,28 @@ function reglerZeile({ schluessel, name, links, rechts, min, max, band }, beiAen
   return zeile;
 }
 
+// Geschlecht ist kein Schieberegler, sondern eine Auswahl aus drei Knöpfen (Weiblich, Neutral, Männlich).
+// Die Körpergröße ändert sich dabei nicht (Ausgleich in regler.js, morphWerte).
+function geschlechtZeile({ schluessel, name }) {
+  const zeile = document.createElement("div");
+  zeile.className = "regler-zeile";
+  zeile.innerHTML = `<div class="regler-kopf"><span class="feldname-fett"></span></div><div class="pillen geschlecht-auswahl" role="radiogroup"></div>`;
+  zeile.querySelector(".feldname-fett").textContent = name;
+  zeile.querySelector(".pillen").setAttribute("aria-label", name);
+  const knoepfe = GESCHLECHT_STUFEN.map(({ wert, name: text }) => {
+    const label = document.createElement("label");
+    const eingabe = Object.assign(document.createElement("input"), { type: "radio", name: "geschlecht", value: wert });
+    eingabe.onchange = () => reglerSetzen(schluessel, wert);
+    const span = document.createElement("span");
+    span.textContent = text;
+    label.append(eingabe, span);
+    zeile.querySelector(".pillen").append(label);
+    return eingabe;
+  });
+  zeilen[schluessel] = { auswahl: knoepfe, min: -100, max: 100 };
+  return zeile;
+}
+
 // Einen aufklappbaren Bereich (z. B. „Maße“) anlegen; liefert die Liste, in die die Regler kommen
 function bereich(titel, offen, hinweis) {
   const d = document.createElement("details");
@@ -123,7 +146,9 @@ function oberflaecheBauen() {
       zeile.classList.add("verknuepft");
       liste.append(zeile);
     }
-    for (const r of gruppe.regler) liste.append(reglerZeile(r, (v) => reglerSetzen(r.schluessel, v)));
+    for (const r of gruppe.regler) {
+      liste.append(r.schluessel === "geschlecht" ? geschlechtZeile(r) : reglerZeile(r, (v) => reglerSetzen(r.schluessel, v)));
+    }
   }
 }
 
@@ -176,6 +201,7 @@ function figurtypenZeigen() {
 // Wert auf eine ganze Zahl runden und in die Grenzen des Reglers zwingen
 function begrenzt(schluessel, v) {
   const { min, max } = zeilen[schluessel];
+  if (schluessel === "geschlecht") return geschlechtStufe(v);
   return Math.max(min, Math.min(max, Math.round(v)));
 }
 
@@ -245,6 +271,10 @@ let messungGeplant = false;
 function aktualisieren() {
   ansicht.setzeMorphWerte(morphWerte(zustand.regler, zustand.figurtyp));
   for (const [schluessel, z] of Object.entries(zeilen)) {
+    if (z.auswahl) {
+      for (const k of z.auswahl) k.checked = Number(k.value) === zustand.regler[schluessel];
+      continue;
+    }
     const v = schluessel === "gesamtumfang" ? gesamtumfangVorher
       : schluessel === "figurtyp_staerke" ? (zustand.figurtyp?.staerke ?? 0)
       : zustand.regler[schluessel];
@@ -276,7 +306,7 @@ const zahl = (x) => x.toLocaleString("de-DE", { minimumFractionDigits: 1, maximu
 function masseZeigen() {
   cm = ansicht.messen(messpunkte);
   for (const r of REGLER) {
-    const feld = zeilen[r.schluessel].cmFeld;
+    const feld = zeilen[r.schluessel]?.cmFeld;
     if (feld && document.activeElement !== feld) feld.value = cm[r.band].toFixed(1);
   }
   const liste = $("masse-liste");
@@ -320,8 +350,8 @@ function speichern() {
 // Gemerkten Entwurf beim Öffnen wieder laden; passt er nicht zur aktuellen Regler-Version, wird er ignoriert
 function entwurfLaden() {
   try {
-    const figur = JSON.parse(localStorage.getItem(SPEICHER_SCHLUESSEL));
-    if (!figur || figur.regler_version !== REGLER_VERSION) return;
+    const figur = figurUmrechnen(JSON.parse(localStorage.getItem(SPEICHER_SCHLUESSEL)));
+    if (!figur) return;
     zustand.name = figur.name || zustand.name;
     for (const [schluessel, v] of Object.entries(figur.regler || {})) {
       if (schluessel in zustand.regler) zustand.regler[schluessel] = begrenzt(schluessel, v);
@@ -366,6 +396,7 @@ try {
     fetch(MESSPUNKTE_URL),
   ]);
   messpunkte = await antwort.json();
+  groessenWirkungSetzen(messpunkte.wirkung_je_target_cm);
   $("laden").hidden = true;
   aktualisieren();
 } catch (fehler) {
@@ -374,4 +405,4 @@ try {
 }
 
 // Für Tests und spätere Speicherung über die API
-window.avatarKonfigurator = { zustand, alsFigur, reglerSetzen, figurtypWaehlen, zentimeterEingeben, messen: () => ansicht.messen(messpunkte) };
+window.avatarKonfigurator = { zustand, alsFigur, reglerSetzen, morphWerte, figurtypWaehlen, zentimeterEingeben, messen: () => ansicht.messen(messpunkte) };

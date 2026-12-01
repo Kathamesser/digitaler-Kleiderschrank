@@ -1305,6 +1305,8 @@ a.menue-zeile { text-decoration: none; }
 .regler-zeile.verknuepft { background: var(--primaer-hell); margin: 0 -22px; padding: 12px 22px; border-top: none; }
 .regler-kopf { display: flex; align-items: baseline; gap: 10px; }
 .regler-kopf label { font-weight: 700; }
+.regler-kopf .feldname-fett { font-weight: 700; }
+.geschlecht-auswahl { margin: 10px 0 4px; }
 .regler-wert { margin-left: auto; color: var(--text-leise); font-size: .9rem; font-variant-numeric: tabular-nums; }
 .regler-null { border: none; background: none; color: var(--primaer); cursor: pointer; font-size: 1.1rem; padding: 0 2px; }
 .regler-enden { display: flex; justify-content: space-between; font-size: .8rem; color: var(--text-leise); }

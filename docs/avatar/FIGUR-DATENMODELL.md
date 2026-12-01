@@ -21,7 +21,7 @@ Fehlt ein Regler im Dokument, gilt er als 0. So bleiben alte Figuren gültig, we
 | `_id` | ObjectId | ja | von MongoDB vergeben |
 | `nutzer_id` | ObjectId | ja | Verweis auf den Nutzer, mit Index |
 | `name` | String | ja | vom Nutzer vergeben, z. B. „Ich im Sommer" |
-| `regler_version` | Int | ja | Version der Regler-Zuordnung, aktuell `1`. Ändert sich die GLB so, dass alte Werte anders wirken, wird hochgezählt und umgerechnet. |
+| `regler_version` | Int | ja | Version der Regler-Zuordnung, aktuell `2`. Ändert sich die GLB so, dass alte Werte anders wirken, wird hochgezählt und umgerechnet. Version 2 (01.12.2026): `geschlecht` nur −100, 0 oder +100, Körpergröße unabhängig vom Geschlecht; Umrechnung 1 → 2 rundet `geschlecht` auf die nächste Stufe (`figurUmrechnen()` in `regler.js`). |
 | `regler` | Objekt | ja | Reglerwerte −100 bis +100, Schlüssel siehe unten |
 | `figurtyp` | Objekt oder `null` | nein | `{ "typ": "frau_sanduhr-kurvig", "staerke": 40 }`, `staerke` 0 bis 100. Es ist immer höchstens ein Typ aktiv. |
 | `erstellt_am` | Date | ja | |
@@ -33,8 +33,8 @@ Beispiel:
 {
   "nutzer_id": "ObjectId(...)",
   "name": "Meine Figur",
-  "regler_version": 1,
-  "regler": { "geschlecht": -80, "koerpergroesse": 15, "taillenumfang": -20, "fussgroesse": 5 },
+  "regler_version": 2,
+  "regler": { "geschlecht": -100, "koerpergroesse": 15, "taillenumfang": -20, "fussgroesse": 5 },
   "figurtyp": { "typ": "frau_sanduhr-kurvig", "staerke": 40 },
   "erstellt_am": "2026-10-12T14:30:00Z",
   "geaendert_am": "2026-10-12T14:30:00Z"
