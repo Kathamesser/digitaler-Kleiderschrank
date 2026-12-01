@@ -864,11 +864,11 @@ a.menue-zeile { text-decoration: none; }
   .wortmarke, .nutzer-chip .name { display: none; }
   .nutzer-chip { padding: 0; background: none; box-shadow: none; }
   .nutzer-chip .initiale { width: 52px; height: 52px; font-size: 1.3rem; }
-  /* Nur Startseite (Hauptmenü): „Hallo“ und darunter der Name, gleich groß und linksbündig unter dem Logo */
+  /* Nur Startseite (Hauptmenü): „Hallo“ und darunter der Name, gleich groß und zentriert */
   /* Gleich viel Luft über „Hallo …“ (zum Logo) und darunter (zu „Mein Kleiderschrank“), wächst mit der
      Bildschirmhöhe; die Kacheln darunter werden dafür automatisch etwas niedriger */
-  .seite:has(.hauptmenue) > .seitenkopf { row-gap: clamp(16px, 4.4dvh, 40px); margin-bottom: clamp(16px, 4.4dvh, 40px); }
-  .seite:has(.hauptmenue) > .seitenkopf h1 { line-height: 1.1; white-space: nowrap; }
+  .seite:has(.hauptmenue) > .seitenkopf { row-gap: clamp(18px, 5.4dvh, 50px); margin-bottom: clamp(18px, 5.4dvh, 50px); }
+  .seite:has(.hauptmenue) > .seitenkopf h1 { text-align: center; line-height: 1.1; white-space: nowrap; }
   .gruss-hallo, .gruss-name { display: block; }
   /* Name immer in einer Zeile; hauptmenue.html verkleinert die Schrift bei langen Namen, ganz lange enden mit „…“ */
   .gruss-name { overflow: hidden; text-overflow: ellipsis; }
@@ -942,10 +942,10 @@ a.menue-zeile { text-decoration: none; }
   .hauptmenue .avatar-kachel svg { width: clamp(24px, 4.2dvh, 32px); height: clamp(24px, 4.2dvh, 32px); }
   /* Sehr niedrige Handys (z. B. iPhone SE mit Browserleisten): Startseite noch enger, damit sie
      ohne Scrollen passt. Verschachtelt: gilt nur, wenn auch die Handy-Regel oben gilt. */
-  @media (max-height: 680px) {
+  @media (max-height: 720px) {
     .seite:has(> .hauptmenue) { padding-top: 10px; padding-bottom: 8px; }
     .seite:has(> .hauptmenue) .logo-kachel, .seite:has(> .hauptmenue) .nutzer-chip .initiale { width: 40px; height: 40px; }
-    .seite:has(.hauptmenue) > .seitenkopf { row-gap: 16px; margin-bottom: 16px; }
+    .seite:has(.hauptmenue) > .seitenkopf { row-gap: 20px; margin-bottom: 20px; }
     .seite:has(.hauptmenue) > .seitenkopf h1 { font-size: 1.6rem; }
     .hauptmenue .panel { padding: 10px 10px 12px; }
     .hauptmenue .panel h2 { font-size: 1.05rem; margin-bottom: 8px; }

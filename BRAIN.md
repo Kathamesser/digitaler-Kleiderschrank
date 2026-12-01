@@ -182,6 +182,8 @@ Gute Zusammenarbeit! 🤝
 
 ## Log (neueste Einträge oben)
 
+- **01.12.2026 · Katha/Claude(Laptop.Code):** Auf Kathas Wunsch Startseite Handy: „Hallo“ und Name wieder zentriert, Abstand darüber und darunter nochmals größer (`clamp(18px, 5,4dvh, 50px)`, kompakte Stufe jetzt bis 720 px Höhe mit je 20 px, weil bei 412×700 sonst die untere Kachelreihe abgeschnitten wurde). `stil.css?v=16`. Geprüft bei 390×780, 390×740, 412×722, 412×700, 375×640, 375×560.
+
 - **01.12.2026 · Katha/Claude(Laptop.Code):** Auf Kathas Wunsch Abstand über und unter „Hallo …“ (Startseite Handy) noch etwas größer: `clamp(16px, 4,4dvh, 40px)`, bei ≤ 680 px Höhe je 16 px. `stil.css?v=15`. Geprüft bei 390×780, 412×700, 375×640, 375×560.
 
 - **01.12.2026 · Katha/Claude(Laptop.Code):** Auf Kathas Wunsch Startseite Handy: mehr und gleich großer Abstand über „Hallo …“ (zum Logo) und darunter (zu „Mein Kleiderschrank“), `row-gap` = `margin-bottom` = `clamp(14px, 3,4dvh, 30px)`, bei niedrigen Bildschirmen (≤ 680 px) je 12 px; die Kacheln werden dadurch automatisch etwas niedriger. `stil.css?v=14`. Geprüft bei 390×780, 412×700, 375×640, 375×560.
