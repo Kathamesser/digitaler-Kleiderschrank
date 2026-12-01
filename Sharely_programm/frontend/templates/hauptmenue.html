@@ -6,7 +6,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sharely – Hauptmenü</title>
-  <link rel="stylesheet" href="../static/css/stil.css?v=5">
+  <link rel="stylesheet" href="../static/css/stil.css?v=6">
   <script src="../static/js/gemeinsam.js?v=2"></script>
   <script src="../static/js/beispieldaten.js?v=2"></script>
 </head>
@@ -65,7 +65,7 @@
   // Kleidungsliste des Backends gezählt werden.
   seitenkopf((nutzer) => `Hallo ${nutzer.nutzername}!`);
 
-  // Nur auf dem Handy: „Hallo …!“ steht in einer Zeile zwischen Logo und Profilbild.
+  // Nur auf dem Handy: „Hallo …!“ steht unter Logo und Profilbild in nur einer Zeile.
   // Ist der Name zu lang dafür, wird die Schrift Schritt für Schritt kleiner, bis alles passt –
   // höchstens bis zur Mindestgröße; was dann noch zu lang ist, schneidet stil.css mit „…“ ab.
   const HANDY = window.matchMedia("(max-width: 767px)");

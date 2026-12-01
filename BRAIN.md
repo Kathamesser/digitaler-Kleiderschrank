@@ -181,6 +181,8 @@ Gute Zusammenarbeit! 🤝
 
 ## Log (neueste Einträge oben)
 
+- **01.12.2026 · Katha/Claude(Laptop.Code):** Auf Kathas Wunsch steht „Hallo …!“ im Hauptmenü auf dem Handy wieder in der Zeile unter Logo und Profilbild (nimmt den Eintrag „mittig zwischen Logo und Profilbild“ von heute zurück), jetzt zentriert und weiterhin immer einzeilig (Schrift passt sich per `begruessungEinpassen()` an, Startgröße 2 rem wie die übrigen Handy-Titel, ganz lange Namen mit „…“). `stil.css?v=6`. Geprüft bei 390 px mit 5, 21 und 45 Zeichen.
+
 - **01.12.2026 · Katha/Claude(Laptop.Code):** Auf Kathas Wunsch steht „Hallo …!“ im Hauptmenü auf dem Handy immer in einer Zeile: `stil.css` `white-space: nowrap` mit `text-overflow: ellipsis`, `hauptmenue.html` neue Funktion `begruessungEinpassen()` verkleinert die Schrift pixelweise, bis der Text passt (mindestens 14 px; Nutzernamen dürfen bis 100 Zeichen haben, ganz lange enden daher mit „…“). Läuft nach dem Laden des Namens, der Schrift und bei Größenänderung; Desktop/Tablet unverändert. `stil.css?v=5`. Geprüft bei 390 px mit 5, 15, 21 und 45 Zeichen. Nebenbefund (nicht geändert): Auf dem Desktop läuft ein sehr langer Nutzername ohne Leerzeichen rechts aus dem Kopf heraus.
 
 - **01.12.2026 · Katha/Claude(Laptop.Code):** Auf Kathas Wunsch Startseite auf dem Handy kompakter: „Hallo …!“ steht nur im Hauptmenü und nur bis 767 px mittig in der Zeile zwischen Logo und Profilbild statt in eigener Zeile darunter (`.seite:has(.hauptmenue) > .seitenkopf` in `stil.css`, Schrift 1,5 rem, lange Namen brechen um), Abstand darunter 14 statt 18 px; alles rückt nach oben. Andere Seiten und Desktop unverändert. `stil.css?v=4`. Geprüft per Screenshot bei 390 und 1300 px.
