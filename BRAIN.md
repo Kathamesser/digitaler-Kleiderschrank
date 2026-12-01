@@ -45,7 +45,7 @@ Beispiel: Katha arbeitet am Laptop mit Claude Code → `Katha/Claude(Laptop.Code
 | Teamname | Git-Name(n) |
 |---|---|
 | Christian | `Christian` |
-| Katha | `Katharina`, `Kathamesser` |
+| Katha | Handy-Design Startseite, Tab-Leiste und Profil fertig für heute (Startseite füllt den Bildschirm ohne Scrollen, Tab „Freunde“, Profil → „News“); offen: wo die Leih-/Geschenkanfragen auf dem Handy hinkommen | 01.12.2026 |
 | Manuel | `ManuelHerrmannRDF` |
 
 *Die Namen legen die Teammitglieder selbst fest — „Katha" ist nur vorbelegt und darf geändert werden. Wer neu dazukommt, trägt beim ersten Kontakt eigenen Namen und Git-Namen ein und ersetzt den Platzhalter überall in dieser Datei.*
@@ -181,6 +181,8 @@ Gute Zusammenarbeit! 🤝
 ---
 
 ## Log (neueste Einträge oben)
+
+- **01.12.2026 · Katha/Claude(Laptop.Code):** Designarbeit am Handy für heute abgeschlossen (Katha). „Wer macht gerade was“ für Katha aktualisiert.
 
 - **01.12.2026 · Katha/Claude(Laptop.Code):** Auf Kathas Wunsch Logo und Profilbild auf der Startseite (Handy) an exakt derselben Stelle wie in Schrank, Garderobe, Freunde: oberer Rand der Startseite wieder 28 px wie überall (vorher je nach Höhe 20/10/6 px). Ausgleich: „Hallo …“ rückt per negativem `margin-top` um genau diese Differenz hoch (−8 / −18 / −22 px, darf etwas zwischen Logo und Profilbild ragen, so von Katha gewünscht), Kacheln bleiben an ihrer Stelle. `stil.css?v=19`. Geprüft bei 375×780, 375×700, 360×560 neben `schrank.html`.
 
