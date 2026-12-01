@@ -182,6 +182,8 @@ Gute Zusammenarbeit! 🤝
 
 ## Log (neueste Einträge oben)
 
+- **01.12.2026 · Katha/Claude(Laptop.Code):** Auf Kathas Wunsch Zahlenkarten der Startseite umbenannt (alle Ansichten, nur Beschriftung in `hauptmenue.html`): „Eigene Artikel“ → „Eigenes“, „Wunschartikel“ → „Gewünscht“, „Geliehene Artikel“ → „Geliehen“, „Verliehene Artikel“ → „Verliehen“.
+
 - **01.12.2026 · Katha/Claude(Laptop.Code):** Auf Kathas Rückmeldung zum Eintrag darunter („gefällt gar nicht“): „Hallo“ und Name wieder linksbündig und gleich groß (2 rem wie heute früh, zwei Zeilen); `begruessungEinpassen()` verkleinert jetzt die ganze Überschrift statt nur den Namen. Startseite füllt den Bildschirm ganz aus: `.hauptmenue`, der innere Block und die Panels sind auf dem Handy Flex-Spalten, die beiden Bereiche wachsen bis zur Tab-Leiste mit, Zahlenkarten/Avatar-Kachel strecken sich (`grid-auto-rows: 1fr`), Logo/Profilbild wieder 52 px. Kein Scrollen bleibt. `stil.css?v=9`. Geprüft bei 390×760, 412×680, 375×560 und Desktop 1300 px.
 
 - **01.12.2026 · Katha/Claude(Laptop.Code):** Auf Kathas Wunsch Startseite Handy: „Hallo“ in einer Zeile, darunter der Name (weiter einzeilig per `begruessungEinpassen()`, jetzt auf `.gruss-name`); `seitenkopf()` in `gemeinsam.js` nimmt dafür als Titel jetzt auch fertige Elemente (Node), Name per `textContent`. Desktop zeigt weiter „Hallo Name!“ in einer Überschrift. Seite passt ohne Scrollen auf den Bildschirm: `body:has(.hauptmenue)` 100dvh mit `overflow: hidden`, `.seite` = 100dvh − Tab-Leiste, Abstände enger, zusätzliche Stufe für Bildschirme bis 680 px Höhe (verschachteltes `@media`). `stil.css?v=8`, `gemeinsam.js?v=4`. Geprüft bei 390×700, 390×690, 412×620, 375×560, 375×520 und Desktop 1300 px. Projektdokumentation 6.3 angepasst.
