@@ -303,18 +303,16 @@ function gesamtumfangSetzen(v) {
 
 /**
  * Figurtyp mit gesperrten Maßen (Entscheidung Christian, 01.12.2026): Der Figurtyp ist immer ausgewählt. Freie Maße
- * ändert er, gesperrte Maße hält der zugehörige Regler fest. Kommt der an seinen Anschlag, wirkt der Figurtyp nur so
- * stark, wie es mit den Schlössern geht (zustand.figurtyp.staerke), die gewünschte Stärke bleibt gemerkt
- * (zustand.figurtypWunsch). Wird ein Schloss geöffnet, springt nichts: Erst bei der nächsten Änderung zieht
- * figurtypNachziehen() den Figurtyp so weit wie möglich Richtung Wunsch nach.
- * Grund: Ein Figurtyp ist ein einziges Morph Target, seine Wirkung auf einzelne Maße lässt sich nicht trennen.
+ * ändert er, gesperrte hält der zugehörige Regler fest. Er wirkt nur ganz oder gar nicht: Geht die gewünschte Stärke
+ * (zustand.figurtypWunsch) mit den Schlössern nicht, wirkt er vorerst nicht (zustand.figurtyp.staerke = 0).
+ * Wird ein Schloss geöffnet, springt nichts: Erst bei der nächsten Änderung prüft figurtypNachziehen(), ob die volle
+ * Stärke jetzt geht. Grund: Ein Figurtyp ist ein einziges Morph Target, halb wirken hieße bei allen Maßen halb.
  */
 function figurtypNachziehen() {
   const f = zustand.figurtyp;
   if (!f || f.staerke === zustand.figurtypWunsch) return;
-  const stand = (wert) => ({ regler: { ...zustand.regler }, figurtyp: { ...f, staerke: wert } });
-  const wert = bisMoeglichMit(stand, f.staerke, zustand.figurtypWunsch);
-  if (wert !== f.staerke) uebernehmen(stand(wert).regler, stand(wert).figurtyp);
+  const voll = { ...f, staerke: zustand.figurtypWunsch };
+  if (!uebernehmen({ ...zustand.regler }, voll) && f.staerke !== 0) uebernehmen({ ...zustand.regler }, { ...f, staerke: 0 });
 }
 
 // Figurtyp (z. B. „Sanduhr“) wählen oder abwählen; die gewünschte Stärke bleibt erhalten, anfangs 60 %
@@ -323,21 +321,22 @@ function figurtypWaehlen(typ) {
     uebernehmen({ ...zustand.regler }, null);
   } else {
     zustand.figurtypWunsch = zustand.figurtypWunsch || 60;
-    // erst ohne Figurtyp (Stärke 0), dann so weit wie möglich Richtung Wunsch
+    // erst ohne Wirkung (Stärke 0) auswählen, dann prüfen, ob die volle Stärke geht
     if (uebernehmen({ ...zustand.regler }, { typ, staerke: 0 })) figurtypNachziehen();
     if (zustand.figurtyp?.typ === typ && zustand.figurtyp.staerke < zustand.figurtypWunsch) {
-      meldung(`Mit den gesperrten Maßen wirkt dieser Figurtyp nur zu ${zustand.figurtyp.staerke} %. Gibst du ein Schloss frei, wirkt er bei der nächsten Änderung stärker.`);
+      meldung(`Mit den gesperrten Maßen geht dieser Figurtyp mit ${zustand.figurtypWunsch} % nicht, er ist ausgewählt, wirkt aber noch nicht. Gibst du ein Schloss frei, wirkt er ab der nächsten Änderung, sobald es geht. Oder stelle die Stärke niedriger.`);
     }
   }
   figurtypenZeigen();
   aktualisieren();
 }
 
-// Stärke des Figurtyps: Wunsch merken, wirken lässt er sich höchstens bis zur möglichen Grenze
+// Stärke des Figurtyps: geht wie jeder Regler höchstens bis zur möglichen Grenze; der erreichte Wert ist der neue Wunsch
 function staerkeSetzen(v) {
   if (!zustand.figurtyp) return;
-  zustand.figurtypWunsch = Math.max(0, Math.min(100, Math.round(v)));
-  figurtypNachziehen();
+  const stand = (wert) => ({ regler: { ...zustand.regler }, figurtyp: { ...zustand.figurtyp, staerke: wert } });
+  const wert = bisMoeglichMit(stand, zustand.figurtyp.staerke, Math.max(0, Math.min(100, Math.round(v))));
+  if (uebernehmen(stand(wert).regler, stand(wert).figurtyp)) zustand.figurtypWunsch = wert;
   aktualisieren();
 }
 
@@ -465,9 +464,7 @@ function zeilenZeigen() {
     z.eingabe.value = v;
     z.eingabe.style.setProperty("--wert", `${((v - z.min) / (z.max - z.min)) * 100}%`);
     // Mögliche Grenze auf der Spur anzeigen: Bereiche außerhalb sind dunkler
-    // Figurtyp-Stärke: was über der gerade wirkenden Stärke liegt, ist dunkler
-    const frei = schluessel === "figurtyp_staerke" && zustand.figurtyp ? { min: z.min, max: zustand.figurtyp.staerke }
-      : (z.regler && bereiche[schluessel]) || { min: z.min, max: z.max };
+    const frei = (z.regler && bereiche[schluessel]) || { min: z.min, max: z.max };
     z.eingabe.style.setProperty("--frei-links", `${((frei.min - z.min) / (z.max - z.min)) * 100}%`);
     z.eingabe.style.setProperty("--frei-rechts", `${((frei.max - z.min) / (z.max - z.min)) * 100}%`);
     const gesperrt = z.regler ? istGesperrt(z.regler, sperre) : false;
@@ -510,7 +507,7 @@ function bereicheSpaeter() {
 function wertText(schluessel, v, z) {
   if (schluessel === "figurtyp_staerke") {
     const wirkt = zustand.figurtyp?.staerke ?? v;
-    return wirkt < v ? `${v} % (wirkt ${wirkt} %)` : `${v} %`;
+    return wirkt < v ? `${v} % (wirkt noch nicht)` : `${v} %`;
   }
   if (v === 0) return "neutral";
   return `${v < 0 ? z.links : z.rechts} ${Math.abs(v)}`;
