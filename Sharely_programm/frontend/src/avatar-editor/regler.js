@@ -9,8 +9,8 @@
 
 /**
  * Version der Regler-Zuordnung, wird mit jeder Figur gespeichert (FIGUR-DATENMODELL.md).
- * 2 (01.12.2026): Geschlecht nur noch −100/0/+100; Körpergröße unabhängig von Geschlecht und Körperhaltung
- * (früher „Alter“, Schlüssel bleibt `alter`), siehe unten.
+ * 2 (01.12.2026): Geschlecht nur noch −100/0/+100; die Körpergröße stellt allein der Regler „Körpergröße“ ein,
+ * alle anderen Regler ändern sie nicht mehr (siehe GROESSE_CM). „Alter“ heißt jetzt „Körperhaltung“ (Schlüssel `alter`).
  * Figuren mit Version 1 rechnet figurUmrechnen() um.
  */
 export const REGLER_VERSION = 2;
@@ -31,22 +31,34 @@ export function geschlechtStufe(v) {
 }
 
 /**
- * Körpergröße unabhängig von Geschlecht und Körperhaltung (Entscheidung Christian, 01.12.2026): gender und
- * age verändern in MakeHuman auch die Größe (weiblich −7,0 cm, männlich +7,1 cm, Körperhaltung ganz links
- * −105,8 cm, ganz rechts −2,2 cm). Diese Größenänderung wird über das height-Target wieder ausgeglichen,
- * so dass nur der Regler „Körpergröße“ die Größe ändert.
+ * Feste Körpergröße (Entscheidung Christian, 01.12.2026): Die Größe stellt allein der Regler „Körpergröße“ ein.
+ * Viele andere Targets verändern in MakeHuman nebenbei auch die Größe, z. B. Geschlecht (±7 cm),
+ * Körperhaltung/age (bis −105,8 cm), Beinlängen (bis +10,4 cm), Oberkörper-Länge, Rückenlänge, Halslänge.
+ * Diese Größenänderung wird über das height-Target wieder herausgerechnet. Wer also die Beine länger macht,
+ * bekommt längere Beine bei gleicher Gesamtgröße: Der ganze Körper wird dafür gleichmäßig etwas kleiner skaliert.
  * Werte = cm Körpergröße bei vollem Target (wirkung_je_target_cm in messpunkte.json). Die Zahlen hier sind
- * der Stand der GLB vom 12.10.2026; der Konfigurator überschreibt sie beim Laden mit groessenWirkungSetzen().
+ * der Stand der GLB vom 12.10.2026 (alle ab 0,3 cm); der Konfigurator überschreibt sie beim Laden mit
+ * groessenWirkungSetzen(), dann zählen alle Targets aus messpunkte.json.
  */
-const GROESSE_CM = { min_gender: -7.0, max_gender: 7.1, min_age: -105.8, max_age: -2.2, min_height: -36.7, max_height: 72.3 };
-/** Targets, deren Größenwirkung herausgerechnet wird. */
-const OHNE_GROESSE = ["min_gender", "max_gender", "min_age", "max_age"];
+const GROESSE_CM = {
+  min_height: -36.7, max_height: 72.3,
+  min_gender: -7.0, max_gender: 7.1, min_age: -105.8, max_age: -2.2,
+  "max_armslegs_upperlegs-height-decr-incr": 10.4, "min_armslegs_upperlegs-height-decr-incr": -7.5,
+  "max_measure_upperleg-height-decr-incr": 10.4, "min_measure_upperleg-height-decr-incr": -7.5,
+  "max_armslegs_lowerlegs-height-decr-incr": 8.1, "min_armslegs_lowerlegs-height-decr-incr": -5.9,
+  "max_measure_lowerleg-height-decr-incr": 8.1, "min_measure_lowerleg-height-decr-incr": -5.9,
+  "max_torso_scale-vert-decr-incr": 10.3, "min_torso_scale-vert-decr-incr": -4.3,
+  "max_measure_napetowaist-dist-decr-incr": 7.8, "min_measure_napetowaist-dist-decr-incr": -4.6,
+  "max_measure_waisttohip-dist-decr-incr": 7.6, "min_measure_waisttohip-dist-decr-incr": -4.8,
+  "max_measure_neck-height-decr-incr": 3.0, "min_measure_neck-height-decr-incr": -3.0,
+  max_bodyproportions: 0.5, min_bodyproportions: -0.3, "min_armslegs_foot-scale-decr-incr": 0.3,
+};
 
 /** Aktuelle Werte aus messpunkte.json übernehmen (nach einem Neubau der GLB stimmen sie dann automatisch). */
 export function groessenWirkungSetzen(wirkung) {
-  for (const t of Object.keys(GROESSE_CM)) {
-    const cm = wirkung?.[t]?.koerpergroesse;
-    if (Number.isFinite(cm) && cm !== 0) GROESSE_CM[t] = cm;
+  for (const [t, w] of Object.entries(wirkung || {})) {
+    const cm = w?.koerpergroesse;
+    if (Number.isFinite(cm)) GROESSE_CM[t] = cm;
   }
 }
 
@@ -180,7 +192,7 @@ export const FUER_BEIDE = ["mann_hueftbetont"];
  * Fehlende Regler zählen als 0. Ergebnis enthält alle Targets, auch die auf 0.
  */
 // Beispiel: Regler „Gewicht“ auf −40 → min_weight = 0,4 und max_weight = 0 (40 % in Richtung „schlanker“).
-export function morphWerte(regler, figurtyp) {
+export function morphWerte(regler, figurtyp, korrekturCm = 0) {
   const werte = {};
   for (const r of REGLER) {
     let v = Math.max(r.min, Math.min(r.max, regler[r.schluessel] || 0));
@@ -188,23 +200,37 @@ export function morphWerte(regler, figurtyp) {
     werte[`min_${r.target}`] = v < 0 ? -v / 100 : 0;
     werte[`max_${r.target}`] = v > 0 ? v / 100 : 0;
   }
-  groesseAusgleichen(werte);
   for (const f of FIGURTYPEN) werte[f.target] = 0;
   if (figurtyp && figurtyp.typ) werte[`max_figur_${figurtyp.typ}`] = (figurtyp.staerke || 0) / 100;
+  groesseAusgleichen(werte, korrekturCm);
   return werte;
 }
 
 /**
- * Größenausgleich für Geschlecht und Körperhaltung (siehe GROESSE_CM): Was diese an cm dazu- oder wegnehmen, wird
+ * Größenausgleich (siehe GROESSE_CM): Was alle anderen Targets an cm dazu- oder wegnehmen, wird
  * zur Wirkung des Größenreglers gegengerechnet und wieder auf min_height ODER max_height verteilt
  * (nie beide, AVATAR-REGLER.md Abschnitt 1). Der gespeicherte Reglerwert „koerpergroesse“ bleibt unverändert.
+ * Die Targets wirken nicht ganz unabhängig voneinander, bei vielen verstellten Reglern bleibt so ein Rest von
+ * bis zu ~1 cm. korrekturCm ist dieser nachgemessene Rest (der Konfigurator misst nach und gleicht ihn aus).
  */
 // Beispiel: weiblich (min_gender = 1) macht 7,0 cm kleiner → max_height = 7,0 / 72,3 ≈ 0,097 gleicht das aus.
-function groesseAusgleichen(werte) {
-  let cm = werte.min_height * GROESSE_CM.min_height + werte.max_height * GROESSE_CM.max_height;
-  for (const t of OHNE_GROESSE) cm -= werte[t] * GROESSE_CM[t];
-  werte.min_height = cm < 0 ? Math.min(1, cm / GROESSE_CM.min_height) : 0;
-  werte.max_height = cm > 0 ? Math.min(1, cm / GROESSE_CM.max_height) : 0;
+function groesseAusgleichen(werte, korrekturCm) {
+  let cm = werte.min_height * GROESSE_CM.min_height + werte.max_height * GROESSE_CM.max_height - korrekturCm;
+  for (const [t, wert] of Object.entries(werte)) {
+    if (t !== "min_height" && t !== "max_height" && wert) cm -= wert * (GROESSE_CM[t] || 0);
+  }
+  // Bis 1,5 statt 1: Bei sehr großer Figur und zugleich z. B. Körperhaltung ganz links braucht der Ausgleich mehr
+  // als das volle Target. Morph Targets wirken linear weiter, das sieht bis 1,5 unauffällig aus.
+  werte.min_height = cm < 0 ? Math.min(1.5, cm / GROESSE_CM.min_height) : 0;
+  werte.max_height = cm > 0 ? Math.min(1.5, cm / GROESSE_CM.max_height) : 0;
+}
+
+/**
+ * Um wie viele cm der Regler „Körpergröße“ die Figur gegenüber der Standardfigur größer (+) oder kleiner (−) macht.
+ * Das ist die Sollgröße, die alle anderen Regler nicht verändern sollen.
+ */
+export function groesseDurchRegler(v) {
+  return v < 0 ? (-v / 100) * GROESSE_CM.min_height : (v / 100) * GROESSE_CM.max_height;
 }
 
 /**

@@ -10,7 +10,7 @@
 import { AvatarAnsicht, MESSPUNKTE_URL } from "./avatar.js";
 import {
   GRUPPEN, REGLER, GESAMTUMFANG, FIGURTYPEN, FUER_BEIDE, REGLER_VERSION, morphWerte,
-  GESCHLECHT_STUFEN, geschlechtStufe, groessenWirkungSetzen, figurUmrechnen,
+  GESCHLECHT_STUFEN, geschlechtStufe, groessenWirkungSetzen, figurUmrechnen, groesseDurchRegler,
 } from "./regler.js";
 
 // Bis es /api/figuren gibt, bleibt die Figur nur in diesem Browser (localStorage).
@@ -37,6 +37,11 @@ const zustand = {
 };
 let gesamtumfangVorher = 0;
 let messpunkte = null;
+// Feste Körpergröße: Größe der Standardfigur (beim Laden gemessen) und der nachgemessene Rest in cm,
+// den morphWerte zusätzlich ausgleicht (siehe regler.js, groesseAusgleichen)
+let basisGroesse = null;
+let groessenKorrektur = 0;
+const morphs = () => morphWerte(zustand.regler, zustand.figurtyp, groessenKorrektur);
 let cm = {};
 const zeilen = {}; // schluessel → { eingabe, wert, ruecksetzen, cmFeld }
 
@@ -263,7 +268,7 @@ function zentimeterEingeben(schluessel, band, ziel) {
     if (v !== 0 && Math.sign(neu) !== Math.sign(v) && neu !== 0) neu = 0; // erst bis neutral, dann die andere Seite
     if (neu === v) break;
     zustand.regler[schluessel] = neu;
-    ansicht.setzeMorphWerte(morphWerte(zustand.regler, zustand.figurtyp));
+    ansicht.setzeMorphWerte(morphs());
   }
   aktualisieren();
   const ergebnis = cm[band];
@@ -279,7 +284,7 @@ function zentimeterEingeben(schluessel, band, ziel) {
 // damit schnelles Ziehen am Regler den Browser nicht ausbremst.
 let messungGeplant = false;
 function aktualisieren() {
-  ansicht.setzeMorphWerte(morphWerte(zustand.regler, zustand.figurtyp));
+  ansicht.setzeMorphWerte(morphs());
   for (const [schluessel, z] of Object.entries(zeilen)) {
     if (z.auswahl) {
       for (const k of z.auswahl) k.checked = Number(k.value) === zustand.regler[schluessel];
@@ -314,6 +319,17 @@ const zahl = (x) => x.toLocaleString("de-DE", { minimumFractionDigits: 1, maximu
 // (ein Feld, in das man gerade tippt, wird dabei nicht überschrieben)
 function masseZeigen() {
   cm = ansicht.messen(messpunkte);
+  // Feste Körpergröße: weicht die gemessene Größe von der Sollgröße ab (Rest der Näherung), nachregeln
+  if (basisGroesse !== null) {
+    const soll = basisGroesse + groesseDurchRegler(zustand.regler.koerpergroesse);
+    for (let runde = 0; runde < 3; runde++) {
+      const abweichung = cm.koerpergroesse - soll;
+      if (Math.abs(abweichung) < 0.05) break;
+      groessenKorrektur += abweichung;
+      ansicht.setzeMorphWerte(morphs());
+      cm = ansicht.messen(messpunkte);
+    }
+  }
   for (const r of REGLER) {
     const feld = zeilen[r.schluessel]?.cmFeld;
     if (feld && document.activeElement !== feld) feld.value = cm[r.band].toFixed(1);
@@ -387,6 +403,8 @@ try {
   ]);
   messpunkte = await antwort.json();
   groessenWirkungSetzen(messpunkte.wirkung_je_target_cm);
+  ansicht.setzeMorphWerte(morphWerte({}, null));
+  basisGroesse = ansicht.messen(messpunkte).koerpergroesse;
   $("laden").hidden = true;
   aktualisieren();
 } catch (fehler) {
