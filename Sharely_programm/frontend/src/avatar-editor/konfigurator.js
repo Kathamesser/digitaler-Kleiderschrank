@@ -9,7 +9,7 @@
 
 import { AvatarAnsicht, MESSPUNKTE_URL } from "./avatar.js";
 import {
-  GRUPPEN, REGLER, GESAMTUMFANG, FIGURTYPEN, FUER_BEIDE, REGLER_VERSION, morphWerte, alterInJahren,
+  GRUPPEN, REGLER, GESAMTUMFANG, FIGURTYPEN, FUER_BEIDE, REGLER_VERSION, morphWerte,
   GESCHLECHT_STUFEN, geschlechtStufe, groessenWirkungSetzen, figurUmrechnen,
 } from "./regler.js";
 
@@ -293,7 +293,6 @@ function aktualisieren() {
 
 // Text neben dem Regler: „neutral“, „fülliger 40“, beim Alter „≈ 32 Jahre“, bei der Stärke „60 %“
 function wertText(schluessel, v, z) {
-  if (schluessel === "alter") return `≈ ${Math.round(alterInJahren(v))} Jahre`;
   if (schluessel === "figurtyp_staerke") return `${v} %`;
   if (v === 0) return "neutral";
   return `${v < 0 ? z.links : z.rechts} ${Math.abs(v)}`;
@@ -360,31 +359,12 @@ function entwurfLaden() {
   } catch { /* kein oder kaputter Entwurf: Standardfigur */ }
 }
 
-// Alle Regler auf neutral, Figurtyp weg
-function allesZuruecksetzen() {
-  for (const r of REGLER) zustand.regler[r.schluessel] = 0;
-  zustand.figurtyp = null;
-  gesamtumfangVorher = 0;
-  figurtypenZeigen();
-  aktualisieren();
-}
-
-/** Schnellstart: weibliche bzw. männliche Grundfigur, sonst alles neutral. */
-function schnellstart(geschlecht) {
-  allesZuruecksetzen();
-  reglerSetzen("geschlecht", geschlecht);
-  figurtypenZeigen();
-}
-
 // ---------- Start ----------
 
 oberflaecheBauen();
 entwurfLaden();
 $("figur-name").value = zustand.name;
 $("figur-name").addEventListener("input", (e) => { zustand.name = e.target.value.trim() || "Meine Figur"; speichern(); });
-$("zuruecksetzen").onclick = allesZuruecksetzen;
-$("start-frau").onclick = () => schnellstart(-100);
-$("start-mann").onclick = () => schnellstart(100);
 for (const knopf of document.querySelectorAll("[data-ansicht]")) knopf.onclick = () => ansicht.ansicht(knopf.dataset.ansicht);
 figurtypenZeigen();
 aktualisieren();

@@ -51,13 +51,15 @@ Spalten: **links** = Beschriftung bei −100 (`min_`-Target), **rechts** = Besch
 | UI-Regler | links (min) | rechts (max) | Target |
 |---|---|---|---|
 | Geschlecht | weiblich | männlich | `gender` (Auswahl, siehe unten) |
-| Alter | jünger | älter | `age` |
+| Körperhaltung (früher „Alter“, Schlüssel `alter`) | straffer | gebeugter | `age` (ohne Größenänderung, siehe unten) |
 | Gewicht | schlanker | fülliger | `weight` |
 | Muskeln | weniger | mehr | `muscle` |
 | Körpergröße | kleiner | größer | `height` |
 | Proportionen | weniger idealisiert | idealisierter | `bodyproportions` |
 
 **Geschlecht als Auswahl (Entscheidung Christian, 01.12.2026):** Im Editor ist Geschlecht kein Schieberegler mehr, sondern drei Knöpfe: Weiblich = −100 (`min_gender = 1`), Neutral = 0, Männlich = +100 (`max_gender = 1`). Zwischenwerte gibt es nicht mehr. Die Körpergröße bleibt dabei gleich, sie ändert nur der Regler „Körpergröße“ (Ausgleich siehe Abschnitt 4). Seit `regler_version` 2.
+
+**Körperhaltung statt Alter (Entscheidung Christian, 01.12.2026):** Der Regler für `age` heißt im Editor „Körperhaltung“ (links „straffer“, rechts „gebeugter“) und zeigt keine Jahre mehr an. Die Größenänderung durch `age` wird wie beim Geschlecht über `height` ausgeglichen (Abschnitt 4). Der gespeicherte Schlüssel bleibt `alter`, die Grenze −31 bleibt. Damit ist der Befund unten (Figur schrumpft) im Editor behoben.
 
 **Alter begrenzen:** In MakeHuman bedeutet `age` 0 = 1 Jahr, 0,1875 = 11 Jahre, 0,5 = 25 Jahre (unser Standard), 1 = 90 Jahre. Ganz links wäre der Avatar also ein Kleinkind. Wo die linke Seite endet, entscheidet das Team noch (offen seit 12.10.2026). Vorschlag: bei etwa `min_age = 0,31`, das entspricht ungefähr 18 Jahren. Technisch ist das nur eine Grenze am Regler. Die rechte Seite reicht bis 90 Jahre.
 
@@ -160,7 +162,7 @@ Ein UI-Regler darf mehrere Targets gleichzeitig bewegen. Das kostet keinen Speic
 
 | UI-Regler | bewegt | Status |
 |---|---|---|
-| Geschlecht | `gender` (nur −100, 0, +100) und Ausgleich über `height`: Die cm, die `gender` an der Körpergröße ändert (weiblich −7,0 cm, männlich +7,1 cm), werden mit der Wirkung des Größenreglers verrechnet und wieder auf `min_height` oder `max_height` verteilt (nie beide). Weiblich mit Größenregler 0 ergibt z. B. `max_height ≈ 0,097`. Der gespeicherte Wert `koerpergroesse` bleibt dabei der Wert des Reglers. cm-Werte kommen aus `wirkung_je_target_cm` in `messpunkte.json`. Code: `regler.js`, `groesseAusgleichen()` | entschieden (Christian, 12.10.2026; Auswahl und Größenausgleich 01.12.2026) |
+| Geschlecht, Körperhaltung | `gender` (nur −100, 0, +100) bzw. `age`, jeweils mit Ausgleich über `height`: Die cm, die `gender` und `age` an der Körpergröße ändern (weiblich −7,0 cm, männlich +7,1 cm, Körperhaltung −105,8 cm ganz links bzw. −2,2 cm ganz rechts), werden mit der Wirkung des Größenreglers verrechnet und wieder auf `min_height` oder `max_height` verteilt (nie beide). Weiblich mit Größenregler 0 ergibt z. B. `max_height ≈ 0,097`. Der gespeicherte Wert `koerpergroesse` bleibt dabei der Wert des Reglers. cm-Werte kommen aus `wirkung_je_target_cm` in `messpunkte.json`. Code: `regler.js`, `groesseAusgleichen()` | entschieden (Christian, 12.10.2026; Auswahl und Größenausgleich 01.12.2026) |
 | Gesamtumfang | alle Umfang-Maße aus 3.2 (bust, underbust, waist, hips, neck-circ, upperarm-circ, wrist, thigh, knee, calf, ankle) je mit Gewicht 1,0 | Vorschlag, im Editor testen |
 
 Weitere Verknüpfungen, etwa Geschlecht mit Brustgröße oder passendem Figurtyp, sind ausdrücklich erwünscht. Sie kommen aber erst in diese Tabelle, wenn das Team sie beschlossen hat.

@@ -1288,13 +1288,12 @@ a.menue-zeile { text-decoration: none; }
 
 /* Regler-Spalte als eigenes Scrollfenster, genau so hoch wie die Avatar-Karte: Auf- und Zuklappen
    oder Scrollen in den Reglern bewegt die Seite nicht, der Avatar steht still (Wunsch Christian, 01.12.2026) */
+.konf-regler #regler { margin-top: 18px; }
 .konf-regler {
   position: sticky; top: 16px; /* wie die Avatar-Karte; hält auch die versteckten Auswahlknöpfe der Figurtypen im Fenster */
   height: calc(100vh - 32px); min-height: 420px; max-height: 900px; overflow-y: auto; overscroll-behavior: contain;
   padding: 0 10px 0 4px; scrollbar-gutter: stable;
 }
-.konf-schnellstart { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 18px 0; }
-.konf-schnellstart .knopf-rand { padding: 8px 18px; font-size: .95rem; }
 .regler-bereich { background: var(--flaeche); border-radius: var(--rund); box-shadow: var(--schatten); margin-bottom: 14px; }
 .regler-bereich summary { cursor: pointer; padding: 18px 22px; font-family: var(--schrift-titel); font-weight: 700; font-size: 1.3rem; }
 .regler-liste { padding: 0 22px 14px; }

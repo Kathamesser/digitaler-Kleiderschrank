@@ -9,7 +9,8 @@
 
 /**
  * Version der Regler-Zuordnung, wird mit jeder Figur gespeichert (FIGUR-DATENMODELL.md).
- * 2 (01.12.2026): Geschlecht nur noch −100/0/+100, Körpergröße unabhängig vom Geschlecht (siehe unten).
+ * 2 (01.12.2026): Geschlecht nur noch −100/0/+100; Körpergröße unabhängig von Geschlecht und Körperhaltung
+ * (früher „Alter“, Schlüssel bleibt `alter`), siehe unten.
  * Figuren mit Version 1 rechnet figurUmrechnen() um.
  */
 export const REGLER_VERSION = 2;
@@ -30,13 +31,16 @@ export function geschlechtStufe(v) {
 }
 
 /**
- * Körpergröße unabhängig vom Geschlecht (Entscheidung Christian, 01.12.2026): min_gender macht die Figur
- * kleiner, max_gender größer. Diese Größenänderung wird über das height-Target wieder ausgeglichen, so dass
- * die Körpergröße bei jedem Geschlecht gleich bleibt und nur der Regler „Körpergröße“ sie ändert.
+ * Körpergröße unabhängig von Geschlecht und Körperhaltung (Entscheidung Christian, 01.12.2026): gender und
+ * age verändern in MakeHuman auch die Größe (weiblich −7,0 cm, männlich +7,1 cm, Körperhaltung ganz links
+ * −105,8 cm, ganz rechts −2,2 cm). Diese Größenänderung wird über das height-Target wieder ausgeglichen,
+ * so dass nur der Regler „Körpergröße“ die Größe ändert.
  * Werte = cm Körpergröße bei vollem Target (wirkung_je_target_cm in messpunkte.json). Die Zahlen hier sind
  * der Stand der GLB vom 12.10.2026; der Konfigurator überschreibt sie beim Laden mit groessenWirkungSetzen().
  */
-const GROESSE_CM = { min_gender: -7.0, max_gender: 7.1, min_height: -36.7, max_height: 72.3 };
+const GROESSE_CM = { min_gender: -7.0, max_gender: 7.1, min_age: -105.8, max_age: -2.2, min_height: -36.7, max_height: 72.3 };
+/** Targets, deren Größenwirkung herausgerechnet wird. */
+const OHNE_GROESSE = ["min_gender", "max_gender", "min_age", "max_age"];
 
 /** Aktuelle Werte aus messpunkte.json übernehmen (nach einem Neubau der GLB stimmen sie dann automatisch). */
 export function groessenWirkungSetzen(wirkung) {
@@ -49,7 +53,7 @@ export function groessenWirkungSetzen(wirkung) {
 /**
  * Grenzen einzelner Regler, wo die volle Spanne −100…+100 keinen erwachsenen Menschen ergibt.
  * Beide sind noch VORSCHLÄGE, die Entscheidung im Team ist offen (BRAIN.md, offene Fragen):
- * - alter: −31 entspricht min_age = 0,31, also etwa 18 Jahre (AVATAR-REGLER.md 3.1)
+ * - alter (Regler „Körperhaltung“): −31 entspricht min_age = 0,31, in MakeHuman etwa 18 Jahre (AVATAR-REGLER.md 3.1)
  * - koerpergroesse: −40 bis +45, etwa 144 bis 205 cm (ZENTIMETER.md Abschnitt 4)
  */
 export const GRENZEN = {
@@ -60,7 +64,7 @@ export const GRENZEN = {
 // Ein Eintrag: [schluessel, Anzeige, Target ohne min_/max_, links, rechts, Messband aus messpunkte.json]
 const GRUNDFORM = [
   ["geschlecht", "Geschlecht", "gender", "weiblich", "männlich"],
-  ["alter", "Alter", "age", "jünger", "älter"],
+  ["alter", "Körperhaltung", "age", "straffer", "gebeugter"],
   ["gewicht", "Gewicht", "weight", "schlanker", "fülliger"],
   ["muskeln", "Muskeln", "muscle", "weniger", "mehr"],
   ["koerpergroesse", "Körpergröße", "height", "kleiner", "größer", "koerpergroesse"],
@@ -191,14 +195,14 @@ export function morphWerte(regler, figurtyp) {
 }
 
 /**
- * Größenausgleich fürs Geschlecht (siehe GROESSE_CM): Was das Geschlecht an cm dazu- oder wegnimmt, wird
+ * Größenausgleich für Geschlecht und Körperhaltung (siehe GROESSE_CM): Was diese an cm dazu- oder wegnehmen, wird
  * zur Wirkung des Größenreglers gegengerechnet und wieder auf min_height ODER max_height verteilt
  * (nie beide, AVATAR-REGLER.md Abschnitt 1). Der gespeicherte Reglerwert „koerpergroesse“ bleibt unverändert.
  */
 // Beispiel: weiblich (min_gender = 1) macht 7,0 cm kleiner → max_height = 7,0 / 72,3 ≈ 0,097 gleicht das aus.
 function groesseAusgleichen(werte) {
-  const cm = werte.min_height * GROESSE_CM.min_height + werte.max_height * GROESSE_CM.max_height
-    - werte.min_gender * GROESSE_CM.min_gender - werte.max_gender * GROESSE_CM.max_gender;
+  let cm = werte.min_height * GROESSE_CM.min_height + werte.max_height * GROESSE_CM.max_height;
+  for (const t of OHNE_GROESSE) cm -= werte[t] * GROESSE_CM[t];
   werte.min_height = cm < 0 ? Math.min(1, cm / GROESSE_CM.min_height) : 0;
   werte.max_height = cm > 0 ? Math.min(1, cm / GROESSE_CM.max_height) : 0;
 }
