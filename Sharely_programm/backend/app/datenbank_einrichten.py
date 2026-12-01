@@ -5,9 +5,8 @@ Aufruf im Ordner backend/ mit aktivierter .venv:
     python -m app.datenbank_einrichten               # einrichten bzw. aktualisieren
     python -m app.datenbank_einrichten --pruefen     # nur anzeigen, was fehlt oder abweicht
     python -m app.datenbank_einrichten --stammdaten  # zusätzlich Kleidungsarten (mit
-                                                     # Messpunkten), vorgegebene
-                                                     # Kategorien und den Test-Nutzer
-                                                     # einspielen
+                                                     # Messpunkten) und vorgegebene
+                                                     # Kategorien einspielen
 
 Die Verbindung kommt aus backend/.env (MONGODB_URL, MONGODB_DATENBANK).
 Das Skript kann beliebig oft laufen: Vorhandenes bleibt, Fehlendes kommt dazu,
@@ -26,7 +25,8 @@ from pymongo.database import Database
 from pymongo.errors import OperationFailure, PyMongoError
 
 from app.core.config import get_settings
-from app.core.datenbank_struktur import COLLECTIONS, index_name, stammdaten, platzhalter_nutzer_ergaenzen
+from app.core.datenbank_struktur import COLLECTIONS, index_name, stammdaten
+from app.core.sicherheit import TEST_NUTZER_ID
 
 # „moderate“: Bereits gespeicherte Dokumente, die nicht passen, bleiben änderbar.
 # Neue und korrekte Dokumente werden voll geprüft.
@@ -97,6 +97,12 @@ def einrichten(db: Database, nur_pruefen: bool = False) -> tuple[list[str], list
                 # gleicher Index unter anderem Namen
                 fehler.append(f"{name}: Index {iname} nicht angelegt: {(e.details or {}).get('errmsg', e)}")
 
+    # Den alten Platzhalter-Test-Nutzer (bis 24.11.2026 per --stammdaten angelegt) nur melden,
+    # nie selbst löschen: Wegräumen per Hand, Anleitung in backend/README.md
+    if "nutzer" in vorhanden and db["nutzer"].find_one({"_id": ObjectId(TEST_NUTZER_ID)}, {"_id": 1}):
+        meldungen.append("nutzer: alter Test-Nutzer (Platzhalter) ist noch da und wird nicht mehr gebraucht; "
+                         "Wegräumen siehe backend/README.md")
+
     # Collections, die es in der Datenbank gibt, aber nicht im Bauplan: nur melden, nie löschen
     for name in sorted(vorhanden - COLLECTIONS.keys()):
         if not name.startswith("system."):
@@ -106,10 +112,9 @@ def einrichten(db: Database, nur_pruefen: bool = False) -> tuple[list[str], list
 
 
 def stammdaten_einspielen(db: Database) -> list[str]:
-    """Kleidungsarten, vorgegebene Kategorien und den Test-Nutzer anlegen, falls sie fehlen.
+    """Kleidungsarten und vorgegebene Kategorien anlegen, falls sie fehlen.
     Vorhandene Einträge bleiben, eine schon gesetzte 3D-Vorlage wird nicht überschrieben.
-    Name, Reihenfolge und Messpunkte kommen immer aus dem Code. Beim Test-Nutzer werden
-    nur fehlende Felder ergänzt (z. B. ein Profilbild bleibt erhalten)."""
+    Name, Reihenfolge und Messpunkte kommen immer aus dem Code."""
     daten = stammdaten()
     neu_arten = 0
     # „upsert“ = update + insert: Gibt es den Eintrag schon, wird er aktualisiert, sonst neu angelegt.
@@ -126,18 +131,7 @@ def stammdaten_einspielen(db: Database) -> list[str]:
     for kategorie in daten["kategorien"]:
         ergebnis = db["kategorien"].update_one(kategorie, {"$setOnInsert": kategorie}, upsert=True)
         neu_kategorien += ergebnis.upserted_id is not None
-    test_nutzer = daten["nutzer"][0]
-    ergebnis = db["nutzer"].update_one(
-        {"_id": ObjectId(test_nutzer["_id"])}, platzhalter_nutzer_ergaenzen(), upsert=True
-    )
-    if ergebnis.upserted_id is not None:
-        zustand = "angelegt"
-    elif ergebnis.modified_count:
-        zustand = "fehlende Felder ergänzt"
-    else:
-        zustand = "schon vorhanden"
     return [
-        f"nutzer (Test-Nutzer bis zum echten Login): {zustand}",
         f"kleidungsarten: {neu_arten} neu, {len(daten['kleidungsarten']) - neu_arten} schon vorhanden",
         f"kategorien (vorgegeben): {neu_kategorien} neu, {len(daten['kategorien']) - neu_kategorien} schon vorhanden",
     ]
@@ -147,7 +141,7 @@ def main() -> int:
     """Ablauf: Optionen lesen → mit der Datenbank verbinden → einrichten (und ggf. Stammdaten) → Ergebnis ausgeben."""
     parser = argparse.ArgumentParser(description="MongoDB-Datenbank nach dem ERM einrichten.")
     parser.add_argument("--pruefen", action="store_true", help="nichts ändern, nur Abweichungen anzeigen")
-    parser.add_argument("--stammdaten", action="store_true", help="Kleidungsarten, vorgegebene Kategorien und den Test-Nutzer einspielen")
+    parser.add_argument("--stammdaten", action="store_true", help="Kleidungsarten und vorgegebene Kategorien einspielen")
     args = parser.parse_args()
 
     settings = get_settings()

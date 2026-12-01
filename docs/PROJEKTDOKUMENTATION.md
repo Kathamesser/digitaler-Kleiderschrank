@@ -360,7 +360,7 @@ Fertig: GLB-Rohling, Regler-Zuordnung, Figur-Datenmodell, Zentimeter-Messung. N�
 - **Nutzername:** 3–30 Zeichen (Buchstaben, Ziffern, Punkt, Unterstrich, Bindestrich). Er ist eindeutig, Groß- und Kleinschreibung zählen dabei nicht. Die E-Mail wird kleingeschrieben gespeichert. Doppelte Werte fängt zusätzlich der eindeutige Index in MongoDB ab.
 - **Falsche Anmeldung:** Für falschen Namen und falsches Passwort gibt es dieselbe Meldung. Bei unbekanntem Namen prüft das Backend trotzdem einen Hash. So lässt sich weder an der Meldung noch an der Antwortzeit ablesen, welche Nutzernamen es gibt. Die Registrierung meldet dagegen, wenn eine E-Mail schon vergeben ist, weil man sonst nicht weiterkommt.
 - **Frontend:** Die Anmeldeseite schickt die Formulare ans Backend. Alle inneren Seiten laden den angemeldeten Nutzer und zeigen dessen Namen statt „Test-Nutzer“. Ohne Anmeldung geht es zur Anmeldeseite. „Abmelden“ im Hauptmenü und „Nutzer wechseln“ im Profil beenden die Sitzung.
-- **Test-Nutzer:** Der Platzhalter-Nutzer aus dem Einrichtungsskript kann sich nicht anmelden, weil sein Passwort-Hash kein Argon2-Hash ist. Was bisher unter ihm gespeichert wurde, ist in der App nicht mehr zu sehen. Ob er samt Daten gelöscht wird, entscheidet das Team (siehe 11.1).
+- **Test-Nutzer:** Der Platzhalter-Nutzer aus dem Einrichtungsskript kann sich nicht anmelden, weil sein Passwort-Hash kein Argon2-Hash ist. Was bisher unter ihm gespeichert wurde, ist in der App nicht mehr zu sehen. Ob er samt Daten gelöscht wird, entscheidet das Team (siehe 11.1). Am 01.12.2026 hat das Team ihn abgeschafft: Das Einrichtungsskript legt ihn nicht mehr an und meldet Reste, zum Testen gibt es normale Konten über „Registrieren“.
 - **Noch offen:** Passwort zurücksetzen (US 7, braucht E-Mail-Versand), Passwort ändern, Konto löschen, Begrenzung der Anmeldeversuche.
 
 ---
@@ -462,6 +462,7 @@ Chronologisch, mit Begründung. Quelle ist jeweils das genannte Dokument bzw. da
 | 27.10.2026 | Test-Nutzer per Einrichtungsskript statt Ausnahme in der Prüfregel `nutzer` | Prüfregel bleibt streng, Kathas Modul unverändert, fällt mit der Registrierung weg | Manuel, Katha | `BRAIN.md`, `Sharely_programm/backend/README.md` |
 | 27.10.2026 | Hosting über Railway, Datenbank bleibt Atlas (am 17.11.2026 bestätigt; Code-Anpassung: Backend liefert die Seiten selbst aus) | bisherige Arbeit ohne Neubau übertragbar, Bilder zentral, Deployment aus GitHub | Team | `BRAIN.md` |
 | 24.11.2026 | Bilder in einen Railway Storage Bucket statt in lokale Ordner bzw. das Volume (`app/core/bildspeicher.py`; alte Bilder bewusst nicht übernommen, Bucket ist die Vorgabe) | alle teilen eine Datenbank, also brauchen alle dieselben Bilder; Bilder weiter nicht in der Datenbank | Christian | `backend/README.md` Abschnitt „Bilder“ |
+| 01.12.2026 | Platzhalter-Test-Nutzer abgeschafft; `--stammdaten` legt ihn nicht mehr an, das Skript meldet Reste, Wegräumen per Hand | Seit Registrierung und Login kann sich niemand als Test-Nutzer anmelden; zum Testen dienen normale Konten | Team (Manuel, Katha, Christian) | `BRAIN.md`, `Sharely_programm/backend/README.md` |
 
 ---
 
@@ -513,7 +514,7 @@ Chronologisch, mit Begründung. Quelle ist jeweils das genannte Dokument bzw. da
 - ERM-Restpunkt: Zuordnung Kleidungsart → 3D-Vorlage (Startvorschlag von Christian); Messpunkte und Zugaben je Kleidungsart sind seit 26.10.2026 mit Startwerten umgesetzt, Bestätigung durch Manuel steht aus
 - Feature „Freunde“ in die Roadmap aufnehmen (steht in User Storys und Konzeption, fehlt in der Roadmap)
 - Grenzen der Avatar-Regler: Körpergröße (Vorschlag −40 bis +45, etwa 144–205 cm) und Mindestalter (Vorschlag ca. 18 Jahre)
-- Test-Nutzer: Seit es die Anmeldung gibt, kann ihn niemand mehr nutzen. Soll er samt seiner Daten gelöscht oder als Platzhalter behalten werden? Betrifft Einrichtungsskript und Prüfregel (Manuel).
+- ~~Test-Nutzer: löschen oder behalten?~~ **Erledigt 01.12.2026:** Platzhalter abgeschafft (Team-Entscheidung).
 - User Storys 5–10: Anforderungen sind Vorschläge von Claude und müssen vom Team geprüft werden; Issues #15/#16 auf GitHub angleichen
 
 ### 11.2 Nächste Schritte

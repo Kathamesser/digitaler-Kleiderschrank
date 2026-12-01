@@ -29,8 +29,10 @@ from pwdlib import PasswordHash
 from app.core.config import get_settings
 from app.core.datenbank import get_db
 
-# Der Test-Nutzer aus der Zeit vor dem Login (Einrichtungsskript, `--stammdaten`).
-# Er kann sich nicht anmelden, weil sein Passwort-Hash nur ein Platzhalter ist.
+# Feste Nutzer-Kennung für die Tests (tests/conftest.py meldet damit an).
+# Bis 24.11.2026 gab es mit dieser Kennung auch einen Platzhalter-Nutzer in der Datenbank
+# (Zeit vor dem Login); das Einrichtungsskript legt ihn nicht mehr an und meldet ihn,
+# falls er noch da ist. Er konnte sich nie anmelden (Passwort-Hash nur ein Platzhalter).
 TEST_NUTZER_ID = "000000000000000000000001"
 
 # Name des Cookies, in dem das Anmelde-Token im Browser liegt

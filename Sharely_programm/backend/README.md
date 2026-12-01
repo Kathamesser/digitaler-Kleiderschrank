@@ -27,10 +27,32 @@ Einmal nach dem ersten Start und immer, wenn sich das Datenmodell ändert (Mongo
 cd Sharely_programm/backend
 .venv\Scripts\python -m app.datenbank_einrichten               # macOS/Linux: .venv/bin/python -m …
 .venv\Scripts\python -m app.datenbank_einrichten --pruefen     # nur anzeigen, was fehlt oder abweicht
-.venv\Scripts\python -m app.datenbank_einrichten --stammdaten  # zusätzlich Kleidungsarten, vorgegebene Kategorien und Test-Nutzer
+.venv\Scripts\python -m app.datenbank_einrichten --stammdaten  # zusätzlich Kleidungsarten und vorgegebene Kategorien
 ```
 
-Das legt alle 13 Collections aus dem ERM an (`docs/datenmodell/ERM-SHARELY.md`), jeweils mit Prüfregel (`$jsonSchema`) und Indizes. Ohne `--stammdaten` legt es keine Daten an. Mit `--stammdaten` kommt auch der Test-Nutzer aus `app/core/sicherheit.py` dazu (Platzhalter bis zum echten Login, ohne gültiges Passwort), damit z. B. das Profilbild die Prüfregel für `nutzer` erfüllt; es löscht nie etwas, mehrfaches Ausführen schadet nicht. Was eingerichtet wird, steht in `app/core/datenbank_struktur.py`. Die Prüfregeln prüfen nur Pflichtfelder, Datentypen und feste Wertelisten (Farbe, Material, Saison, Status, Messpunkte …); die Listen stehen an einer Stelle in `app/core/wertelisten.py`, die Module bauen ihre Enums daraus. Ändert sich dort etwas, das Skript erneut ausführen. Tests dazu: `tests/test_datenbank_struktur.py`.
+Das legt alle 13 Collections aus dem ERM an (`docs/datenmodell/ERM-SHARELY.md`), jeweils mit Prüfregel (`$jsonSchema`) und Indizes. Ohne `--stammdaten` legt es keine Daten an; es löscht nie etwas, mehrfaches Ausführen schadet nicht. Zum Testen legt ihr normale Konten über „Registrieren“ an. Was eingerichtet wird, steht in `app/core/datenbank_struktur.py`. Die Prüfregeln prüfen nur Pflichtfelder, Datentypen und feste Wertelisten (Farbe, Material, Saison, Status, Messpunkte …); die Listen stehen an einer Stelle in `app/core/wertelisten.py`, die Module bauen ihre Enums daraus. Ändert sich dort etwas, das Skript erneut ausführen. Tests dazu: `tests/test_datenbank_struktur.py`.
+
+### Alten Test-Nutzer wegräumen (einmalig)
+
+Bis 24.11.2026 hat `--stammdaten` einen Platzhalter-Nutzer (`testnutzer_platzhalter`, Kennung `000000000000000000000001`) für die Zeit vor der Anmeldung angelegt. Er konnte sich nie anmelden und wird nicht mehr gebraucht. Das Skript meldet ihn, solange er noch in einer Datenbank steht, löscht ihn aber nicht selbst. Wegräumen per Hand in der Compass-Shell (`>_ MONGOSH`), erst zählen, dann löschen:
+
+```js
+use sharely
+const t = ObjectId("000000000000000000000001")
+// 1) nachsehen, was dranhängt
+["kleidungsstuecke", "outfits", "kategorien", "figuren", "sitzungen", "passwort_resets", "gelesene_neuigkeiten"]
+  .map(c => c + ": " + db.getCollection(c).countDocuments({ nutzer_id: t }))
+db.leihvorgaenge.countDocuments({ $or: [{ besitzer_id: t }, { empfaenger_id: t }] })
+db.freundschaften.countDocuments({ $or: [{ anfragender_id: t }, { angefragter_id: t }] })
+// 2) löschen (endgültig)
+;["kleidungsstuecke", "outfits", "kategorien", "figuren", "sitzungen", "passwort_resets", "gelesene_neuigkeiten"]
+  .forEach(c => db.getCollection(c).deleteMany({ nutzer_id: t }))
+db.leihvorgaenge.deleteMany({ $or: [{ besitzer_id: t }, { empfaenger_id: t }] })
+db.freundschaften.deleteMany({ $or: [{ anfragender_id: t }, { angefragter_id: t }] })
+db.nutzer.deleteOne({ _id: t })
+```
+
+Bilder hängen keine mehr dran: Die alten Fotos wurden beim Wechsel in den Railway-Bucket nicht übernommen (24.11.2026).
 
 ## Auf Railway bereitstellen
 
