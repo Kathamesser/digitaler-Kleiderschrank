@@ -1267,7 +1267,7 @@ a.menue-zeile { text-decoration: none; }
 
 .konfigurator { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(360px, 1fr); gap: 32px; align-items: start; }
 .konf-buehne {
-  position: sticky; top: 16px; height: calc(100vh - 32px); min-height: 560px; max-height: 900px;
+  position: sticky; top: 16px; height: calc(100vh - 32px); min-height: 420px; max-height: 900px;
   background: linear-gradient(180deg, var(--flaeche), var(--feld)); border-radius: var(--rund-gross); box-shadow: var(--schatten); overflow: hidden;
 }
 .buehne-3d, .buehne-3d canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
@@ -1286,6 +1286,13 @@ a.menue-zeile { text-decoration: none; }
 .konf-masse dd { margin: 0; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
 .konf-masse .leise { margin: 10px 0 0; font-size: .8rem; }
 
+/* Regler-Spalte als eigenes Scrollfenster, genau so hoch wie die Avatar-Karte: Auf- und Zuklappen
+   oder Scrollen in den Reglern bewegt die Seite nicht, der Avatar steht still (Wunsch Christian, 01.12.2026) */
+.konf-regler {
+  position: sticky; top: 16px; /* wie die Avatar-Karte; hält auch die versteckten Auswahlknöpfe der Figurtypen im Fenster */
+  height: calc(100vh - 32px); min-height: 420px; max-height: 900px; overflow-y: auto; overscroll-behavior: contain;
+  padding: 0 10px 0 4px; scrollbar-gutter: stable;
+}
 .konf-schnellstart { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 18px 0; }
 .konf-schnellstart .knopf-rand { padding: 8px 18px; font-size: .95rem; }
 .regler-bereich { background: var(--flaeche); border-radius: var(--rund); box-shadow: var(--schatten); margin-bottom: 14px; }
@@ -1328,14 +1335,37 @@ a.menue-zeile { text-decoration: none; }
   font: inherit; color: var(--text); text-align: right; font-variant-numeric: tabular-nums;
 }
 
-@media (max-width: 960px) {
-  .konfigurator { grid-template-columns: 1fr; }
-  .konf-buehne { position: relative; top: 0; height: 62vh; min-height: 420px; }
-  .konf-masse { width: 190px; font-size: .9rem; }
+/* Tablet: Avatar bleibt wie am Desktop links stehen (sticky), nur die Spalten werden schmaler */
+@media (max-width: 1023px) {
+  .konfigurator { grid-template-columns: minmax(0, 1fr) minmax(300px, 1fr); gap: 20px; }
+  .konf-buehne, .konf-regler { height: calc(100dvh - 120px); } /* Platz für die Tab-Leiste unten */
+  .konf-ansichten .chip { padding: 0 12px; }
 }
-@media (max-width: 560px) {
+/* Ist die Avatar-Karte schmal (kleiner Laptop, Tablet), wandern die Maße als Leiste nach unten,
+   damit sie den Avatar und die Ansicht-Knöpfe nicht verdecken. Richtet sich nach der Breite der Karte
+   (Container-Abfrage), nicht nach dem Fenster; die Handy-Regeln unten gelten trotzdem. */
+.konf-buehne { container-type: inline-size; }
+@container (max-width: 600px) {
+  .konf-tipp { display: none; }
+  .konf-masse { top: auto; left: 12px; right: 12px; bottom: 12px; width: auto; padding: 10px 14px; }
+  .konf-masse h2 { font-size: 1rem; margin-bottom: 4px; }
+  .konf-masse dl { grid-template-columns: 1fr auto 1fr auto; gap: 2px 10px; font-size: .8rem; }
+  .konf-masse .leise { display: none; }
+}
+/* Handy: alles untereinander, Avatar oben */
+@media (max-width: 767px) {
+  .konfigurator { grid-template-columns: 1fr; }
+  .konf-buehne { position: relative; top: 0; height: auto; min-height: 0; display: flex; flex-direction: column; }
+  .buehne-3d { position: relative; height: 60vh; }
+  .konf-regler { position: relative; top: 0; height: auto; min-height: 0; max-height: none; overflow: visible; padding: 0; }
   .konf-masse { position: static; width: auto; margin: 0; border-radius: 0; }
   .konf-tipp { display: none; }
-  .konf-buehne { height: auto; min-height: 0; display: flex; flex-direction: column; }
-  .buehne-3d { position: relative; height: 60vh; }
+}
+@media (max-width: 767px) {
+  @container (max-width: 600px) {
+    .konf-masse { position: static; padding: 16px 18px; }
+    .konf-masse dl { grid-template-columns: 1fr auto; gap: 4px 12px; font-size: .95rem; }
+    .konf-masse h2 { font-size: 1.15rem; margin-bottom: 8px; }
+    .konf-masse .leise { display: block; }
+  }
 }
