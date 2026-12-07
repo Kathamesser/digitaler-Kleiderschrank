@@ -185,6 +185,8 @@ Gute Zusammenarbeit! 🤝
 
 ## Log (neueste Einträge oben)
 
+- **07.12.2026 · Katha/Claude(Laptop.Code):** Auf Kathas Wunsch `backend/tests/test_outfits.py` einfach verständlich kommentiert (Einleitung mit Fixture/assert/Statuscodes, Docstring je Test, Fixture und Ersatzfunktion, Kommentare an den Prüfungen). Code unverändert, die 13 Tests sind grün.
+
 - **07.12.2026 · Katha/Claude(Laptop.Code):** Auf Kathas Wunsch `backend/tests/test_seiten.py` einfach verständlich kommentiert (Einleitung oben, Docstring je Test und Hilfsfunktion, Kommentare an den Prüfungen). Code unverändert, die 5 Tests sind grün.
 
 - **01.12.2026 · Christian/Claude(Laptop.Code):** Auf Christians Wunsch Regler im Avatar-Konfigurator **neu einsortiert**: Erklärtexte in allen aufklappbaren Bereichen entfernt; Oberarmumfang, Oberarmlänge, Unterarmlänge, Handgelenkumfang, Oberschenkel-, Knie-, Waden-, Knöchelumfang und Beinlänge stehen jetzt unter „Arme, Beine, Füße“ (geordnet Arme, Beine, Fuß, gemischt mit Oberarme/Oberschenkel/Unterschenkel), unter „Maße“ bleibt der Rumpf. Nur Anzeige: fachlich bleiben es Maße (Schloss-Besitzer, Figurtyp), dafür trennt `regler.js` jetzt `FACHLICH` und `GRUPPEN`. Geprüft mit headless Chromium (Reihenfolge, keine Erklärtexte, Wade gesperrt + Unterschenkel 80 → Wadenumfang gleicht aus). Doku: `AVATAR-REGLER.md` 3.4, Editor-README.
