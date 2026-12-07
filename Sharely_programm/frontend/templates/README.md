@@ -21,9 +21,10 @@ HTML-Seiten ohne Framework im Design der Desktop-Mockups (`docs/mockups/desktop/
 | `nachrichten.html` | Nachrichten | Beispieldaten: Leih- und Geschenkanfragen annehmen/ablehnen, Neuigkeiten mit „Neu“, „Mehr lesen“ und „Alle gelesen“ |
 | `verliehen.html` | Freunde-Leih Verleihansicht, Leih-Detailansicht | Beispieldaten (für alle Freunde statt für einen); Klick auf einen Eintrag öffnet die Leihdetails, „überfällig“ wird aus dem Rückgabedatum berechnet |
 | `avatar-konfigurator.html` | kein Mockup | Avatar mit Schiebereglern einstellen (3D, Three.js), cm-Maße live am Avatar; Entwurf nur im Browser, bis das Modul figuren steht. Erreichbar über die Avatar-Kachel im Hauptmenü, „Mein Avatar“ im Profil und das Zahnrad am Avatar in `outfits.html`. Details: `../src/avatar-editor/README.md` |
-| `profil.html` | Mein Profil | Profilbild live: hochladen, mit der Kamera aufnehmen, entfernen; Name und „Mitglied seit“ live; „Nutzer wechseln“ meldet ab |
+| `profil.html` | Mein Profil | Profilbild live: hochladen, mit der Kamera aufnehmen, entfernen; Name und „Mitglied seit“ live; „Nutzer wechseln“ meldet ab; Zeile „Impressum“ |
+| `impressum.html` | kein Mockup | Impressum (§ 5 DDG, § 18 Abs. 2 MStV) im Aufbau der Passwort-Seiten, ohne Backend. Gelb markierte Platzhalter (Namen, Anschrift, Kontakt, Projekt, Bildnachweise) vor dem Online-Stellen ersetzen. Verlinkt unter dem Anmeldeformular und im Profil (`?von=profil` → Zurück-Link führt ins Profil) |
 
-**Anmeldung (seit 27.10.2026):** Alle Seiten mit Kopfzeile laden über `seitenkopf()` den angemeldeten Nutzer (`ich()` in `gemeinsam.js`) und zeigen dessen Namen. Ohne Anmeldung leitet `api()` zu `index.html` weiter. Knöpfe und Links mit `data-abmelden` melden ab (Hauptmenü „Abmelden“, Profil „Nutzer wechseln“). Ohne Anmeldung erreichbar sind nur `index.html` und die beiden Passwort-Seiten.
+**Anmeldung (seit 27.10.2026):** Alle Seiten mit Kopfzeile laden über `seitenkopf()` den angemeldeten Nutzer (`ich()` in `gemeinsam.js`) und zeigen dessen Namen. Ohne Anmeldung leitet `api()` zu `index.html` weiter. Knöpfe und Links mit `data-abmelden` melden ab (Hauptmenü „Abmelden“, Profil „Nutzer wechseln“). Ohne Anmeldung erreichbar sind nur `index.html`, die beiden Passwort-Seiten und `impressum.html` (muss gesetzlich ohne Login erreichbar sein).
 
 Seit 27.10.2026 hat jedes Desktop-Mockup eine Seite oder ein Fenster. Fenster (Mockups „Overlay“/„Fenster“) sind `<dialog>`-Elemente in der Seite, aus der sie geöffnet werden. Noch nicht angelegt: Angebote (kein Mockup, laut ERM „kommen später“).
 

@@ -1,0 +1,81 @@
+<!doctype html>
+<!-- Impressum (§ 5 DDG, § 18 Abs. 2 MStV wegen der News). Kein Mockup; Aufbau wie die Passwort-Seiten,
+     weil das Impressum ohne Anmeldung erreichbar sein muss. Verlinkt von index.html (Fuß unter dem Formular)
+     und profil.html (Zeile „Impressum“). Gelb markierte Stellen sind Platzhalter: vor dem Online-Stellen ersetzen. -->
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sharely – Impressum</title>
+  <link rel="stylesheet" href="../static/css/stil.css?v=26">
+  <script src="../static/js/gemeinsam.js?v=5"></script>
+</head>
+<body>
+<main class="anmelde-seite">
+  <section class="anmelde-bild" aria-hidden="true">
+    <div class="marke-klein">
+      <span class="logo-kachel"><img src="../../assets/branding/sharely-logo.png" alt=""></span>
+      <span><span class="wortmarke">SHARELY</span><small>style and share</small></span>
+    </div>
+    <h1>Dein Kleiderschrank. Mit Freunden geteilt.</h1>
+    <span class="deko streifen"></span>
+    <span class="deko karo"></span>
+    <span class="deko punkte"></span>
+  </section>
+
+  <section class="anmelde-formular">
+    <div class="anmelde-spalte">
+      <a class="zurueck-link" id="zurueck" href="index.html"><span data-symbol="zurueck"></span> <span id="zurueck-text">Zur Anmeldung</span></a>
+      <article class="anmelde-karte rechtstext">
+        <h2 class="kleiner">Impressum</h2>
+
+        <h3>Angaben gemäß § 5 DDG</h3>
+        <address>
+          <span class="platzhalter">[Vorname Nachname]</span><br>
+          <span class="platzhalter">[Vorname Nachname]</span><br>
+          <span class="platzhalter">[Vorname Nachname]</span><br>
+          <span class="platzhalter">[Straße Hausnummer]</span><br>
+          <span class="platzhalter">[PLZ Ort]</span>
+        </address>
+
+        <h3>Kontakt</h3>
+        <p>
+          E-Mail: <span class="platzhalter">[kontakt@beispiel.de]</span><br>
+          Telefon: <span class="platzhalter">[Telefonnummer oder zweiter Kontaktweg, z. B. Kontaktformular]</span>
+        </p>
+
+        <h3>Verantwortlich für den Inhalt nach § 18 Abs. 2 MStV</h3>
+        <p>
+          <span class="platzhalter">[Vorname Nachname]</span><br>
+          Anschrift wie oben
+        </p>
+
+        <h3>Über dieses Projekt</h3>
+        <p>
+          Sharely ist ein nicht-kommerzielles Abschlussprojekt im Rahmen
+          <span class="platzhalter">[der Ausbildung / des Studiengangs … an der … Schule]</span>.
+          Die App wird zu Lern- und Prüfungszwecken betrieben.
+        </p>
+
+        <h3>Bildnachweise und verwendete Software</h3>
+        <p>
+          Logo: <span class="platzhalter">[Urheber / eigene Gestaltung]</span><br>
+          3D-Basismodell des Avatars: <span class="platzhalter">[MakeHuman, Lizenz …]</span><br>
+          3D-Darstellung: <span class="platzhalter">[Three.js, Lizenz …]</span><br>
+          Schriften: <span class="platzhalter">[DM Sans, Fraunces über Google Fonts, Lizenz …]</span>
+        </p>
+      </article>
+    </div>
+  </section>
+</main>
+
+<script>
+  // So funktioniert diese Seite: reiner Text, ohne Backend und ohne Anmeldung.
+  // Der Zurück-Link führt zur Anmeldung; kommt man aus dem Profil (impressum.html?von=profil), zurück ins Profil.
+  if (new URLSearchParams(location.search).get("von") === "profil") {
+    document.getElementById("zurueck").href = "profil.html";
+    document.getElementById("zurueck-text").textContent = "Zurück zum Profil";
+  }
+</script>
+</body>
+</html>

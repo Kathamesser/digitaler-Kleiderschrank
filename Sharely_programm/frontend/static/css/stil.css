@@ -467,6 +467,15 @@ textarea { resize: vertical; min-height: 90px; }
 .anmelde-karte .knopf { margin-top: 34px; font-size: 1.15rem; padding: 18px; }
 .anmelde-karte .link-zeile { text-align: center; margin-top: 30px; font-size: 1.05rem; color: var(--text-leise); }
 .vergessen { display: block; text-align: right; margin-top: 16px; font-size: .95rem; }
+/* Kleiner Fuß unter dem Anmeldeformular: Impressum muss ohne Login erreichbar sein (§ 5 DDG) */
+.rechtliches { text-align: center; margin-top: 28px; font-size: .9rem; color: var(--text-leise); }
+.rechtliches a { color: inherit; text-underline-offset: 3px; }
+
+/* Impressum (impressum.html): Abschnitte mit kleiner Überschrift */
+.rechtstext h3 { font-size: 1.1rem; margin: 26px 0 6px; }
+.rechtstext p, .rechtstext address { font-style: normal; line-height: 1.55; margin: 0; }
+/* Noch auszufüllende Angaben: gelb hinterlegt, damit keiner beim Online-Stellen übersehen wird */
+.rechtstext .platzhalter { background: #fdf0c8; border-radius: 4px; padding: 0 4px; }
 
 /* Tablet (Mockups „Tablet · Anmeldung“ u. a.): Slogan-Bereich oben, Formular-Karte darunter, ragt in ihn hinein.
    Die Kreise bekommen feste px-Größen, weil vh auf hochkant gehaltenen Geräten viel zu groß wird. */
