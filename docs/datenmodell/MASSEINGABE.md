@@ -211,17 +211,22 @@ masse: [{ messpunkt, wert_cm, herkunft: "groesse" | "hochgerechnet" | "gemessen"
 
 **Atlas:** Erst wenn der Code auf `main` ist, einmal `python -m app.datenbank_einrichten --stammdaten` gegen Atlas laufen lassen (setzt die neuen Prüfregeln und schreibt `messpunkte` und `eingabe` in die Kleidungsarten). Vorher nicht, sonst passen Atlas und der Code der anderen nicht zusammen.
 
+### Gebaut (08.12.2026)
+
+1. **Maße aus der Größe berechnen:** `app/module/kleidung/masse_berechnen.py`, aufgerufen beim Speichern im Service. Tabellenwerte bekommen `herkunft: groesse`, hochgerechnete `hochgerechnet`, eigene Werte unter „Genaue Maße“ `gemessen` und überschreiben. Was das Frontend als `masse` schickt, gilt immer als gemessen; die übrigen Werte rechnet der Server bei jedem Speichern neu. Hochgerechnet wird von der Standardfigur (`wertelisten.STANDARDFIGUR_DAMEN/HERREN`): Umfänge mal Verhältnis der Brustweite, Schulterbreite mal Wurzel daraus, Längen unverändert.
+2. **Endpunkt `GET /api/kleidung/eingabe`** (ohne Anmeldung): liefert je Kleidungsart Größensysteme, Abteilung, Eigenschaften mit Werten und Vorauswahl, Zahlenfelder mit Bereich und die Felder für „Genaue Maße“ (Name, Hinweis, ob Umfang). Dazu Buchstaben, Zahlengrößen je Abteilung, Kragenweiten, BH-Cups, Bereiche und Standardlängen. Die Seite baut ihre Fragen nur daraus.
+3. **Seite `kleidung-hochladen.html`:** Nach Wahl der Kleidungsart erscheinen Größe (System, Abteilung vom Avatar vorausgewählt, Eingabe), die Pflichtangaben als Knöpfe und eingeklappt „Weitere Angaben“ und „Genaue Maße“. Umfänge trägt man flach gemessen ein, die Seite verdoppelt sie. Bereiche werden am Feld geprüft, falsche Werte rot markiert. Beim Bearbeiten werden Größe, Eigenschaften und gemessene Werte wieder eingesetzt. Accessoires haben keine Maßeingabe.
+
 ### Noch zu bauen
 
-1. **Maße aus der Größe berechnen** (beim Speichern im Service): Tabellenwerte als `groesse`, hochgerechnete als `hochgerechnet`, eigene Werte unter „Genaue Maße“ überschreiben.
-2. **Höhenpunkte am Avatar** (Abschnitt 3): ein neuer Punkt (Gesäßfalte), drei vorhandene Punkte als Höhe, Rumpflänge berechnet. Danach `messpunkte.json` und `MESSPUNKTE` ergänzen.
-3. **Seite `kleidung-hochladen.html`:** Fragen je Kleidungsart (am besten aus `kleidungsarten.eingabe` über einen Endpunkt), Vorauswahl, eingeklappte Optionen, Bereichsprüfung am Feld.
-4. **Passform-Modul:** Prüfpunkte aus Abschnitt 5 als Tabelle im Code, Körper-gegen-Körper-Vergleich für Werte aus der Größe, Zugaben für gemessene Werte.
+1. **Höhenpunkte am Avatar** (Abschnitt 3): ein neuer Punkt (Gesäßfalte), drei vorhandene Punkte als Höhe, Rumpflänge berechnet. Danach `messpunkte.json` und `MESSPUNKTE` ergänzen.
+2. **Passform-Modul:** Prüfpunkte aus Abschnitt 5 als Tabelle im Code, Körper-gegen-Körper-Vergleich für Werte aus der Größe, Zugaben für gemessene Werte.
+3. Detailseite `kleidungsstueck.html` könnte die Größe und die Herkunft der Maße anzeigen.
 
 ## 8. Abstimmung im Team
 
 - **ERM-Entscheidung 6 (Manuel, 20.10.2026)** sagte: Größentabelle und Größeneintrag entfallen. Das Team hat die Überarbeitung am 08.12.2026 freigegeben: Die Größe kommt als Eingabehilfe zurück, gespeichert und verglichen werden weiter die cm an den Messpunkten (`ERM-SHARELY.md` Abschnitt 5, Punkt 6).
 - `wertelisten.MESSPUNKTE_JE_KLEIDUNGSART` hat seit 08.12.2026 `richtung` statt `pflicht` (Abschnitt 5 und 7).
-- Modul `kleidung` und die Hochladen-Seite sind Kathas Bereich → abstimmen, wer die Seite baut.
+- Modul `kleidung` und die Hochladen-Seite sind Kathas Bereich; die Maßeingabe hat Christian/Claude am 08.12.2026 gebaut (Freigabe Christian).
 
 Quellen: [Otto Größentabelle Herren](https://www.otto.de/service/guidance/modeberatung/groessentabellen_herren/), [Otto Größentabelle Damen](https://www.otto.de/service/guidance/modeberatung/groessentabellen_damen/), Zugaben und Pariser Stich siehe `docs/datenmodell/ZUGABEN.md`.

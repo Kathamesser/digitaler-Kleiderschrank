@@ -13,6 +13,7 @@ import pytest
 from bson import ObjectId
 from fastapi.testclient import TestClient
 
+from app.core import wertelisten as wl
 from app.core.config import get_settings
 from app.core.sicherheit import TEST_NUTZER_ID
 from app.main import app
@@ -124,10 +125,12 @@ def test_alle_eigenschaften(client):
     assert k["kaufdatum"] == "2025-11-02"
     assert k["status"] == "wunsch"
     assert k["kategorie_ids"] == [kategorie]
-    assert k["masse"] == [
-        {"messpunkt": "bust-circ", "wert_cm": 104.0, "herkunft": "gemessen"},
-        {"messpunkt": "upperarm-circ", "wert_cm": 34.0, "herkunft": "gemessen"},
-    ]
+    masse = {m["messpunkt"]: m for m in k["masse"]}
+    # selbst gemessen gewinnt, der Rest kommt aus der Größe (Unisex L = Herren 52/54)
+    assert masse["bust-circ"] == {"messpunkt": "bust-circ", "wert_cm": 104.0, "herkunft": "gemessen"}
+    assert masse["upperarm-circ"] == {"messpunkt": "upperarm-circ", "wert_cm": 34.0, "herkunft": "gemessen"}
+    assert masse["waist-circ"] == {"messpunkt": "waist-circ", "wert_cm": 105.5, "herkunft": "groesse"}  # oversize: wie Brust
+    assert masse["hips-circ"]["herkunft"] == "groesse" and masse["armlaenge"]["herkunft"] == "hochgerechnet"
     assert k["groesse"] == {"abteilung": "unisex", "system": "buchstabe", "wert": "L"}
     assert k["eigenschaften"]["schnitt"] == "oversize" and k["eigenschaften"]["laenge"] == "lang"
     assert k["eigenschaften"]["aermel"] == "lang"  # Vorauswahl der Kleidungsart
@@ -271,6 +274,26 @@ def test_altes_teil_ohne_neue_felder_bleibt_lesbar():
                                erstellt_am=datetime.now(timezone.utc),
                                masse=[{"messpunkt": "napetowaist-dist", "wert_cm": 40}])
     assert k.masse[0].herkunft.value == "gemessen" and k.groesse is None
+
+
+def test_eingabe_fuer_die_seite(client):
+    """GET /api/kleidung/eingabe: Fragen je Kleidungsart, ohne Anmeldung."""
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+
+    antwort = TestClient(app).get("/api/kleidung/eingabe")
+    assert antwort.status_code == 200
+    e = antwort.json()
+    assert set(e["kleidungsarten"]) == set(wl.KLEIDUNGSARTEN)
+    hosen = e["kleidungsarten"]["hosen"]
+    assert hosen["groessen_systeme"] == ["buchstabe", "zahl", "wl"]
+    schnitt = next(f for f in hosen["eigenschaften"] if f["name"] == "schnitt")
+    assert schnitt["vorauswahl"] == "gerade" and schnitt["pflicht"] is True
+    assert {"wert": "skinny", "text": "skinny"} in schnitt["werte"]
+    assert next(f for f in hosen["massfelder"] if f["messpunkt"] == "waist-circ")["name"] == "Bundweite"
+    assert e["kleidungsarten"]["accessoires"]["massfelder"] == []
+    assert e["bereiche"]["w"] == [22, 48]
 
 
 def test_messpunkte_wie_in_der_glb():

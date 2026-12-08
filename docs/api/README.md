@@ -33,6 +33,7 @@ Alle Endpunkte liegen unter `/api/<modul>`, z. B. `/api/kleidung`, `/api/outfits
 |---|---|---|---|
 | POST | `/api/kleidung` | Kleidungsstück mit Foto anlegen (multipart). Pflicht: `bild`, `kleidungsart`. Optional: `name`, `favorit`, `privat` (true/false, Standard false), `farbe`, `material`, `saison`, `preis` (Euro), `kaufdatum` (JJJJ-MM-TT), `status`, `kategorie_ids`, `masse`, `groesse`, `eigenschaften`. Werte siehe unten | 8 |
 | GET | `/api/kleidung` | Alle Kleidungsstücke des Nutzers, neueste zuerst | 1 (Grundform) |
+| GET | `/api/kleidung/eingabe` | Fragen der Maßeingabe je Kleidungsart (Größensysteme, Eigenschaften mit Vorauswahl, Zahlenbereiche, Felder für genaue Maße, Größentabellen-Schlüssel). Ohne Anmeldung. Aus `masse` macht der Server beim Speichern immer `herkunft: gemessen` und berechnet die übrigen Messpunkte aus `groesse` + `eigenschaften` (`docs/datenmodell/MASSEINGABE.md`) | Maßeingabe, 08.12.2026 |
 | GET | `/api/kleidung/{id}` | Ein Kleidungsstück | 1 |
 | GET | `/api/kleidung/{id}/bild` | Bild eines Kleidungsstücks; die Adresse aus `bild_url` enthält `?v=…`, das sich mit jedem neuen Foto ändert | 8 |
 | DELETE | `/api/kleidung/{id}` | Kleidungsstück samt Foto löschen. 204 = gelöscht, 404 bei fremden/unbekannten Teilen, 409, solange das Teil verliehen ist oder an einem Leihvorgang hängt | Wunsch Katha, 24.11.2026 |

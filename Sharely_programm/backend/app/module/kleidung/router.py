@@ -13,6 +13,7 @@ Adressen in dieser Datei (alle mit /api/kleidung davor):
 - PATCH  "/{id}/favorit"    nur das Herz (Favorit) umschalten
 - DELETE "/{id}"            Kleidungsstück samt Foto löschen
 - GET    ""                 alle eigenen Kleidungsstücke
+- GET    "/eingabe"         was beim Anlegen je Kleidungsart gefragt wird
 - GET    "/{id}"            ein Kleidungsstück
 - GET    "/{id}/bild"       das Foto dazu
 POST = anlegen, PUT = komplett ersetzen, PATCH = einen Teil ändern, GET = abrufen, DELETE = löschen.
@@ -46,6 +47,14 @@ router = APIRouter(prefix="/kleidung", tags=["kleidung"])
 
 # „Nutzer“ = nur für Angemeldete; liefert die ID des angemeldeten Nutzers (siehe core/sicherheit.py)
 Nutzer = Annotated[str, Depends(aktueller_nutzer)]
+
+
+@router.get("/eingabe")
+def eingabe_je_kleidungsart() -> dict:
+    """Was beim Anlegen je Kleidungsart gefragt wird (Größen-Schreibweisen, Eigenschaften mit
+    Vorauswahl, gültige Bereiche, Maßfelder). Feste Listen, deshalb ohne Anmeldung.
+    Steht vor „/{id}“, damit „eingabe“ nicht als Kennung gelesen wird."""
+    return service.eingabe()
 
 
 def angaben_aus_formular(

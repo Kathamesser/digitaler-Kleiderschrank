@@ -1,6 +1,7 @@
 <!doctype html>
 <!-- Mockup „Desktop · Kleidungsstück hinzufügen (Overlay)“, User Story 8. Speichert über POST /api/kleidung.
      Felder nach Manuels ERM vom 20.10.2026 (docs/datenmodell/ERM-SHARELY.md).
+     Größe und Eigenschaften je Kleidungsart seit 08.12.2026 (docs/datenmodell/MASSEINGABE.md).
      Mit ?id=… dieselbe Seite zum Bearbeiten (Wunsch Katha, 24.11.2026): Felder vorausgefüllt, Foto freiwillig,
      speichert über PUT /api/kleidung/{id}. -->
 <html lang="de">
@@ -8,7 +9,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sharely – Kleidungsstück hinzufügen</title>
-  <link rel="stylesheet" href="../static/css/stil.css?v=28">
+  <link rel="stylesheet" href="../static/css/stil.css?v=29">
   <script src="../static/js/gemeinsam.js?v=7"></script>
   <script src="../static/js/beispieldaten.js?v=2"></script>
 </head>
@@ -56,13 +57,24 @@
         <div class="pillen pillen-kasten" id="kategorien" title="Kommt mit dem Modul Kategorien"></div>
         <p class="leise" style="margin: 8px 0 0">Kategorien kommen mit dem eigenen Modul, bis dahin nur zur Ansicht.</p>
 
-        <details class="aufklapper">
-          <summary><span data-symbol="lineal"></span> Maße <span class="pfeil" data-symbol="unten"></span></summary>
-          <div class="aufklapper-inhalt">
-            <p class="leise" style="margin-top: 0">In cm, gemessen wie am Avatar. Nur ausfüllen, was zum Teil passt.</p>
-            <div class="masse-raster" id="masse"></div>
-          </div>
-        </details>
+        <!-- Maßeingabe (08.12.2026, docs/datenmodell/MASSEINGABE.md): Fragen je Kleidungsart, kommen von
+             GET /api/kleidung/eingabe. Felder heißen „m-…“, damit sie nicht als normale Formularfelder mitgehen. -->
+        <section id="masseingabe" hidden>
+          <span class="titel">Größe <small>Wie auf dem Etikett. Daraus berechnet die App die Maße für die Passform.</small></span>
+          <div id="mass-pflicht"></div>
+          <details class="aufklapper" id="weitere-angaben">
+            <summary><span data-symbol="filter"></span> Weitere Angaben <span class="pfeil" data-symbol="unten"></span></summary>
+            <div class="aufklapper-inhalt" id="mass-optional"></div>
+          </details>
+          <details class="aufklapper" id="genaue-masse">
+            <summary><span data-symbol="lineal"></span> Genaue Maße <span class="pfeil" data-symbol="unten"></span></summary>
+            <div class="aufklapper-inhalt">
+              <p class="leise" style="margin-top: 0">Nur wenn du nachgemessen hast, in cm. Weiten flach liegend quer messen, die App verdoppelt sie. Eingetragene Werte ersetzen die aus der Größe.</p>
+              <p class="hinweis" id="alte-masse" hidden></p>
+              <div class="masse-raster" id="masse"></div>
+            </div>
+          </details>
+        </section>
 
         <div class="zeile saison-material">
           <div><span class="titel">Saison</span><div class="pillen" id="saisons"></div></div>
@@ -97,7 +109,8 @@
 
 <script>
   // So funktioniert diese Seite (Kleidungsstück hinzufügen oder bearbeiten):
-  // 1. Das Formular wird mit allen Auswahlmöglichkeiten gefüllt (Farben, Kleidungsarten, Status, Maße).
+  // 1. Das Formular wird mit allen Auswahlmöglichkeiten gefüllt (Farben, Kleidungsarten, Status).
+  //    Wählt man eine Kleidungsart, erscheinen darunter die Fragen zur Größe (Maßeingabe, siehe unten).
   // 2. Ohne ?id=… in der Adresse ist es ein neues Teil; mit ?id=… wird das Teil geladen und das
   //    Formular damit vorausgefüllt (Bearbeiten).
   // 3. Ein Foto kommt über Kamera, Galerie oder Hineinziehen; es erscheint sofort als Vorschau.
@@ -122,15 +135,6 @@
   document.querySelector('[name="status"][value="im_schrank"]').checked = true;
   document.querySelector('[name="status"][value="verliehen"]').disabled = true;
 
-  // Für jeden der 24 Messpunkte ein Zahlenfeld in cm (Bereich „Maße“ zum Aufklappen)
-  for (const [schluessel, text] of Object.entries(MESSPUNKTE)) {
-    const label = document.createElement("label");
-    label.innerHTML = '<span></span><input type="number" min="0.1" max="300" step="0.1" inputmode="decimal" placeholder="cm">';
-    label.querySelector("span").textContent = text;
-    label.querySelector("input").dataset.messpunkt = schluessel;
-    document.getElementById("masse").append(label);
-  }
-
   // Farbe und Material: Kästchen statt Radio, damit sie sich wieder abwählen lassen; höchstens eins aktiv.
   // Ganzjährig schließt die einzelnen Saisons aus (so prüft es auch das Backend).
   for (const [box, name] of [["farben", "farbe"], ["materialien", "material"]]) {
@@ -147,6 +151,319 @@
   };
 
   document.getElementById("kaufdatum").max = new Date().toISOString().slice(0, 10);
+
+  // ---------- Maßeingabe: Größe und Eigenschaften je Kleidungsart (08.12.2026) ----------
+  // Was je Kleidungsart gefragt wird, kommt vom Backend (GET /api/kleidung/eingabe, aus wertelisten.py).
+  // Der Nutzer gibt die Größe vom Etikett an (S/M/L, Zahl, W/L …) und wenige Eigenschaften
+  // (Schnitt, Ärmel …, alles vorausgewählt); das Backend berechnet daraus die Maße.
+  // Beschreibung: docs/datenmodell/MASSEINGABE.md.
+
+  let EINGABE = null;
+  const eingabeGeladen = holeJson("/kleidung/eingabe").then((e) => { EINGABE = e; });
+  const massBereich = document.getElementById("masseingabe");
+  let massArt = null; // Kleidungsart, für die die Fragen gerade angezeigt werden
+
+  // Abteilung nach dem Avatar vorauswählen: Geschlecht aus dem Entwurf im Browser
+  // (localStorage, solange es das Backend-Modul figuren noch nicht gibt). Neutral oder kein Avatar: Unisex.
+  function abteilungVomAvatar() {
+    try {
+      const g = JSON.parse(localStorage.getItem("sharely.avatar.entwurf"))?.regler?.geschlecht ?? 0;
+      return g < 0 ? "damen" : g > 0 ? "herren" : "unisex";
+    } catch {
+      return "unisex";
+    }
+  }
+
+  // Kleine Bausteine: Überschrift, Pillen-Reihe, Zahlenfeld
+  function titelZeile(text, klein) {
+    const t = document.createElement("span");
+    t.className = "titel";
+    t.textContent = text;
+    if (klein) { const s = document.createElement("small"); s.textContent = klein; t.append(s); }
+    return t;
+  }
+
+  // typ "radio": genau eins; "einzeln": Kästchen, höchstens eins (lässt sich wieder abwählen)
+  function pillenReihe(name, werte, gewaehlt, typ = "radio") {
+    const box = document.createElement("div");
+    box.className = "pillen mass-pillen";
+    for (const { wert, text } of werte) {
+      const label = document.createElement("label");
+      const eingabe = Object.assign(document.createElement("input"), {
+        type: typ === "radio" ? "radio" : "checkbox", name, value: wert, checked: String(wert) === String(gewaehlt),
+      });
+      if (typ === "einzeln") {
+        eingabe.onchange = () => { for (const f of box.querySelectorAll("input")) if (f !== eingabe) f.checked = false; };
+      }
+      const span = document.createElement("span");
+      span.textContent = text;
+      label.append(eingabe, span);
+      box.append(label);
+    }
+    return box;
+  }
+
+  function zahlFeld(name, { von, bis, schritt = 1, wert = "", text, platzhalter = "" }) {
+    const label = document.createElement("label");
+    label.className = "mass-feld";
+    label.innerHTML = '<span></span><input type="number" inputmode="decimal">';
+    label.querySelector("span").textContent = text;
+    Object.assign(label.querySelector("input"), { name, min: von, max: bis, step: schritt, value: wert ?? "", placeholder: platzhalter });
+    label.querySelector("input").dataset.text = text;
+    return label;
+  }
+
+  function auswahlFeld(name, werte, gewaehlt, text) {
+    const label = document.createElement("label");
+    label.className = "mass-feld";
+    label.innerHTML = "<span></span><select></select>";
+    label.querySelector("span").textContent = text;
+    const select = label.querySelector("select");
+    select.name = name;
+    select.append(new Option("–", ""));
+    for (const w of werte) select.append(new Option(w.text ?? w, w.wert ?? w, false, String(w.wert ?? w) === String(gewaehlt)));
+    return label;
+  }
+
+  const gewaehlt = (name) => massBereich.querySelector(`[name="${name}"]:checked`)?.value ?? null;
+  const feldWert = (name) => massBereich.querySelector(`[name="${name}"]`)?.value ?? "";
+
+  // Die erlaubten Größen-Schreibweisen (bei Unterwäsche hängen sie an der Art: BH, Slip …)
+  function systemeFuer(art) {
+    if (art === "unterwaesche") return EINGABE.groessen_systeme_je_unterart[gewaehlt("m-unterart") || "slip"];
+    return EINGABE.kleidungsarten[art].groessen_systeme;
+  }
+
+  // Der Größen-Block: Abteilung (falls nötig), Schreibweise (falls mehrere) und die Eingabe dazu
+  function groesseBauen(art, vorher) {
+    const box = document.getElementById("mass-groesse");
+    box.replaceChildren();
+    const info = EINGABE.kleidungsarten[art];
+    const systeme = systemeFuer(art);
+    const system = systeme.includes(vorher.system) ? vorher.system : systeme[0];
+    const mitAbteilung = EINGABE.systeme_mit_abteilung.includes(system);
+    const abteilung = vorher.abteilung || (info.abteilung === "avatar" ? abteilungVomAvatar() : info.abteilung) || "unisex";
+
+    if (systeme.length > 1) {
+      box.append(pillenReihe("m-system", systeme.map((s) => ({ wert: s, text: EINGABE.groessen_systeme[s] })), system));
+    }
+    if (mitAbteilung) {
+      const reihe = pillenReihe("m-abteilung", Object.entries(EINGABE.abteilungen).map(([wert, text]) => ({ wert, text })), abteilung);
+      reihe.classList.add("mass-abteilung");
+      box.append(reihe);
+    }
+    const w = system === vorher.system ? vorher.wert : null; // gespeicherter Wert nur bei gleicher Schreibweise
+    const zeile = document.createElement("div");
+    zeile.className = "mass-groesse-zeile";
+    const b = EINGABE.bereiche;
+    if (system === "buchstabe") {
+      zeile.append(pillenReihe("m-buchstabe", EINGABE.buchstaben.map((x) => ({ wert: x, text: x })), w, "einzeln"));
+    } else if (system === "zahl") {
+      const liste = EINGABE.zahlen[abteilung === "damen" ? "damen" : "herren"];
+      zeile.append(auswahlFeld("m-zahl", liste, w, "Größe"));
+    } else if (system === "wl") {
+      zeile.append(zahlFeld("m-w", { von: b.w[0], bis: b.w[1], wert: w?.w, text: "W (Weite)", platzhalter: "z. B. 32" }),
+                   zahlFeld("m-l", { von: b.l[0], bis: b.l[1], wert: w?.l, text: "L (Länge)", platzhalter: "z. B. 32" }));
+    } else if (system === "kragenweite") {
+      zeile.append(auswahlFeld("m-kragenweite", EINGABE.kragenweiten, w, "Kragenweite"));
+    } else if (system === "bh") {
+      const baender = [];
+      for (let x = b.bh_band[0]; x <= b.bh_band[1]; x += 5) baender.push(x);
+      zeile.append(auswahlFeld("m-band", baender, w?.band, "Unterbrustband"), auswahlFeld("m-cup", EINGABE.bh_cups, w?.cup, "Cup"));
+    } else if (system === "socken") {
+      zeile.append(zahlFeld("m-von", { von: b.socken[0], bis: b.socken[1], wert: w?.von, text: "von", platzhalter: "39" }),
+                   zahlFeld("m-bis", { von: b.socken[0], bis: b.socken[1], wert: w?.bis, text: "bis", platzhalter: "42" }));
+    } else if (system === "eu") {
+      zeile.append(zahlFeld("m-eu", { von: b.eu[0], bis: b.eu[1], schritt: 0.5, wert: w, text: "EU-Größe", platzhalter: "z. B. 39" }));
+    } else if (system === "innenlaenge") {
+      zeile.append(zahlFeld("m-innenlaenge", { von: b.innenlaenge[0], bis: b.innenlaenge[1], schritt: 0.1, wert: w, text: "Innenlänge in cm" }));
+    }
+    box.append(zeile);
+    // Schreibweise oder Abteilung gewechselt: Block neu bauen (Zahlengrößen hängen an der Abteilung)
+    box.onchange = (e) => {
+      if (e.target.name === "m-system" || (e.target.name === "m-abteilung" && system === "zahl")) {
+        groesseBauen(art, { system: gewaehlt("m-system") || system, abteilung: gewaehlt("m-abteilung") });
+      }
+    };
+  }
+
+  // Eine Eigenschaft als Pillen-Reihe mit Überschrift (alles vorausgewählt)
+  function eigenschaftBauen(f, wert) {
+    const wrap = document.createElement("div");
+    wrap.className = "mass-eigenschaft";
+    wrap.dataset.eigenschaft = f.name;
+    wrap.append(titelZeile(EINGABE.eigenschaft_titel[f.name] || f.name),
+                pillenReihe(`m-${f.name}`, f.werte, f.werte.some((w) => w.wert === wert) ? wert : f.vorauswahl));
+    return wrap;
+  }
+
+  // Nur bei bestimmten Angaben sichtbar: Schaft nur bei Stiefeln
+  function sichtbarkeitAnpassen() {
+    const stiefel = gewaehlt("m-schuhart") === "stiefel";
+    for (const el of massBereich.querySelectorAll('[data-eigenschaft="schaftweite"], [data-eigenschaft="schaftweite_cm"]')) el.hidden = !stiefel;
+    // Länge in cm: Standardwert der gewählten Stufe als Platzhalter (Rock und Kleid)
+    const laengeCm = massBereich.querySelector('[name="m-laenge_cm"]');
+    const standard = EINGABE.standard_laenge[massArt]?.[gewaehlt("m-laenge")];
+    if (laengeCm && standard) laengeCm.placeholder = `Standard ${standard} cm`;
+  }
+
+  // Alle Fragen für eine Kleidungsart aufbauen. vorher: gespeicherte Angaben (Bearbeiten) oder die
+  // bisherigen Eingaben beim Wechsel der Kleidungsart (Abteilung und Größe bleiben, wenn möglich).
+  function masseingabeAnzeigen(art, vorher = {}) {
+    if (!EINGABE) return eingabeGeladen.then(() => masseingabeAnzeigen(art, vorher));
+    massArt = art;
+    const info = EINGABE.kleidungsarten[art];
+    const ohneFragen = !info.groessen_systeme.length && !info.eigenschaften.length;
+    massBereich.hidden = ohneFragen;
+    const pflicht = document.getElementById("mass-pflicht");
+    const optional = document.getElementById("mass-optional");
+    const raster = document.getElementById("masse");
+    pflicht.replaceChildren();
+    optional.replaceChildren();
+    raster.replaceChildren();
+    if (ohneFragen) return;
+    const e = vorher.eigenschaften || {};
+
+    // Bei Unterwäsche zuerst die Art (BH, Slip …), weil davon die Größen-Schreibweise abhängt
+    const unterart = info.eigenschaften.find((f) => f.name === "unterart");
+    if (unterart) {
+      const zeile = eigenschaftBauen(unterart, e.unterart);
+      zeile.onchange = () => groesseBauen(art, {});
+      pflicht.append(zeile);
+    }
+    const groesse = document.createElement("div");
+    groesse.id = "mass-groesse";
+    pflicht.append(groesse);
+    groesseBauen(art, vorher.groesse || {});
+
+    for (const f of info.eigenschaften) {
+      if (f.name === "unterart") continue;
+      (f.pflicht ? pflicht : optional).append(eigenschaftBauen(f, e[f.name]));
+    }
+    // Zahlen-Angaben (Länge in cm, Schaftweite in cm …) unter „Weitere Angaben“
+    for (const [name, z] of Object.entries(info.zahlen)) {
+      const wrap = document.createElement("div");
+      wrap.className = "mass-eigenschaft";
+      wrap.dataset.eigenschaft = name;
+      wrap.append(zahlFeld(`m-${name}`, { von: z.von, bis: z.bis, schritt: 0.1, wert: e[name], text: `${z.name} (${z.von}–${z.bis})` }));
+      optional.append(wrap);
+    }
+    // Dehnbar als Schalter (bei Unterwäsche nicht gefragt, die ist immer dehnbar)
+    if (info.dehnbar !== null) {
+      const label = document.createElement("label");
+      label.className = "schalter-kasten mass-dehnbar";
+      label.innerHTML = '<span class="text"><strong></strong></span><span class="schalter"><input type="checkbox" name="m-dehnbar"><span class="bahn"></span></span>';
+      label.querySelector("strong").textContent = EINGABE.eigenschaft_titel.dehnbar;
+      label.querySelector("input").checked = e.dehnbar ?? info.dehnbar;
+      optional.append(label);
+    }
+    document.getElementById("weitere-angaben").hidden = !optional.children.length;
+
+    // Genaue Maße: nur selbst gemessene Werte (Umfänge als halbe Weite, wie man flach misst)
+    const gemessen = Object.fromEntries((vorher.masse || [])
+      .filter((m) => (m.herkunft || "gemessen") === "gemessen").map((m) => [m.messpunkt, m.wert_cm]));
+    for (const f of info.massfelder) {
+      const cm = gemessen[f.messpunkt];
+      const feld = zahlFeld(`m-mass-${f.messpunkt}`, {
+        von: 0.1, bis: 300, schritt: 0.1, text: f.umfang ? `${f.name} (flach)` : f.name,
+        wert: cm == null ? "" : Math.round((f.umfang ? cm / 2 : cm) * 10) / 10, platzhalter: "cm",
+      });
+      feld.title = f.hinweis;
+      const input = feld.querySelector("input");
+      Object.assign(input.dataset, { messpunkt: f.messpunkt, umfang: f.umfang ? "1" : "" });
+      raster.append(feld);
+    }
+    document.getElementById("genaue-masse").hidden = !info.massfelder.length;
+    // Alte Maße an Messpunkten, die die Kleidungsart nicht kennt, gehen beim Speichern verloren
+    const unbekannt = Object.keys(gemessen).filter((mp) => !info.massfelder.some((f) => f.messpunkt === mp));
+    const alt = document.getElementById("alte-masse");
+    alt.hidden = !unbekannt.length;
+    alt.textContent = `${unbekannt.length} ältere${unbekannt.length === 1 ? "s Maß passt" : " Maße passen"} nicht zur Kleidungsart und ${unbekannt.length === 1 ? "wird" : "werden"} beim Speichern entfernt.`;
+    if (Object.keys(gemessen).length) document.getElementById("genaue-masse").open = true;
+
+    if (art === "tops") {
+      // Hemdkragen: Hemden sind meist nicht dehnbar
+      massBereich.querySelector('[data-eigenschaft="kragen"]').onchange = (ev) => {
+        if (ev.target.value === "hemdkragen") massBereich.querySelector('[name="m-dehnbar"]').checked = false;
+      };
+    }
+    massBereich.onchange = sichtbarkeitAnpassen;
+    sichtbarkeitAnpassen();
+    symboleEinsetzen(massBereich);
+  }
+
+  // Bisherige Eingaben merken, damit sie einen Wechsel der Kleidungsart überstehen
+  function bisherigeGroesse() {
+    if (massBereich.hidden || !massArt) return {};
+    const g = masseingabeLesen().groesse;
+    return g || { system: gewaehlt("m-system"), abteilung: gewaehlt("m-abteilung") };
+  }
+
+  document.getElementById("kleidungsarten").addEventListener("change", (e) => {
+    masseingabeAnzeigen(e.target.value, { groesse: bisherigeGroesse() });
+  });
+
+  // Eingaben lesen und prüfen (dieselben Grenzen wie im Backend). Ergebnis: groesse, eigenschaften,
+  // masse (nur selbst gemessene) und eine Liste verständlicher Fehler.
+  function masseingabeLesen() {
+    const ergebnis = { groesse: null, eigenschaften: {}, masse: [], fehler: [] };
+    if (massBereich.hidden || !massArt) return ergebnis;
+    const info = EINGABE.kleidungsarten[massArt];
+
+    // Zahlenfelder gegen ihre Grenzen prüfen (versteckte Felder zählen nicht)
+    for (const f of massBereich.querySelectorAll('input[type="number"]')) {
+      f.classList.remove("feld-fehler");
+      if (f.value === "" || f.closest("[hidden]")) continue;
+      const wert = Number(f.value);
+      const ganz = Number(f.step) === 1;
+      if (Number.isNaN(wert) || wert < Number(f.min) || wert > Number(f.max) || (ganz && !Number.isInteger(wert))) {
+        f.classList.add("feld-fehler");
+        const name = f.dataset.text.replace(/ \(.*\)$/, "");
+        ergebnis.fehler.push(`${name}: bitte ${ganz ? "eine ganze Zahl " : ""}zwischen ${f.min} und ${f.max} eintragen.`);
+      }
+    }
+
+    const system = gewaehlt("m-system") || systemeFuer(massArt)[0];
+    const abteilung = EINGABE.systeme_mit_abteilung.includes(system) ? gewaehlt("m-abteilung") : null;
+    let wert = null;
+    if (system === "buchstabe") wert = gewaehlt("m-buchstabe");
+    else if (system === "zahl" || system === "kragenweite") wert = feldWert(`m-${system}`) ? Number(feldWert(`m-${system}`)) : null;
+    else if (system === "wl") {
+      if (feldWert("m-w")) wert = { w: Number(feldWert("m-w")), ...(feldWert("m-l") ? { l: Number(feldWert("m-l")) } : {}) };
+      else if (feldWert("m-l")) ergebnis.fehler.push("Zur Länge L bitte auch die Weite W eintragen.");
+    } else if (system === "bh") {
+      if (feldWert("m-band") && feldWert("m-cup")) wert = { band: Number(feldWert("m-band")), cup: feldWert("m-cup") };
+      else if (feldWert("m-band") || feldWert("m-cup")) ergebnis.fehler.push("Zur BH-Größe bitte Unterbrustband und Cup wählen.");
+    } else if (system === "socken") {
+      if (feldWert("m-von") && feldWert("m-bis")) {
+        wert = { von: Number(feldWert("m-von")), bis: Number(feldWert("m-bis")) };
+        if (wert.von >= wert.bis) ergebnis.fehler.push("Bei der Sockengröße muss „von“ kleiner als „bis“ sein.");
+      }
+    } else if (system === "eu" || system === "innenlaenge") {
+      wert = feldWert(`m-${system}`) ? Number(feldWert(`m-${system}`)) : null;
+      if (system === "eu" && wert !== null && wert * 2 !== Math.round(wert * 2)) ergebnis.fehler.push("Schuhgröße: nur ganze und halbe Größen.");
+    }
+    if (wert !== null) ergebnis.groesse = { abteilung, system, wert };
+
+    for (const f of info.eigenschaften) {
+      const el = massBereich.querySelector(`[data-eigenschaft="${f.name}"]`);
+      if (el && !el.hidden && gewaehlt(`m-${f.name}`)) ergebnis.eigenschaften[f.name] = gewaehlt(`m-${f.name}`);
+    }
+    for (const name of Object.keys(info.zahlen)) {
+      const el = massBereich.querySelector(`[data-eigenschaft="${name}"]`);
+      if (!el.hidden && feldWert(`m-${name}`) !== "") ergebnis.eigenschaften[name] = Number(feldWert(`m-${name}`));
+    }
+    const dehnbar = massBereich.querySelector('[name="m-dehnbar"]');
+    if (dehnbar) ergebnis.eigenschaften.dehnbar = dehnbar.checked;
+
+    for (const f of massBereich.querySelectorAll("[data-messpunkt]")) {
+      if (f.value === "" || f.classList.contains("feld-fehler")) continue;
+      const cm = Number(f.value) * (f.dataset.umfang ? 2 : 1);
+      ergebnis.masse.push({ messpunkt: f.dataset.messpunkt, wert_cm: Math.round(cm * 10) / 10 });
+    }
+    return ergebnis;
+  }
+
 
   const formular = document.getElementById("formular");
   const rahmen = document.getElementById("bildrahmen");
@@ -188,11 +505,7 @@
     formular.preis.value = k.preis ?? "";
     formular.favorit.checked = k.favorit;
     formular.privat.checked = k.privat;
-    for (const m of k.masse) {
-      const feld = document.querySelector(`[data-messpunkt="${m.messpunkt}"]`);
-      if (feld) feld.value = m.wert_cm;
-    }
-    if (k.masse.length) document.querySelector(".aufklapper").open = true;
+    masseingabeAnzeigen(k.kleidungsart, { groesse: k.groesse, eigenschaften: k.eigenschaften || {}, masse: k.masse });
     fotoZeigen(bildUrl(k));
     document.getElementById("platzhalter-text").textContent = "Neues Foto unten auswählen";
 
@@ -205,7 +518,7 @@
 
   if (bearbeitenId) {
     document.getElementById("fenster-titel").textContent = "Kleidungsstück bearbeiten";
-    holeJson(`/kleidung/${encodeURIComponent(bearbeitenId)}`)
+    eingabeGeladen.then(() => holeJson(`/kleidung/${encodeURIComponent(bearbeitenId)}`))
       .then(ausfuellen)
       .catch((fehler) => zeigeMeldung(meldung, fehler.message, "fehler"));
   }
@@ -245,13 +558,15 @@
     const daten = new FormData();
     // leere Felder gar nicht erst schicken (Maße haben kein name, die kommen unten als JSON)
     for (const [feld, wert] of new FormData(formular)) {
+      if (feld.startsWith("m-")) continue; // Felder der Maßeingabe, die kommen unten als JSON
       if (wert.trim() !== "") daten.append(feld, wert);
     }
-    // Ausgefüllte Maße einsammeln, z. B. [{ messpunkt: "waist-circ", wert_cm: 80 }]
-    const masse = [...document.querySelectorAll("[data-messpunkt]")]
-      .filter((f) => f.value !== "")
-      .map((f) => ({ messpunkt: f.dataset.messpunkt, wert_cm: Number(f.value) }));
-    if (masse.length) daten.append("masse", JSON.stringify(masse));
+    // Größe, Eigenschaften und selbst gemessene Maße (Maßeingabe) als JSON
+    const mass = masseingabeLesen();
+    if (mass.fehler.length) return zeigeMeldung(meldung, mass.fehler.join("\n"), "fehler");
+    if (mass.groesse) daten.append("groesse", JSON.stringify(mass.groesse));
+    if (Object.keys(mass.eigenschaften).length) daten.append("eigenschaften", JSON.stringify(mass.eigenschaften));
+    if (mass.masse.length) daten.append("masse", JSON.stringify(mass.masse));
     if (bild) daten.append("bild", bild); // beim Bearbeiten freiwillig
     // Kategorien sind hier noch nicht wählbar: beim Bearbeiten die vorhandenen mitschicken, sonst gingen sie verloren
     if (vorhanden) for (const k of vorhanden.kategorie_ids) daten.append("kategorie_ids", k);

@@ -14,7 +14,8 @@ from datetime import datetime, time, timezone
 
 from app.core import bildspeicher
 from app.core.config import get_settings
-from app.module.kleidung import repository
+from app.core import wertelisten as wl
+from app.module.kleidung import masse_berechnen, repository
 from app.module.outfits import repository as outfits_repository
 from app.module.kleidung.schemas import KleidungsstueckAntwort, KleidungsstueckNeu
 
@@ -111,6 +112,10 @@ async def _groesse(schluessel: str) -> int:
 def _fuer_datenbank(angaben: KleidungsstueckNeu) -> dict:
     """Die geprüften Angaben in die Form bringen, in der sie in der Datenbank gespeichert werden."""
     daten = angaben.model_dump(mode="json")  # Modell → einfaches Wörterbuch (Feldname: Wert)
+    # Maßeingabe (08.12.2026): Was der Nutzer selbst einträgt, ist „gemessen“; dazu kommen die Maße
+    # aus Größe und Eigenschaften (masse_berechnen.py). Bei jedem Speichern neu berechnet.
+    gemessen = [{"messpunkt": m["messpunkt"], "wert_cm": m["wert_cm"]} for m in daten["masse"]]
+    daten["masse"] = masse_berechnen.berechnen(daten["kleidungsart"], daten["groesse"], daten["eigenschaften"], gemessen)
     # MongoDB kennt nur Zeitpunkte, kein reines Datum: Kaufdatum als 00:00 UTC
     if angaben.kaufdatum:
         daten["kaufdatum"] = datetime.combine(angaben.kaufdatum, time(), timezone.utc)
@@ -241,3 +246,44 @@ async def bild(kleidungsstueck_id: str, nutzer_id: str) -> tuple[bytes, str, str
         return await bildspeicher.laden(schluessel), bildspeicher.medientyp(schluessel), schluessel
     except bildspeicher.BildFehlt:
         raise NichtGefunden()
+
+
+def eingabe() -> dict:
+    """Was die Seite „Kleidung hinzufügen“ je Kleidungsart fragt (MASSEINGABE.md Abschnitt 2 und 6),
+    mit Anzeigetexten. Kommt komplett aus wertelisten.py, damit Seite und Backend gleich prüfen."""
+    def massfeld(art: str, mp: str) -> dict:
+        name, hinweis = wl.MASSFELDER_JE_KLEIDUNGSART.get(art, {}).get(mp) or wl.MASSFELDER[mp]
+        return {"messpunkt": mp, "name": name, "hinweis": hinweis, "umfang": mp.endswith("-circ")}
+
+    arten = {}
+    for art, name in wl.KLEIDUNGSARTEN.items():
+        e = wl.EINGABE_JE_KLEIDUNGSART[art]
+        arten[art] = {
+            "name": name,
+            "groessen_systeme": e["groessen_systeme"],
+            "abteilung": e["abteilung"],
+            "eigenschaften": [
+                {"name": feld, "pflicht": d["pflicht"], "vorauswahl": d["vorauswahl"],
+                 "werte": [{"wert": w, "text": wl.EIGENSCHAFTEN[feld][w]} for w in d["werte"]]}
+                for feld, d in e["eigenschaften"].items()
+            ],
+            "dehnbar": e["dehnbar"] if art != "unterwaesche" else None,
+            "zahlen": {feld: {"name": wl.EIGENSCHAFTEN_ZAHL[feld], "von": von, "bis": bis}
+                       for feld, (von, bis) in e["zahlen"].items()},
+            "massfelder": [massfeld(art, mp) for mp in wl.MESSPUNKTE_JE_KLEIDUNGSART[art]],
+        }
+    return {
+        "kleidungsarten": arten,
+        "abteilungen": wl.ABTEILUNGEN,
+        "groessen_systeme": wl.GROESSEN_SYSTEME,
+        "groessen_systeme_je_unterart": wl.GROESSEN_SYSTEME_JE_UNTERART,
+        "systeme_mit_abteilung": wl.SYSTEME_MIT_ABTEILUNG,
+        "eigenschaft_titel": wl.EIGENSCHAFT_TITEL,
+        "buchstaben": wl.BUCHSTABENGROESSEN,
+        "zahlen": {"damen": sorted(wl.GROESSENTABELLE_DAMEN), "herren": sorted(wl.GROESSENTABELLE_HERREN)},
+        "kragenweiten": sorted(wl.KRAGENWEITE_ZU_BUCHSTABE),
+        "bh_cups": wl.BH_CUPS,
+        "bereiche": wl.BEREICHE,
+        "standard_laenge": {"roecke": wl.STANDARD_LAENGE_ROCK_CM, "kleider": wl.STANDARD_LAENGE_KLEID_CM},
+        "standard_schaftweite": wl.STANDARD_SCHAFTWEITE_CM,
+    }

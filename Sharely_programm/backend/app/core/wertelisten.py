@@ -241,6 +241,12 @@ EIGENSCHAFTEN = {
     "schuhart": {"sneaker": "Sneaker / Halbschuh", "sandale": "Sandale", "stiefelette": "Stiefelette", "stiefel": "Stiefel"},
     "schaftweite": {"normal": "normal", "weit": "weit", "xl": "XL"},
 }
+# Überschriften der Eigenschaften auf der Seite
+EIGENSCHAFT_TITEL = {
+    "schnitt": "Schnitt", "aermel": "Ärmel", "kragen": "Kragen", "laenge": "Länge", "beinlaenge": "Beinlänge",
+    "bundhoehe": "Bundhöhe", "groessenvariante": "Kurz- oder Langgröße", "faellt_aus": "Fällt aus",
+    "unterart": "Art", "schuhart": "Schuhart", "schaftweite": "Schaftweite", "dehnbar": "Dehnbarer Stoff",
+}
 # Ja/Nein- und Zahlen-Eigenschaften (kein fester Wertevorrat)
 EIGENSCHAFTEN_JA_NEIN = ["dehnbar"]
 EIGENSCHAFTEN_ZAHL = {"laenge_cm": "Länge in cm", "schaftweite_cm": "Schaftweite in cm", "rumpflaenge_cm": "Rumpflänge in cm"}
@@ -426,3 +432,47 @@ BUCHSTABE_ZU_ZAHL = {
 # Kragenweite (Herren-Hemd) → Buchstabengröße; der Wert selbst ist der Halsumfang
 KRAGENWEITE_ZU_BUCHSTABE = {35: "XS", 36: "XS", 37: "S", 38: "S", 39: "M", 40: "M", 41: "L", 42: "L",
                             43: "XL", 44: "XL", 45: "XXL", 46: "XXL", 47: "XXXL", 48: "XXXL"}
+
+# Standardfiguren des Avatars (cm), aus docs/avatar/messpunkte.json: Standardfigur + Wirkung von
+# min_gender (weiblich) bzw. max_gender (männlich). Die weibliche entspricht etwa Damen 36, die
+# männliche etwa Herren 46 (ZENTIMETER.md). Daraus werden Maße hochgerechnet, die in keiner
+# Größentabelle stehen (Schulter, Oberarm, Armlänge …). Ein Test prüft sie gegen messpunkte.json.
+STANDARDFIGUR_DAMEN = {
+    "neck-circ": 28.1, "upperarm-circ": 24.5, "wrist-circ": 12.3, "bust-circ": 82.5, "underbust-circ": 67.7,
+    "waist-circ": 70.0, "hips-circ": 92.5, "thigh-circ": 50.7, "calf-circ": 35.0, "ankle-circ": 17.3,
+    "knee-circ": 33.5, "schrittlaenge": 73.5, "fusslaenge": 21.0, "schulterbreite_ruecken": 36.0, "armlaenge": 47.8,
+}
+STANDARDFIGUR_HERREN = {
+    "neck-circ": 37.2, "upperarm-circ": 29.2, "wrist-circ": 14.9, "bust-circ": 91.9, "underbust-circ": 83.4,
+    "waist-circ": 75.4, "hips-circ": 91.6, "thigh-circ": 54.4, "calf-circ": 38.2, "ankle-circ": 22.5,
+    "knee-circ": 35.5, "schrittlaenge": 83.3, "fusslaenge": 25.8, "schulterbreite_ruecken": 42.9, "armlaenge": 56.7,
+}
+
+# Bezeichnungen der Maße in der Sprache der Kleidung (Seite „Kleidung hinzufügen“, Bereich
+# „Genaue Maße“), dazu ein kurzer Messhinweis. Umfänge misst man am liegenden Teil quer
+# (halbe Weite), die Seite verdoppelt den Wert.
+MASSFELDER = {
+    "bust-circ": ("Brustweite", "2 cm unter den Ärmeln, von Naht zu Naht"),
+    "underbust-circ": ("Unterbrustweite", "Unterbrustband bzw. Naht unter der Brust"),
+    "waist-circ": ("Taillenweite", "schmalste Stelle"),
+    "hips-circ": ("Hüftweite", "breiteste Stelle bzw. Saum"),
+    "neck-circ": ("Kragenweite", "Kragen geschlossen, Knopf bis Knopfloch"),
+    "upperarm-circ": ("Oberarmweite", "Ärmel direkt unter dem Arm"),
+    "thigh-circ": ("Oberschenkelweite", "Hosenbein 2 cm unter dem Schritt"),
+    "knee-circ": ("Kniebreite", "Hosenbein auf Kniehöhe"),
+    "calf-circ": ("Wadenweite", "Hosenbein an der Wade"),
+    "ankle-circ": ("Saumweite", "Hosenbein unten"),
+    "schulterbreite_ruecken": ("Schulterbreite", "Schulternaht zu Schulternaht über den Rücken"),
+    "armlaenge": ("Ärmellänge", "Schulternaht bis Ärmelende"),
+    "schrittlaenge": ("Innenbeinlänge", "Schritt bis Saum, innen"),
+    "fusslaenge": ("Innenlänge", "Innenlänge des Schuhs"),
+}
+# Abweichende Bezeichnungen je Kleidungsart
+MASSFELDER_JE_KLEIDUNGSART = {
+    "hosen": {"waist-circ": ("Bundweite", "Bund geschlossen, von Kante zu Kante")},
+    "roecke": {"waist-circ": ("Bundweite", "Bund geschlossen, von Kante zu Kante")},
+    "einteiler": {"thigh-circ": ("Oberschenkelweite", "Bein 2 cm unter dem Schritt")},
+    "schuhe": {"calf-circ": ("Schaftweite", "Stiefelschaft an der weitesten Stelle")},
+    "unterwaesche": {"thigh-circ": ("Beinweite", "Beinabschluss der Boxershorts"),
+                     "fusslaenge": ("Fußlänge", "Länge der Sohle")},
+}
