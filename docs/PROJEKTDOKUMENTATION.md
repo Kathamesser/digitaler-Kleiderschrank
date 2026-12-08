@@ -344,6 +344,8 @@ Neun HTML-Seiten ohne Framework nach den Wireframes in `Sharely_programm/fronten
 
 **Detailansicht auf dem iPhone, Foto groß ansehen (08.12.2026, Manuel):** Beim Test auf dem iPhone ragte in der Detailansicht eines Kleidungsstücks die Bezeichnung „Kleidungsart“ in den Wert daneben, weil die Spalte für die Bezeichnungen fest 110 px breit war und das Wort in der Titelschrift breiter ist. Auf dem Handy richtet sich die Spalte jetzt nach der längsten Bezeichnung der Liste (CSS-Grid mit `subgrid`); ältere Browser bekommen eine feste Spalte, in der lange Wörter umbrechen dürfen. Tablet und Desktop bleiben unverändert. Neu ist außerdem, dass man das Foto groß ansehen kann: Tippen aufs Foto oder auf den runden Knopf unten rechts öffnet es bildschirmfüllend, ein weiteres Tippen, das Kreuz oder Esc schließt es (`bildVergroessern()` in `gemeinsam.js`). Geprüft lokal im Browser bei 375 px und 1300 px Breite; der Test auf dem echten iPhone folgt nach dem Deploy.
 
+**„Verleihen / Verschenken“ vorerst ausgegraut (08.12.2026, Manuel):** In der Detailansicht ist der Knopf jetzt wie „Kleidung anprobieren“ gesperrt, solange das Modul Verleihen kein Backend hat. So landet niemand in einem Anfrage-Fenster, dessen Senden noch nichts bewirkt. Das Fenster selbst ist fertig und bleibt im Code; beim Freischalten wird der Knopf wieder nur für eigene Teile im Schrank aktiv.
+
 Übersicht aller Seiten: `Sharely_programm/frontend/templates/README.md`.
 
 ### 6.4 Avatar

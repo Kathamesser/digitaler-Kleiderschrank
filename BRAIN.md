@@ -149,7 +149,7 @@ Gute Zusammenarbeit! 🤝
 |---|---|---|
 | Christian | 3D-Avatar: Avatar-Konfigurator benutzerfreundlicher machen (Avatar fest links, Regler überarbeiten, z. B. Geschlecht ohne Größenänderung); danach Speichern über `/api/figuren` | 01.12.2026 |
 | Katha | Outfits: speichern, in der Garderobe anzeigen, filtern und bearbeiten (Backend-Modul `outfits` + Seiten); vorher Handy-Design Startseite, Tab-Leiste, Profil und Freunde | 01.12.2026 |
-| Manuel | Detailansicht Kleidungsstück fürs iPhone: „Kleidungsart“ ragt nicht mehr in den Wert, Foto lässt sich groß ansehen; als Nächstes auf dem echten iPhone prüfen. Vorher: Passwort zurücksetzen (#7) und E-Mail-Prüfung (#17), Mail-Dienst Brevo | 08.12.2026 |
+| Manuel | Detailansicht Kleidungsstück fürs iPhone: „Kleidungsart“ ragt nicht mehr in den Wert, Foto lässt sich groß ansehen; „Verleihen / Verschenken“ dort ausgegraut, bis das Modul Verleihen kommt; als Nächstes auf dem echten iPhone prüfen. Vorher: Passwort zurücksetzen (#7) und E-Mail-Prüfung (#17), Mail-Dienst Brevo | 08.12.2026 |
 
 ## Nächste Schritte (teamweit)
 
@@ -185,6 +185,8 @@ Gute Zusammenarbeit! 🤝
 ---
 
 ## Log (neueste Einträge oben)
+
+- **08.12.2026 · Manuel/Claude(Laptop.Code):** Auf Manuels Wunsch in der Detailansicht `kleidungsstueck.html` den Knopf „Verleihen / Verschenken“ ausgegraut wie „Kleidung anprobieren“ (`disabled`, Hinweis „Kommt mit dem Modul Verleihen“), weil das Verleihen noch kein Backend hat. Vorher öffnete er bei Teilen im Schrank das Anfrage-Fenster mit Beispiel-Freunden, dessen Senden nichts bewirkte. Das Fenster bleibt im Code; zum Freischalten `disabled` im HTML entfernen und wieder nur bei Status „im Schrank“ erlauben (steht als Kommentar in `zeige()`). Die Anfrage-Fenster in `freund-schrank.html`/`freund-garderobe.html` sind unverändert. `pytest` 151 grün, lokal im Browser geprüft (Knopf halbtransparent, Klick öffnet nichts) mit Wegwerf-Konto, danach Teil, Konten und Sitzungen gelöscht. `Sharely_programm/frontend/templates/README.md`, `docs/PROJEKTDOKUMENTATION.md` 6.3.
 
 - **08.12.2026 · Manuel/Claude(Laptop.Code):** Auf Manuels Wunsch nach seinem iPhone-Test zwei Änderungen an der Detailansicht `kleidungsstueck.html` committet (Code von `Manuel/Claude(Laptop.Cowork)`, geprüft und lokal getestet von dieser Sitzung). (1) Auf dem Handy ragte „Kleidungsart“ in die Pille daneben, weil die Bezeichnungsspalte fest 110 px breit war: In `stil.css` ist die Liste `.eigenschaften` auf dem Handy jetzt ein Grid mit `subgrid`, die Spalte so breit wie die längste Bezeichnung, Bezeichnung `1.05rem`; ohne subgrid feste 116 px mit Umbruch. Tablet und Desktop unverändert. (2) Neu: Foto groß ansehen. Tippen aufs Foto oder auf den runden Knopf unten rechts öffnet es bildschirmfüllend (`bildVergroessern(img)` in `gemeinsam.js`, Stil `.bild-gross-knopf`/`.bildansicht`), schließen per Kreuz, Tippen oder Esc. `stil.css?v=28`, `gemeinsam.js?v=7` in allen Seiten. `pytest` 151 grün. Lokal im Browser mit Wegwerf-Konto und Testfoto (danach samt Foto gelöscht): bei 375 px keine Überlappung (alle Bezeichnungen enden bündig vor den Werten), Großansicht öffnet und schließt per Knopf, Bild und Esc, Desktop 1300 px unverändert. Auf einem echten iPhone noch nicht geprüft. `Sharely_programm/frontend/templates/README.md`, `docs/PROJEKTDOKUMENTATION.md` 6.3.
 
