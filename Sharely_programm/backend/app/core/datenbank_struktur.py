@@ -214,6 +214,9 @@ COLLECTIONS: dict[str, dict] = {
                 "preis": {**ZAHL_ODER_NULL, "minimum": 0},
                 "erstellt_am": ZEITPUNKT,
                 "geaendert_am": ZEITPUNKT,
+                # Platz im Schrank, wenn der Nutzer die Teile per Drag & Drop selbst sortiert hat
+                # (0 = ganz vorn, 08.12.2026). Fehlt bei neuen Teilen: Die stehen vorn, neueste zuerst.
+                "position": {**GANZZAHL, "minimum": 0},
                 # Größe vom Etikett, wie der Nutzer sie angegeben hat (Maßeingabe, 08.12.2026).
                 # wert je nach system: "M", 40, {w, l}, {band, cup}, {von, bis}, 38.5 (MASSEINGABE.md)
                 "groesse": {

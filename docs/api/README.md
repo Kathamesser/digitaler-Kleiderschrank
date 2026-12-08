@@ -32,7 +32,8 @@ Alle Endpunkte liegen unter `/api/<modul>`, z. B. `/api/kleidung`, `/api/outfits
 | Methode | Pfad | Zweck | User Story |
 |---|---|---|---|
 | POST | `/api/kleidung` | Kleidungsstück mit Foto anlegen (multipart). Pflicht: `bild`, `kleidungsart`. Optional: `name`, `favorit`, `privat` (true/false, Standard false), `farbe`, `material`, `saison`, `preis` (Euro), `kaufdatum` (JJJJ-MM-TT), `status`, `kategorie_ids`, `masse`, `groesse`, `eigenschaften`. Werte siehe unten | 8 |
-| GET | `/api/kleidung` | Alle Kleidungsstücke des Nutzers, neueste zuerst | 1 (Grundform) |
+| GET | `/api/kleidung` | Alle Kleidungsstücke des Nutzers in Schrank-Reihenfolge: zuerst Teile ohne eigene Position (neu hinzugekommen), neueste zuerst, dann die selbst sortierten nach `position` | 1 (Grundform), Reihenfolge Wunsch Katha 08.12.2026 |
+| PUT | `/api/kleidung/reihenfolge` | Eigene Reihenfolge im Schrank speichern (Drag & Drop). JSON `{"ids": ["…", …]}` mit allen Teilen in der neuen Reihenfolge; jedes bekommt `position` 0, 1, 2 … 204 = gespeichert, 422 bei ungültiger ID. Fremde oder unbekannte IDs ändern nichts | Wunsch Katha, 08.12.2026 |
 | GET | `/api/kleidung/eingabe` | Fragen der Maßeingabe je Kleidungsart (Größensysteme, Eigenschaften mit Vorauswahl, Zahlenbereiche, Felder für genaue Maße, Größentabellen-Schlüssel). Ohne Anmeldung. Aus `masse` macht der Server beim Speichern immer `herkunft: gemessen` und berechnet die übrigen Messpunkte aus `groesse` + `eigenschaften` (`docs/datenmodell/MASSEINGABE.md`) | Maßeingabe, 08.12.2026 |
 | GET | `/api/kleidung/{id}` | Ein Kleidungsstück | 1 |
 | GET | `/api/kleidung/{id}/bild` | Bild eines Kleidungsstücks; die Adresse aus `bild_url` enthält `?v=…`, das sich mit jedem neuen Foto ändert | 8 |

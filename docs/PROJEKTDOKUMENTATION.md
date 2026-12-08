@@ -301,7 +301,8 @@ Ergebnis: `Sharely_programm/assets/avatar/Avatar_Editorgeruest.glb` mit 114 Morp
 | Endpunkt | Zweck |
 |---|---|
 | `POST /api/kleidung` | Kleidungsstück mit Foto anlegen (multipart) |
-| `GET /api/kleidung` | alle Teile des Nutzers, neueste zuerst |
+| `GET /api/kleidung` | alle Teile des Nutzers in Schrank-Reihenfolge (neue vorn, neueste zuerst, dann selbst sortierte) |
+| `PUT /api/kleidung/reihenfolge` | eigene Reihenfolge speichern (Drag & Drop) |
 | `GET /api/kleidung/{id}` | ein Teil |
 | `GET /api/kleidung/{id}/bild` | Bild, nur für den Besitzer |
 
@@ -337,6 +338,8 @@ Neun HTML-Seiten ohne Framework nach den Wireframes in `Sharely_programm/fronten
 **Kleidungsstücke löschen (24.11.2026, Katha):** Neuer Endpunkt `DELETE /api/kleidung/{id}`. Zuerst wird der Eintrag in der Datenbank gelöscht, danach das Foto im Bildspeicher, damit keine verwaisten Bilder zurückbleiben (Datenschutz). Gesperrt ist das Löschen bei Teilen, die gerade verliehen sind oder an einem Leihvorgang hängen, sonst zeigte der Leihvorgang ins Leere (Antwort 409 mit Erklärung). In der Detailansicht ist der Knopf „Löschen“ jetzt aktiv. Er fragt vorher nach und führt danach in die Schrank-Übersicht mit der Meldung „… wurde aus deinem Kleiderschrank gelöscht.“ Bei verliehenen Teilen ist er gesperrt. Geprüft mit 3 neuen Backend-Tests (`pytest` 124 grün), gegen Atlas mit Wegwerf-Konto (Eintrag und Foto weg, verliehenes Teil abgelehnt, danach alles entfernt) und mit einer Testkopie der Seite.
 
 **Favorit per Herz in der Schrank-Übersicht (24.11.2026, Katha):** Das Herz oben rechts auf jeder Karte ist ein eigener Knopf. Antippen schaltet „Favorit“ sofort um und speichert über den neuen Endpunkt `PATCH /api/kleidung/{id}/favorit`, ohne die Detailansicht zu öffnen. Schlägt das Speichern fehl, springt das Herz zurück und eine Meldung erscheint. Ein eigener kleiner Endpunkt statt des Bearbeiten-Endpunkts, weil `PUT` alle Angaben ersetzt und dafür das ganze Formular mitgeschickt werden müsste. Dabei fiel auf, dass `repository.aendern` fehlende Kategorien als leere Liste gespeichert hätte. Jetzt werden nur mitgeschickte Felder überschrieben.
+
+**Teile per Drag & Drop sortieren (08.12.2026, Katha):** Im Schrank lassen sich die Karten mit der Maus ziehen; am Handy/Tablet hält man eine Karte kurz gedrückt (350 ms) und zieht dann, damit normales Wischen weiter scrollt. Die gezogene Karte hängt als Kopie am Zeiger, an ihrem Platz bleibt ein gestrichelter Platzhalter; am oberen und unteren Fensterrand scrollt die Seite mit. Nach dem Loslassen schickt die Seite alle Teile in der neuen Reihenfolge an `PUT /api/kleidung/reihenfolge`, jedes Teil bekommt das Feld `position`. Sortiert wird nach `position`, danach nach Datum. Teile ohne `position` sortiert MongoDB vor alle Zahlen: Neu hinzugefügte Teile stehen deshalb weiter vorn, neueste zuerst, wie Katha es wollte. Ist ein Filter aktiv, werden nur die sichtbaren Teile untereinander getauscht, ausgeblendete behalten ihren Platz. Pointer-Events statt des eingebauten HTML-Drag-and-Drop, weil das auf Touch-Geräten nicht funktioniert. Schlägt das Speichern fehl, springt die alte Reihenfolge zurück.
 
 **Fehler im Filter behoben (24.11.2026):** Seit dem „i“-Knopf schalteten die Balken Favorit und Privat im Filter nicht mehr. Ein `<label>` ohne `for` bezieht sich auf das erste klickbare Element darin, das war der „i“-Knopf statt des Schalters. Behoben mit `for="filter-favorit"`/`"filter-privat"`.
 

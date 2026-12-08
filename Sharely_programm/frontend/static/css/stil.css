@@ -197,6 +197,16 @@ a.chip { text-decoration: none; }
 /* ---------- Raster mit Kacheln ---------- */
 
 .raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 24px; }
+/* Schrank: Teile per Drag & Drop verschieben (schrank.html, 08.12.2026).
+   Langes Drücken auf dem Handy soll kein Link-Menü und keine Textauswahl öffnen. */
+#raster .karte { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+#raster.beim-ziehen, #raster.beim-ziehen * { cursor: grabbing; }
+.karte.karte-platzhalter { opacity: .35; border: 2.5px dashed var(--primaer); box-shadow: none; }
+/* Kopie, die am Zeiger hängt; pointer-events: none, damit darunter die Zielkarte gefunden wird */
+.karte.karte-geist {
+  position: fixed; left: 0; top: 0; z-index: 50; pointer-events: none; margin: 0;
+  box-shadow: 0 18px 40px rgba(60, 40, 20, .28); opacity: .95;
+}
 .karte {
   position: relative; display: flex; flex-direction: column; text-align: left; text-decoration: none; color: inherit;
   background: var(--flaeche); border: 2.5px solid transparent; border-radius: var(--rund); padding: 10px 10px 16px;

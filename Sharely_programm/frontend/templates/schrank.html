@@ -6,7 +6,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sharely – Kleiderschrank</title>
-  <link rel="stylesheet" href="../static/css/stil.css?v=30">
+  <link rel="stylesheet" href="../static/css/stil.css?v=32">
   <script src="../static/js/gemeinsam.js?v=7"></script>
   <script src="../static/js/beispieldaten.js?v=2"></script>
 </head>
@@ -282,7 +282,11 @@
     const treffer = alle.filter((k) => passtZuFilter(k, f) && passtZurSuche(k));
     document.getElementById("filter-zeigen").textContent = anzahl ? `Filter anwenden (${anzahl})` : "Filter anwenden";
     document.getElementById("filter-zeigen-kurz").textContent = anzahl ? `Anwenden (${anzahl})` : "Anwenden"; // Handy
-    raster.replaceChildren(...treffer.map((k) => kleidungsKarte(k, { favoritUmschalten })));
+    raster.replaceChildren(...treffer.map((k) => {
+      const karte = kleidungsKarte(k, { favoritUmschalten });
+      karte.dataset.id = k.id; // fürs Verschieben per Drag & Drop
+      return karte;
+    }));
     leer.hidden = !geladen || alle.length > 0;
     document.getElementById("plus-knopf").hidden = !alle.length; // Plus erst, wenn es schon Teile gibt
     if (alle.length && !treffer.length) raster.innerHTML = '<p class="leise">Nichts gefunden.</p>';
@@ -310,6 +314,126 @@
       zeigeMeldung(meldung, fehler.message, "fehler");
     } finally {
       delete herz.dataset.speichert;
+    }
+  }
+
+  // ---------- Teile per Drag & Drop verschieben (Wunsch Katha, 08.12.2026) ----------
+  // Maus: Karte anklicken und ziehen. Finger: Karte kurz gedrückt halten, dann ziehen
+  // (sonst könnte man die Seite nicht mehr wischen). Die neue Reihenfolge speichert das Backend;
+  // neu hinzugefügte Teile stehen trotzdem vorn, neueste zuerst.
+  let zug = null; // läuft gerade ein Verschieben? { karte, geist, start…, aktiv, timer }
+
+  raster.addEventListener("pointerdown", (e) => {
+    const karte = e.target.closest(".karte");
+    if (!karte || e.button !== 0 || e.target.closest(".herz-knopf")) return;
+    zug = { karte, startX: e.clientX, startY: e.clientY, x: e.clientX, y: e.clientY, aktiv: false, finger: e.pointerType !== "mouse" };
+    if (zug.finger) zug.timer = setTimeout(() => zugStarten(), 350); // Finger: erst nach kurzem Halten
+  });
+
+  addEventListener("pointermove", (e) => {
+    if (!zug) return;
+    zug.x = e.clientX;
+    zug.y = e.clientY;
+    const weg = Math.hypot(e.clientX - zug.startX, e.clientY - zug.startY);
+    if (!zug.aktiv) {
+      if (zug.finger && weg > 10) zugAbbrechen();      // Finger bewegt sich sofort: wischen, nicht ziehen
+      else if (!zug.finger && weg > 6) zugStarten();   // Maus: ab ein paar Pixeln ist es ein Ziehen
+      return;
+    }
+    e.preventDefault();
+    zugBewegen();
+  });
+
+  addEventListener("pointerup", () => zug && (zug.aktiv ? zugBeenden() : zugAbbrechen()));
+  addEventListener("pointercancel", () => zug && (zug.aktiv ? zugBeenden() : zugAbbrechen()));
+  // Während des Ziehens mit dem Finger nicht die Seite scrollen
+  addEventListener("touchmove", (e) => { if (zug && zug.aktiv) e.preventDefault(); }, { passive: false });
+  // Das eingebaute Ziehen von Links und Bildern des Browsers abschalten, wir machen es selbst
+  raster.addEventListener("dragstart", (e) => e.preventDefault());
+  // Kein Kontextmenü beim langen Drücken auf eine Karte
+  raster.addEventListener("contextmenu", (e) => { if (zug) e.preventDefault(); });
+  // Nach dem Ziehen nicht noch die Detailansicht öffnen
+  raster.addEventListener("click", (e) => {
+    if (raster.dataset.gezogen) { e.preventDefault(); e.stopPropagation(); delete raster.dataset.gezogen; }
+  }, true);
+
+  function zugStarten() {
+    const { karte } = zug;
+    const r = karte.getBoundingClientRect();
+    zug.aktiv = true;
+    zug.versatzX = zug.startX - r.left;
+    zug.versatzY = zug.startY - r.top;
+    // „Geist“ = Kopie der Karte, die am Zeiger hängt; das Original bleibt als Platzhalter im Raster
+    zug.geist = karte.cloneNode(true);
+    zug.geist.classList.add("karte-geist");
+    zug.geist.style.width = `${r.width}px`;
+    zug.geist.style.height = `${r.height}px`;
+    document.body.append(zug.geist);
+    karte.classList.add("karte-platzhalter");
+    raster.classList.add("beim-ziehen");
+    if (navigator.vibrate && zug.finger) navigator.vibrate(15);
+    zugBewegen();
+    zug.scroller = setInterval(randScrollen, 16);
+  }
+
+  function zugBewegen() {
+    const { geist, karte } = zug;
+    geist.style.transform = `translate(${zug.x - zug.versatzX}px, ${zug.y - zug.versatzY}px) rotate(2deg)`;
+    // Welche Karte liegt unter dem Zeiger? (der Geist lässt Klicks durch, siehe stil.css)
+    const ziel = document.elementFromPoint(zug.x, zug.y)?.closest(".karte");
+    if (!ziel || ziel === karte || ziel.parentElement !== raster) return;
+    const karten = [...raster.children];
+    // Nach hinten gezogen: hinter das Ziel, nach vorn gezogen: davor
+    if (karten.indexOf(karte) < karten.indexOf(ziel)) ziel.after(karte);
+    else ziel.before(karte);
+  }
+
+  /** Nahe am oberen oder unteren Fensterrand langsam mitscrollen (bei langen Schränken). */
+  function randScrollen() {
+    if (!zug || !zug.aktiv) return;
+    const unten = innerWidth >= 1024 ? 150 : 110; // dort liegen Fußleiste bzw. Tab-Leiste
+    if (zug.y < 80) scrollBy(0, -10);
+    else if (zug.y > innerHeight - unten) scrollBy(0, 10);
+    else return;
+    zugBewegen();
+  }
+
+  function zugAbbrechen() {
+    clearTimeout(zug.timer);
+    zug = null;
+  }
+
+  async function zugBeenden() {
+    const { karte, geist, scroller } = zug;
+    clearInterval(scroller);
+    geist.remove();
+    karte.classList.remove("karte-platzhalter");
+    raster.classList.remove("beim-ziehen");
+    raster.dataset.gezogen = "1";
+    setTimeout(() => delete raster.dataset.gezogen, 0); // falls kein Klick folgt (Finger)
+    zug = null;
+
+    // Neue Reihenfolge der sichtbaren Karten; ausgefilterte Teile behalten ihren Platz,
+    // die sichtbaren werden in ihre bisherigen Plätze in der neuen Reihenfolge einsortiert.
+    const sichtbar = [...raster.querySelectorAll(".karte")].map((el) => el.dataset.id);
+    const vorher = alle;
+    const nachId = new Map(alle.map((k) => [k.id, k]));
+    const sichtbarSet = new Set(sichtbar);
+    let i = 0;
+    const neu = alle.map((k) => (sichtbarSet.has(k.id) ? nachId.get(sichtbar[i++]) : k));
+    if (neu.every((k, j) => k === vorher[j])) return; // nichts verändert
+    alle = neu;
+    try {
+      const antwort = await api("/kleidung/reihenfolge", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids: alle.map((k) => k.id) }),
+      });
+      if (!antwort.ok) throw new Error(fehlerText(await antwort.json()));
+    } catch (fehler) {
+      alle = vorher; // zurück zur alten Reihenfolge
+      zeichne();
+      zeigeMeldung(meldung, `Reihenfolge nicht gespeichert: ${fehler.message}`, "fehler");
     }
   }
 

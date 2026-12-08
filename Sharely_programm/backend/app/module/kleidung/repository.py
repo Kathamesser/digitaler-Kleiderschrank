@@ -9,7 +9,7 @@ nur seine eigenen Kleidungsstücke, selbst wenn er die ID eines fremden Teils ke
 
 from bson import ObjectId
 from bson.errors import InvalidId
-from pymongo import ReturnDocument
+from pymongo import ReturnDocument, UpdateOne
 
 from app.core.datenbank import get_db
 
@@ -89,6 +89,19 @@ async def loeschen(kleidungsstueck_id: str, nutzer_id: str) -> bool:
 
 
 async def alle_des_nutzers(nutzer_id: str) -> list[dict]:
-    """Alle Kleidungsstücke des Nutzers, neueste zuerst."""
-    zeiger = _collection().find({"nutzer_id": ObjectId(nutzer_id)}).sort("erstellt_am", -1)
+    """Alle Kleidungsstücke des Nutzers in Schrank-Reihenfolge.
+
+    Zuerst nach `position` (selbst sortiert per Drag & Drop), dann nach Datum, neueste zuerst.
+    Teile ohne `position` (neu hinzugekommen, oder der Nutzer hat nie sortiert) sortiert
+    MongoDB vor alle Zahlen, sie stehen also vorn, neueste zuerst."""
+    zeiger = _collection().find({"nutzer_id": ObjectId(nutzer_id)}).sort([("position", 1), ("erstellt_am", -1)])
     return [_als_dict(d) async for d in zeiger]
+
+
+async def reihenfolge_setzen(ids: list[str], nutzer_id: str) -> None:
+    """Jedem Teil seinen Platz geben: das erste in `ids` bekommt position 0, das nächste 1 …
+    Die nutzer_id steht in jeder Suche, fremde IDs ändern also nichts."""
+    nutzer = ObjectId(nutzer_id)
+    befehle = [UpdateOne({"_id": ObjectId(k), "nutzer_id": nutzer}, {"$set": {"position": i}}) for i, k in enumerate(ids)]
+    if befehle:
+        await _collection().bulk_write(befehle, ordered=False)

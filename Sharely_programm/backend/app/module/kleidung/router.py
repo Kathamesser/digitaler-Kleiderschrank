@@ -9,6 +9,7 @@ weitergeben. Keine Geschäftslogik und keine Datenbankzugriffe in dieser Datei.
 
 Adressen in dieser Datei (alle mit /api/kleidung davor):
 - POST   ""                 neues Kleidungsstück mit Foto anlegen
+- PUT    "/reihenfolge"     eigene Reihenfolge im Schrank speichern (Drag & Drop)
 - PUT    "/{id}"            Kleidungsstück bearbeiten
 - PATCH  "/{id}/favorit"    nur das Herz (Favorit) umschalten
 - DELETE "/{id}"            Kleidungsstück samt Foto löschen
@@ -27,7 +28,8 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import Response
-from pydantic import BaseModel, ValidationError
+from bson import ObjectId
+from pydantic import BaseModel, Field, ValidationError, field_validator
 
 from app.core import bildspeicher
 from app.core.config import get_settings
@@ -144,6 +146,26 @@ async def kleidungsstueck_digitalisieren(
         )
 
 
+class ReihenfolgeAnfrage(BaseModel):
+    """Was der Browser nach dem Verschieben schickt: alle Teile in der neuen Reihenfolge."""
+    ids: list[str] = Field(max_length=5000)
+
+    @field_validator("ids")
+    @classmethod
+    def nur_gueltige_ids(cls, ids: list[str]) -> list[str]:
+        for k in ids:
+            if not ObjectId.is_valid(k):
+                raise ValueError(f"Ungültige ID: {k}")
+        return ids
+
+
+@router.put("/reihenfolge", status_code=status.HTTP_204_NO_CONTENT)
+async def reihenfolge_setzen(anfrage: ReihenfolgeAnfrage, nutzer_id: Nutzer) -> None:
+    """Eigene Reihenfolge im Schrank speichern (Drag & Drop). Steht vor PUT "/{id}",
+    sonst hielte FastAPI „reihenfolge“ für die ID eines Kleidungsstücks."""
+    await service.reihenfolge_setzen(anfrage.ids, nutzer_id)
+
+
 @router.put("/{kleidungsstueck_id}")
 async def kleidungsstueck_aendern(
     kleidungsstueck_id: str,
@@ -210,7 +232,8 @@ async def kleidungsstueck_loeschen(kleidungsstueck_id: str, nutzer_id: Nutzer) -
 
 @router.get("")
 async def kleidungsstuecke_auflisten(nutzer_id: Nutzer) -> list[KleidungsstueckAntwort]:
-    """Alle eigenen Kleidungsstücke, neueste zuerst (für die Schrank-Übersicht)."""
+    """Alle eigenen Kleidungsstücke in Schrank-Reihenfolge: selbst sortierte nach ihrem Platz,
+    neue (noch ohne Platz) vorn, neueste zuerst."""
     return await service.alle(nutzer_id)
 
 

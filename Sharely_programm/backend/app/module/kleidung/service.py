@@ -222,6 +222,12 @@ async def loeschen(kleidungsstueck_id: str, nutzer_id: str) -> None:
     await bildspeicher.loeschen(teil["bild_pfad"])
 
 
+async def reihenfolge_setzen(ids: list[str], nutzer_id: str) -> None:
+    """Eigene Reihenfolge im Schrank speichern (Drag & Drop, Wunsch Katha, 08.12.2026).
+    `ids` = alle Teile in der neuen Reihenfolge. Doppelte IDs zählen nur beim ersten Mal."""
+    await repository.reihenfolge_setzen(list(dict.fromkeys(ids)), nutzer_id)
+
+
 async def alle(nutzer_id: str) -> list[KleidungsstueckAntwort]:
     """Alle Kleidungsstücke des Nutzers (für die Schrank-Übersicht)."""
     # „[… for k in …]“ heißt: für jedes Teil aus der Datenbank eine Antwort bauen, als Liste

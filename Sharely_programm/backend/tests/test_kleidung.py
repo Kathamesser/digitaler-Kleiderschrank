@@ -39,7 +39,15 @@ def client(monkeypatch, tmp_path, als_test_nutzer):
         return eintrag if eintrag and eintrag["nutzer_id"] == nutzer_id else None
 
     async def alle_des_nutzers(nutzer_id):
-        return [e for e in speicher.values() if e["nutzer_id"] == nutzer_id]
+        # wie die echte Datenbank: zuerst nach position (ohne position ganz vorn), dann neueste zuerst
+        eigene = [e for e in speicher.values() if e["nutzer_id"] == nutzer_id]
+        eigene.sort(key=lambda e: e["erstellt_am"], reverse=True)
+        return sorted(eigene, key=lambda e: -1 if e.get("position") is None else e["position"])
+
+    async def reihenfolge_setzen(ids, nutzer_id):
+        for i, k in enumerate(ids):
+            if k in speicher and speicher[k]["nutzer_id"] == nutzer_id:
+                speicher[k]["position"] = i
 
     async def aendern(kleidungsstueck_id, nutzer_id, daten):
         eintrag = await finden(kleidungsstueck_id, nutzer_id)
@@ -67,6 +75,7 @@ def client(monkeypatch, tmp_path, als_test_nutzer):
     monkeypatch.setattr(repository, "anlegen", anlegen)
     monkeypatch.setattr(repository, "finden", finden)
     monkeypatch.setattr(repository, "alle_des_nutzers", alle_des_nutzers)
+    monkeypatch.setattr(repository, "reihenfolge_setzen", reihenfolge_setzen)
     monkeypatch.setattr(get_settings(), "upload_ordner", str(tmp_path))
     with TestClient(app) as c:
         yield c
@@ -453,3 +462,23 @@ def test_loeschen_verliehener_teile_geht_nicht(client, tmp_path):
     # Teil und Foto sind noch da
     assert client.get(f"/api/kleidung/{k['id']}").status_code == 200
     assert len(list(tmp_path.rglob("*.png"))) == 1
+
+
+def test_eigene_reihenfolge_und_neue_teile_vorn(client):
+    """Drag & Drop im Schrank: Die gespeicherte Reihenfolge gilt, ein später hinzugefügtes Teil
+    steht trotzdem ganz vorn (Datum des Hinzufügens bleibt die Grundsortierung)."""
+    a, b, c = (hochladen(client, name=n).json()["id"] for n in "abc")
+    namen = lambda: [k["name"] for k in client.get("/api/kleidung").json()]
+    assert namen() == ["c", "b", "a"]  # ohne eigene Reihenfolge: neueste zuerst
+
+    assert client.put("/api/kleidung/reihenfolge", json={"ids": [a, c, b]}).status_code == 204
+    assert namen() == ["a", "c", "b"]
+
+    hochladen(client, name="d")
+    assert namen() == ["d", "a", "c", "b"]
+
+
+def test_reihenfolge_prueft_ids(client):
+    """Ungültige IDs → 422; fremde oder unbekannte IDs ändern nichts."""
+    assert client.put("/api/kleidung/reihenfolge", json={"ids": ["kaputt"]}).status_code == 422
+    assert client.put("/api/kleidung/reihenfolge", json={"ids": [str(ObjectId())]}).status_code == 204
