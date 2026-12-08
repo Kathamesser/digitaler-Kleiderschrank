@@ -12,12 +12,14 @@ Dazu die Prüfungen fürs Foto: Ist es wirklich ein Bild? Ist es zu groß? Ist n
 import uuid
 from datetime import datetime, time, timezone
 
+from pydantic import ValidationError
+
 from app.core import bildspeicher
 from app.core.config import get_settings
 from app.core import wertelisten as wl
 from app.module.kleidung import masse_berechnen, repository
 from app.module.outfits import repository as outfits_repository
-from app.module.kleidung.schemas import KleidungsstueckAntwort, KleidungsstueckNeu
+from app.module.kleidung.schemas import Eigenschaften, Groesse, KleidungsstueckAntwort, KleidungsstueckNeu
 
 
 # Eigene Fehlerarten: Die Küche meldet damit, was schiefging; router.py macht daraus die Antwort.
@@ -252,6 +254,22 @@ async def bild(kleidungsstueck_id: str, nutzer_id: str) -> tuple[bytes, str, str
         return await bildspeicher.laden(schluessel), bildspeicher.medientyp(schluessel), schluessel
     except bildspeicher.BildFehlt:
         raise NichtGefunden()
+
+
+def grenzen(art: str, groesse: dict | None, eigenschaften: dict) -> dict:
+    """Spannen für „Genaue Maße“ (masse_berechnen.grenzen). Unvollständige Angaben, wie sie beim
+    Tippen entstehen, zählen als nicht angegeben statt einen Fehler zu liefern."""
+    try:
+        g = Groesse(**groesse).model_dump(mode="json") if groesse else None
+    except (ValidationError, TypeError):
+        g = None
+    try:
+        e = Eigenschaften(**eigenschaften).model_dump(mode="json", exclude_none=True)
+    except (ValidationError, TypeError):
+        e = {}
+    spannen = masse_berechnen.grenzen(art, g, e)
+    return {"aus_groesse": g is not None,
+            "grenzen": {mp: {"von": von, "bis": bis} for mp, (von, bis) in spannen.items()}}
 
 
 def eingabe() -> dict:

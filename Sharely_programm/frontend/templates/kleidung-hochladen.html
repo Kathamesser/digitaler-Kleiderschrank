@@ -9,7 +9,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sharely – Kleidungsstück hinzufügen</title>
-  <link rel="stylesheet" href="../static/css/stil.css?v=33">
+  <link rel="stylesheet" href="../static/css/stil.css?v=34">
   <script src="../static/js/gemeinsam.js?v=7"></script>
   <script src="../static/js/beispieldaten.js?v=2"></script>
 </head>
@@ -387,15 +387,62 @@
         if (ev.target.value === "hemdkragen") massBereich.querySelector('[name="m-dehnbar"]').checked = false;
       };
     }
-    massBereich.onchange = sichtbarkeitAnpassen;
+    massBereich.onchange = (ev) => {
+      if (ev.target.dataset.messpunkt) return massFeldPruefen(ev.target); // eigenes Maß: nur prüfen
+      sichtbarkeitAnpassen();
+      grenzenAktualisieren();
+    };
     sichtbarkeitAnpassen();
     symboleEinsetzen(massBereich);
+    grenzenAktualisieren();
+  }
+
+  // Genaue Maße: erlaubte Spanne kommt vom Backend und hängt an Größe und Eigenschaften
+  // (großzügig um die gewählte Größe; ohne Größe die Spanne aller Größen). Umfänge flach = halbe Weite.
+  const komma = (x) => String(x).replace(".", ",");
+  let grenzenNr = 0; // nur die Antwort der letzten Anfrage zählt
+  async function grenzenAktualisieren() {
+    if (!massArt || massBereich.hidden || !EINGABE.kleidungsarten[massArt].massfelder.length) return;
+    const nr = ++grenzenNr;
+    const { groesse, eigenschaften } = masseingabeLesen(false);
+    let daten;
+    try {
+      const antwort = await api("/kleidung/eingabe/grenzen", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kleidungsart: massArt, groesse, eigenschaften }),
+      });
+      if (!antwort.ok) return;
+      daten = await antwort.json();
+    } catch {
+      return; // ohne Antwort prüft das Backend beim Speichern
+    }
+    if (nr !== grenzenNr) return;
+    for (const f of massBereich.querySelectorAll("[data-messpunkt]")) {
+      const g = daten.grenzen[f.dataset.messpunkt];
+      if (!g) continue;
+      const teiler = f.dataset.umfang ? 2 : 1;
+      f.min = Math.floor((g.von / teiler) * 10) / 10;
+      f.max = Math.ceil((g.bis / teiler) * 10) / 10;
+      const beschriftung = f.closest("label").querySelector("span");
+      let spanne = beschriftung.querySelector(".mass-spanne");
+      if (!spanne) beschriftung.append(spanne = Object.assign(document.createElement("small"), { className: "mass-spanne" }));
+      spanne.textContent = `${komma(f.min)}–${komma(f.max)} cm`;
+      f.dataset.ausGroesse = daten.aus_groesse ? "1" : "";
+      if (f.value !== "") massFeldPruefen(f);
+    }
+  }
+
+  function massFeldPruefen(f) {
+    const wert = Number(f.value);
+    const falsch = f.value !== "" && (Number.isNaN(wert) || wert < Number(f.min) || wert > Number(f.max));
+    f.classList.toggle("feld-fehler", falsch);
+    return falsch;
   }
 
   // Bisherige Eingaben merken, damit sie einen Wechsel der Kleidungsart überstehen
   function bisherigeGroesse() {
     if (massBereich.hidden || !massArt) return {};
-    const g = masseingabeLesen().groesse;
+    const g = masseingabeLesen(false).groesse;
     return g || { system: gewaehlt("m-system"), abteilung: gewaehlt("m-abteilung") };
   }
 
@@ -405,13 +452,13 @@
 
   // Eingaben lesen und prüfen (dieselben Grenzen wie im Backend). Ergebnis: groesse, eigenschaften,
   // masse (nur selbst gemessene) und eine Liste verständlicher Fehler.
-  function masseingabeLesen() {
+  function masseingabeLesen(pruefen = true) {
     const ergebnis = { groesse: null, eigenschaften: {}, masse: [], fehler: [] };
     if (massBereich.hidden || !massArt) return ergebnis;
     const info = EINGABE.kleidungsarten[massArt];
 
     // Zahlenfelder gegen ihre Grenzen prüfen (versteckte Felder zählen nicht)
-    for (const f of massBereich.querySelectorAll('input[type="number"]')) {
+    for (const f of pruefen ? massBereich.querySelectorAll('input[type="number"]') : []) {
       f.classList.remove("feld-fehler");
       if (f.value === "" || f.closest("[hidden]")) continue;
       const wert = Number(f.value);
@@ -419,6 +466,12 @@
       if (Number.isNaN(wert) || wert < Number(f.min) || wert > Number(f.max) || (ganz && !Number.isInteger(wert))) {
         f.classList.add("feld-fehler");
         const name = f.dataset.text.replace(/ \(.*\)$/, "");
+        if (f.dataset.messpunkt) {
+          const bezug = f.dataset.ausGroesse ? "zur gewählten Größe" : "zu dieser Kleidungsart";
+          ergebnis.fehler.push(`${name}: ${komma(f.value)} cm passt nicht ${bezug} (möglich ${komma(f.min)}–${komma(f.max)} cm` +
+                               `${f.dataset.umfang ? ", flach gemessen" : ""}).`);
+          continue;
+        }
         ergebnis.fehler.push(`${name}: bitte ${ganz ? "eine ganze Zahl " : ""}zwischen ${f.min} und ${f.max} eintragen.`);
       }
     }

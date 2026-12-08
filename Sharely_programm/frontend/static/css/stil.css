@@ -1476,6 +1476,7 @@ a.menue-zeile { text-decoration: none; }
 #mass-optional .mass-feld { margin-top: 16px; max-width: 260px; }
 .mass-dehnbar { margin-top: 18px; }
 .masse-raster .mass-feld { grid-template-columns: 1fr 90px; align-items: center; gap: 10px; }
+.mass-feld .mass-spanne { display: block; font-size: .8rem; color: var(--text-leise); }
 .feld-fehler { border-color: var(--rot) !important; background: #fdf1ef; }
 .mass-feld select {
   font: inherit; font-size: 1.05rem; color: var(--text); background: var(--feld);

@@ -117,16 +117,10 @@ def _welche_messpunkte(art: str, e: dict, system: str | None) -> list[str]:
     return [p for p in punkte if p not in weg]
 
 
-def berechnen(art: str, groesse: dict | None, eigenschaften: dict, gemessen: list[dict]) -> list[dict]:
-    """Alle Maße des Teils: aus der Größe, hochgerechnet und selbst gemessen (gemessen gewinnt).
-
-    groesse und eigenschaften wie in der Datenbank (model_dump), gemessen = vom Nutzer eingetragene
-    Maße [{messpunkt, wert_cm}]. Rückgabe sortiert wie MESSPUNKTE_JE_KLEIDUNGSART."""
-    e = eigenschaften or {}
+def _aus_groesse(art: str, groesse: dict | None, e: dict, punkte: list[str]) -> dict[str, tuple[float, str]]:
+    """Maße an `punkte`, die aus der Größe folgen: messpunkt → (cm, herkunft)."""
     system = groesse["system"] if groesse else None
-    punkte = _welche_messpunkte(art, e, system)
-    werte: dict[str, tuple[float, str]] = {}  # messpunkt → (cm, herkunft)
-
+    werte: dict[str, tuple[float, str]] = {}
     if groesse and system in ("buchstabe", "zahl", "wl", "kragenweite"):
         abteilung, koerper = _koerper_der_groesse(art, groesse)
         standard = wl.STANDARDFIGUR_DAMEN if abteilung == "damen" else wl.STANDARDFIGUR_HERREN
@@ -172,6 +166,18 @@ def berechnen(art: str, groesse: dict | None, eigenschaften: dict, gemessen: lis
             eu += wl.FAELLT_AUS_SCHUHGROESSE[e.get("faellt_aus") or "normal"]
             cm = eu / 1.5  # Pariser Stich: Innenlänge = EU-Größe ÷ 1,5
         werte["fusslaenge"] = (cm, "groesse")
+    return werte
+
+
+def berechnen(art: str, groesse: dict | None, eigenschaften: dict, gemessen: list[dict]) -> list[dict]:
+    """Alle Maße des Teils: aus der Größe, hochgerechnet und selbst gemessen (gemessen gewinnt).
+
+    groesse und eigenschaften wie in der Datenbank (model_dump), gemessen = vom Nutzer eingetragene
+    Maße [{messpunkt, wert_cm}]. Rückgabe sortiert wie MESSPUNKTE_JE_KLEIDUNGSART."""
+    e = eigenschaften or {}
+    system = groesse["system"] if groesse else None
+    punkte = _welche_messpunkte(art, e, system)
+    werte = _aus_groesse(art, groesse, e, punkte)
 
     # Schaft bei Stiefeln: eigener cm-Wert oder Standard der Stufe (nur Hinweis)
     if "calf-circ" in punkte and art == "schuhe":
@@ -187,3 +193,73 @@ def berechnen(art: str, groesse: dict | None, eigenschaften: dict, gemessen: lis
     return [{"messpunkt": mp, "wert_cm": round(float(cm), 1), "herkunft": herkunft}
             for mp, (cm, herkunft) in sorted(werte.items(), key=lambda x: reihenfolge.index(x[0]))
             if mp in punkte or herkunft == "gemessen"]
+
+
+# ---------------------------------------------------------------------------
+# Grenzen für „Genaue Maße“ (Wunsch Christian, 08.12.2026)
+# Ein selbst gemessener Wert muss zur gewählten Größe passen, aber großzügig: Teile fallen sehr
+# unterschiedlich aus, oversize kann weit über dem Körpermaß liegen. Spielraum als Faktor auf das
+# Maß der Größe. Ohne Größe gilt die ganze Spanne von der kleinsten bis zur größten Größe.
+# ---------------------------------------------------------------------------
+
+SPIELRAUM = {"umfang": (0.75, 1.5), "laenge": (0.75, 1.3), "fuss": (0.85, 1.2)}
+
+
+def _spielraum(messpunkt: str) -> tuple[float, float]:
+    if messpunkt == "fusslaenge":
+        return SPIELRAUM["fuss"]
+    return SPIELRAUM["umfang"] if messpunkt.endswith("-circ") else SPIELRAUM["laenge"]
+
+
+def _spanne(messpunkt: str, cm: float) -> tuple[float, float]:
+    unten, oben = _spielraum(messpunkt)
+    return cm * unten, cm * oben
+
+
+def _alle_groessen(art: str) -> list[dict]:
+    """Kleinste bis größte Größe jeder Schreibweise der Kleidungsart (für die Spanne ohne Größe)."""
+    systeme = set(wl.EINGABE_JE_KLEIDUNGSART[art]["groessen_systeme"])
+    if art == "unterwaesche":
+        systeme = {s for liste in wl.GROESSEN_SYSTEME_JE_UNTERART.values() for s in liste}
+    groessen = []
+    if systeme & {"buchstabe", "zahl", "wl", "kragenweite"}:
+        groessen += [{"system": "zahl", "abteilung": abteilung, "wert": zahl}
+                     for abteilung in ("damen", "herren") for zahl in _tabelle(abteilung)]
+    if "bh" in systeme:
+        band_von, band_bis = wl.BEREICHE["bh_band"][:2]
+        groessen += [{"system": "bh", "wert": {"band": band_von, "cup": wl.BH_CUPS[0]}},
+                     {"system": "bh", "wert": {"band": band_bis, "cup": wl.BH_CUPS[-1]}}]
+    if systeme & {"eu", "socken", "innenlaenge"}:
+        groessen += [{"system": "eu", "wert": w} for w in wl.BEREICHE["eu"][:2]]
+        groessen += [{"system": "innenlaenge", "wert": w} for w in wl.BEREICHE["innenlaenge"][:2]]
+    return groessen
+
+
+def grenzen(art: str, groesse: dict | None, eigenschaften: dict | None) -> dict[str, tuple[int, int]]:
+    """Erlaubte Spanne (von, bis) in ganzen cm für jedes selbst gemessene Maß der Kleidungsart.
+
+    Mit Größe: Maß der Größe × Spielraum. Ohne Größe (oder wenn die Größe zu einem Messpunkt
+    nichts sagt): von der kleinsten bis zur größten Größe, jeweils mit Spielraum."""
+    e = eigenschaften or {}
+    punkte = list(wl.MESSPUNKTE_JE_KLEIDUNGSART[art])
+    gesamt: dict[str, tuple[float, float]] = {}
+    for g in _alle_groessen(art):
+        for mp, (cm, _) in _aus_groesse(art, g, e, punkte).items():
+            von, bis = _spanne(mp, cm)
+            alt = gesamt.get(mp, (von, bis))
+            gesamt[mp] = (min(alt[0], von), max(alt[1], bis))
+    if "calf-circ" in punkte and art == "schuhe":  # Schaftweite: eigene Spanne der Eingabe
+        von, bis = wl.BEREICHE["schaftweite_cm"][:2]
+        gesamt["calf-circ"] = _spanne("calf-circ", von)[0], _spanne("calf-circ", bis)[1]
+
+    aus_groesse = _aus_groesse(art, groesse, e, punkte) if groesse else {}
+    ergebnis = {}
+    for mp in punkte:
+        if mp in aus_groesse:
+            von, bis = _spanne(mp, aus_groesse[mp][0])
+        elif mp in gesamt:
+            von, bis = gesamt[mp]
+        else:
+            von, bis = 1, 300
+        ergebnis[mp] = (max(1, int(von)), min(300, int(-(-bis // 1))))
+    return ergebnis

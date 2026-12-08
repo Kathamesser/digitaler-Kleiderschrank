@@ -305,6 +305,35 @@ def test_eingabe_fuer_die_seite(client):
     assert e["bereiche"]["w"] == [22, 48]
 
 
+def test_grenzen_der_genauen_masse(client):
+    """POST /api/kleidung/eingabe/grenzen: Spanne zur Größe, ohne Größe die aller Größen."""
+    from app.main import app
+
+    t = TestClient(app)
+    ohne = t.post("/api/kleidung/eingabe/grenzen", json={"kleidungsart": "pullover"}).json()
+    mit = t.post("/api/kleidung/eingabe/grenzen", json={
+        "kleidungsart": "pullover", "groesse": {"system": "buchstabe", "abteilung": "damen", "wert": "M"},
+        "eigenschaften": {"schnitt": "gerade"}}).json()
+    assert ohne["aus_groesse"] is False and mit["aus_groesse"] is True
+    b_ohne, b_mit = ohne["grenzen"]["bust-circ"], mit["grenzen"]["bust-circ"]
+    assert b_ohne["von"] < b_mit["von"] < 93.5 < b_mit["bis"] < b_ohne["bis"]
+    # halb getippte Größe (W fehlt) liefert die Spanne aller Größen statt eines Fehlers
+    halb = t.post("/api/kleidung/eingabe/grenzen", json={
+        "kleidungsart": "hosen", "groesse": {"system": "wl", "abteilung": "herren", "wert": {}}}).json()
+    assert halb["aus_groesse"] is False
+
+
+def test_genaues_mass_ausserhalb_der_groesse(client):
+    groesse = json.dumps({"system": "buchstabe", "abteilung": "damen", "wert": "M"})
+    zu_gross = json.dumps([{"messpunkt": "bust-circ", "wert_cm": 180}])
+    antwort = hochladen(client, kleidungsart="pullover", groesse=groesse, masse=zu_gross)
+    assert antwort.status_code == 422 and "Brustweite" in antwort.text
+    # ohne Größe gilt die Spanne aller Größen: 180 cm Brust ist dann möglich
+    assert hochladen(client, kleidungsart="pullover", masse=zu_gross).status_code == 201
+    passend = json.dumps([{"messpunkt": "bust-circ", "wert_cm": 110}])
+    assert hochladen(client, kleidungsart="pullover", groesse=groesse, masse=passend).status_code == 201
+
+
 def test_messpunkte_wie_in_der_glb():
     datei = Path(__file__).parents[3] / "docs" / "avatar" / "messpunkte.json"  # Repo-Hauptordner
     schluessel = json.loads(datei.read_text(encoding="utf-8"))["masse"].keys()

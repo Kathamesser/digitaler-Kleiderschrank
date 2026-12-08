@@ -19,6 +19,7 @@ from bson import ObjectId
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.core import wertelisten as wl
+from app.module.kleidung import masse_berechnen
 
 
 class Kleidungsart(str, Enum):
@@ -359,6 +360,22 @@ class KleidungsstueckNeu(KleidungsstueckAngaben):
         for mass in self.masse:
             if mass.messpunkt.value not in punkte:
                 raise ValueError(f"{wl.MESSPUNKTE[mass.messpunkt.value]} wird bei „{name}“ nicht gemessen.")
+
+        # Selbst gemessene Maße: großzügige Spanne um die gewählte Größe, ohne Größe die Spanne
+        # aller Größen (Wunsch Christian, 08.12.2026; masse_berechnen.grenzen)
+        if self.masse:
+            spannen = masse_berechnen.grenzen(
+                art, self.groesse.model_dump(mode="json") if self.groesse else None,
+                self.eigenschaften.model_dump(mode="json", exclude_none=True))
+            for mass in self.masse:
+                mp = mass.messpunkt.value
+                von, bis = spannen[mp]
+                if not von <= mass.wert_cm <= bis:
+                    feld = (wl.MASSFELDER_JE_KLEIDUNGSART.get(art, {}).get(mp) or wl.MASSFELDER[mp])[0]
+                    bezug = "zur gewählten Größe" if self.groesse else "zu „" + name + "“"
+                    flach = f", flach gemessen {von / 2:g}–{bis / 2:g} cm" if mp.endswith("-circ") else ""
+                    raise ValueError(f"{feld} {mass.wert_cm:g} cm passt nicht {bezug} "
+                                     f"(möglich {von}–{bis} cm{flach}).")
         return self
 
 
