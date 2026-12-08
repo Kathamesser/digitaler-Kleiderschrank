@@ -15,6 +15,7 @@ Adressen in dieser Datei (alle mit /api/kleidung davor):
 - DELETE "/{id}"            Kleidungsstück samt Foto löschen
 - GET    ""                 alle eigenen Kleidungsstücke
 - GET    "/eingabe"         was beim Anlegen je Kleidungsart gefragt wird
+- POST   "/eingabe/grenzen" erlaubte Spanne der genauen Maße zur gewählten Größe
 - GET    "/{id}"            ein Kleidungsstück
 - GET    "/{id}/bild"       das Foto dazu
 POST = anlegen, PUT = komplett ersetzen, PATCH = einen Teil ändern, GET = abrufen, DELETE = löschen.
@@ -57,6 +58,19 @@ def eingabe_je_kleidungsart() -> dict:
     Vorauswahl, gültige Bereiche, Maßfelder). Feste Listen, deshalb ohne Anmeldung.
     Steht vor „/{id}“, damit „eingabe“ nicht als Kennung gelesen wird."""
     return service.eingabe()
+
+
+class GrenzenAnfrage(BaseModel):
+    kleidungsart: Kleidungsart
+    groesse: dict | None = None
+    eigenschaften: dict = Field(default_factory=dict)
+
+
+@router.post("/eingabe/grenzen")
+def grenzen_der_masse(anfrage: GrenzenAnfrage) -> dict:
+    """Erlaubte Spanne (ganze cm) je Messpunkt für „Genaue Maße“, passend zur gewählten Größe.
+    Ohne oder mit unvollständiger Größe die Spanne aller Größen. Nur Rechnen, ohne Anmeldung."""
+    return service.grenzen(anfrage.kleidungsart.value, anfrage.groesse, anfrage.eigenschaften)
 
 
 def angaben_aus_formular(
