@@ -8,8 +8,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sharely – Outfits</title>
-  <link rel="stylesheet" href="../static/css/stil.css?v=26">
-  <script src="../static/js/gemeinsam.js?v=5"></script>
+  <link rel="stylesheet" href="../static/css/stil.css?v=27">
+  <script src="../static/js/gemeinsam.js?v=6"></script>
   <script src="../static/js/beispieldaten.js?v=2"></script>
 </head>
 <body>
@@ -379,10 +379,16 @@
     detail.showModal();
   }
 
-  // Löschen: erst nachfragen (confirm zeigt ein Ja/Nein-Fenster), dann im Backend löschen
+  // Löschen: erst im Bestätigungsfenster nachfragen (bestaetigen() aus gemeinsam.js,
+  // im Stil der Mockup-Fenster), dann im Backend löschen
   document.getElementById("d-loeschen").onclick = async () => {
     const o = offen;
-    if (!confirm(`Outfit „${o.name}“ löschen? Die Kleidungsstücke bleiben im Schrank.`)) return;
+    const sicher = await bestaetigen({
+      titel: "Outfit löschen?",
+      text: `Möchtest du „${o.name}“ wirklich löschen? Die Kleidungsstücke bleiben in deinem Schrank. Das lässt sich nicht rückgängig machen.`,
+      ja: "Outfit löschen",
+    });
+    if (!sicher) return;
     try {
       const antwort = await api(`/outfits/${encodeURIComponent(o.id)}`, { method: "DELETE" });
       if (!antwort.ok) throw new Error(fehlerText(await antwort.json()));

@@ -355,6 +355,20 @@ textarea { resize: vertical; min-height: 90px; }
   background: var(--flaeche); padding: 22px 44px 34px; border-top: 1.5px solid var(--linie);
 }
 .blatt-fuss button { font-size: 1.1rem; padding: 16px; }
+/* Bestätigungsfenster (bestaetigen() in gemeinsam.js): schmal, Titel kleiner, Symbol rot wie die Lösch-Knöpfe */
+.blatt.bestaetigen-fenster { width: min(560px, calc(100% - 32px)); }
+.bestaetigen-fenster .blatt-kopf h2 { font-size: 1.8rem; }
+.bestaetigen-fenster .blatt-kopf h2 svg { color: var(--rot); }
+.bestaetigen-fenster .blatt-inhalt p { margin: 0; font-size: 1.05rem; line-height: 1.5; color: var(--text-leise); overflow-wrap: anywhere; }
+.bestaetigen-fenster .blatt-fuss { grid-template-columns: 1fr 1fr; }
+@media (max-width: 767px) {
+  /* Handy: Titel und Knöpfe passen in eine Zeile */
+  .bestaetigen-fenster .blatt-kopf h2 { font-size: 1.45rem; gap: 10px; }
+  .bestaetigen-fenster .blatt-kopf h2 svg { width: 22px; height: 22px; flex: none; }
+  .bestaetigen-fenster .blatt-fuss { gap: 10px; }
+  .bestaetigen-fenster .blatt-fuss button { font-size: 1rem; padding: 14px 8px; gap: 6px; white-space: nowrap; }
+  .bestaetigen-fenster .blatt-fuss button svg { width: 18px; height: 18px; }
+}
 
 /* Bausteine im Filter-Fenster */
 .filter-titel { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
