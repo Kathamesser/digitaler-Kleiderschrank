@@ -122,6 +122,12 @@ svg { flex-shrink: 0; }
 }
 .fussleiste .knopf, .fussleiste .knopf-rand, .fussleiste .knopf-dunkel { min-width: min(330px, 100%); font-size: 1.15rem; padding: 16px 24px; }
 .inhalt-wachsen { flex: 1; margin-bottom: 32px; }
+/* Desktop: Die Fußleiste klebt am unteren Fensterrand und ist immer zu sehen, nicht erst nach dem
+   Scrollen (Wunsch Katha, 08.12.2026). Ist die Seite kürzer als das Fenster, steht sie wie bisher ganz unten.
+   Der Schatten nach oben trennt sie vom Inhalt, der darunter durchläuft. Handy/Tablet haben die Tab-Leiste. */
+@media (min-width: 1024px) {
+  .fussleiste { position: sticky; bottom: 16px; z-index: 10; box-shadow: 0 -6px 24px rgba(60, 40, 20, .12); }
+}
 
 /* ---------- Tab-Leiste unten (nur Handy und Tablet, Mockups handy/ und tablet/) ---------- */
 
@@ -1398,6 +1404,12 @@ a.menue-zeile { text-decoration: none; }
 .regler-cm input {
   width: 84px; padding: 4px 8px; border: 1.5px solid var(--feld-rand); border-radius: var(--rund-klein); background: var(--feld);
   font: inherit; color: var(--text); text-align: right; font-variant-numeric: tabular-nums;
+}
+
+/* Desktop: Platz für die festgeklebte Fußleiste lassen (ca. 102 px hoch, 16 px über dem Rand), sonst
+   verdeckt sie das untere Ende der Avatar-Karte und der Regler (08.12.2026) */
+@media (min-width: 1024px) {
+  .konf-buehne, .konf-regler { height: calc(100vh - 152px); }
 }
 
 /* Tablet: Avatar bleibt wie am Desktop links stehen (sticky), nur die Spalten werden schmaler */
