@@ -171,6 +171,38 @@ function fensterVerdrahten(fenster) {
   fenster.addEventListener("click", (e) => { if (e.target === fenster) fenster.close(); });
 }
 
+/** Foto groß ansehen (Wunsch Manuel, 08.12.2026): Ein Tippen aufs Bild oder auf den Knopf unten rechts öffnet es
+ *  bildschirmfüllend in einem <dialog>. Schließen per Kreuz, Tippen aufs Bild oder Esc. Auf dem Handy lässt sich
+ *  das Bild dort mit zwei Fingern weiter vergrößern. */
+function bildVergroessern(img) {
+  const oeffnen = () => {
+    let fenster = document.getElementById("bildansicht");
+    if (!fenster) {
+      fenster = document.createElement("dialog");
+      fenster.id = "bildansicht";
+      fenster.className = "bildansicht";
+      fenster.innerHTML = `<button type="button" class="symbolknopf" aria-label="Schließen">${SYMBOL.schliessen}</button><img alt="">`;
+      // Jeder Klick im Fenster (Kreuz, Bild oder Rand) schließt es wieder
+      fenster.addEventListener("click", () => fenster.close());
+      document.body.append(fenster);
+    }
+    const gross = fenster.querySelector("img");
+    gross.src = img.src;
+    gross.alt = img.alt;
+    fenster.showModal();
+  };
+  img.classList.add("vergroesserbar");
+  img.addEventListener("click", oeffnen);
+  // Sichtbarer Knopf, damit man auf dem Handy merkt, dass das Foto größer geht
+  const knopf = document.createElement("button");
+  knopf.type = "button";
+  knopf.className = "bild-gross-knopf";
+  knopf.setAttribute("aria-label", "Foto groß ansehen");
+  knopf.innerHTML = SYMBOL.ausdehnen;
+  knopf.addEventListener("click", oeffnen);
+  img.after(knopf);
+}
+
 /** Bestätigungsfenster im Stil der Mockup-Fenster statt des grauen confirm() vom Browser
  *  (Wunsch Katha, 08.12.2026). Gibt ein Promise zurück: true = bestätigt, false = abgebrochen
  *  (Abbrechen, ✕, Esc oder Klick neben das Fenster). Benutzung:

@@ -9,8 +9,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sharely – Kleidungsstück</title>
-  <link rel="stylesheet" href="../static/css/stil.css?v=27">
-  <script src="../static/js/gemeinsam.js?v=6"></script>
+  <link rel="stylesheet" href="../static/css/stil.css?v=28">
+  <script src="../static/js/gemeinsam.js?v=7"></script>
   <script src="../static/js/beispieldaten.js?v=2"></script>
 </head>
 <body>
@@ -148,6 +148,8 @@
     bild.src = bildUrl(k);
     bild.alt = titelVon(k);
     bild.onerror = () => { rahmen.innerHTML = SYMBOL.buegel; };
+    // Tippen aufs Foto zeigt es groß (Wunsch Manuel, 08.12.2026); ohne Foto ersetzt onerror den Rahmen samt Knopf
+    bildVergroessern(bild);
 
     const status = STATUS.find((s) => s.wert === k.status) || { symbol: "haus", text: k.status };
     document.getElementById("status").innerHTML = `${SYMBOL[status.symbol]} `;
