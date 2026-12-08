@@ -201,12 +201,18 @@ a.chip { text-decoration: none; }
    Langes Drücken auf dem Handy soll kein Link-Menü und keine Textauswahl öffnen. */
 #raster .karte { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 #raster.beim-ziehen, #raster.beim-ziehen * { cursor: grabbing; }
-.karte.karte-platzhalter { opacity: .35; border: 2.5px dashed var(--primaer); box-shadow: none; }
-/* Kopie, die am Zeiger hängt; pointer-events: none, damit darunter die Zielkarte gefunden wird */
+.karte.karte-platzhalter {
+  opacity: .35; border: 2.5px dashed var(--primaer); box-shadow: none; transition: opacity .2s, box-shadow .2s;
+}
+/* Kopie, die am Zeiger hängt; pointer-events: none, damit darunter die Zielkarte gefunden wird.
+   Die Position kommt über „translate“ aus schrank.html (folgt dem Zeiger ohne Verzögerung),
+   Anheben (scale, rotate, Schatten) läuft als weicher Übergang (08.12.2026). */
 .karte.karte-geist {
   position: fixed; left: 0; top: 0; z-index: 50; pointer-events: none; margin: 0;
-  box-shadow: 0 18px 40px rgba(60, 40, 20, .28); opacity: .95;
+  scale: 1; rotate: 0deg; transition: scale .2s cubic-bezier(.2, .8, .2, 1), rotate .2s cubic-bezier(.2, .8, .2, 1), box-shadow .2s;
 }
+.karte.karte-geist.gehoben { scale: 1.05; rotate: 2deg; box-shadow: 0 22px 44px rgba(60, 40, 20, .3); }
+@media (prefers-reduced-motion: reduce) { .karte.karte-geist { transition: none; } }
 .karte {
   position: relative; display: flex; flex-direction: column; text-align: left; text-decoration: none; color: inherit;
   background: var(--flaeche); border: 2.5px solid transparent; border-radius: var(--rund); padding: 10px 10px 16px;

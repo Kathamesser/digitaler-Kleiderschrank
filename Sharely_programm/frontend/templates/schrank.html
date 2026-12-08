@@ -6,7 +6,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sharely – Kleiderschrank</title>
-  <link rel="stylesheet" href="../static/css/stil.css?v=32">
+  <link rel="stylesheet" href="../static/css/stil.css?v=33">
   <script src="../static/js/gemeinsam.js?v=7"></script>
   <script src="../static/js/beispieldaten.js?v=2"></script>
 </head>
@@ -357,6 +357,28 @@
     if (raster.dataset.gezogen) { e.preventDefault(); e.stopPropagation(); delete raster.dataset.gezogen; }
   }, true);
 
+  // Weiche Bewegungen (08.12.2026): Wer im Betriebssystem „Bewegung reduzieren“ eingestellt hat, bekommt keine Animation
+  const ruhig = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const WEICH = "cubic-bezier(.2, .8, .2, 1)"; // schnell los, sanft ankommen
+
+  /** FLIP-Trick: Positionen merken, Reihenfolge ändern, dann jede Karte von ihrem alten Platz
+      zum neuen gleiten lassen, statt sie springen zu lassen. */
+  function gleiten(aenderung) {
+    const karten = [...raster.querySelectorAll(".karte")];
+    const vorher = new Map(karten.map((k) => [k, k.getBoundingClientRect()]));
+    aenderung();
+    if (ruhig) return;
+    for (const k of karten) {
+      const a = vorher.get(k);
+      const b = k.getBoundingClientRect();
+      const dx = a.left - b.left, dy = a.top - b.top;
+      if (!dx && !dy) continue;
+      // Läuft schon eine Bewegung, startet die neue dort, wo die Karte gerade ist (a ist schon die sichtbare Stelle)
+      k.getAnimations().forEach((x) => x.cancel());
+      k.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], { duration: 260, easing: WEICH });
+    }
+  }
+
   function zugStarten() {
     const { karte } = zug;
     const r = karte.getBoundingClientRect();
@@ -368,24 +390,35 @@
     zug.geist.classList.add("karte-geist");
     zug.geist.style.width = `${r.width}px`;
     zug.geist.style.height = `${r.height}px`;
+    zug.geist.style.translate = `${r.left}px ${r.top}px`; // gleich an der richtigen Stelle, nicht erst oben links
     document.body.append(zug.geist);
     karte.classList.add("karte-platzhalter");
     raster.classList.add("beim-ziehen");
     if (navigator.vibrate && zug.finger) navigator.vibrate(15);
     zugBewegen();
+    // Erst im nächsten Bild „anheben“, damit die Vergrößerung als Übergang zu sehen ist
+    requestAnimationFrame(() => zug && zug.geist.classList.add("gehoben"));
     zug.scroller = setInterval(randScrollen, 16);
   }
 
+  /** Zeigerbewegung: höchstens einmal pro Bild rechnen, das wirkt ruhiger und spart Arbeit. */
   function zugBewegen() {
+    if (!zug.bild) zug.bild = requestAnimationFrame(zugAnwenden);
+  }
+
+  function zugAnwenden() {
+    if (!zug || !zug.aktiv) return;
+    zug.bild = 0;
     const { geist, karte } = zug;
-    geist.style.transform = `translate(${zug.x - zug.versatzX}px, ${zug.y - zug.versatzY}px) rotate(2deg)`;
+    geist.style.translate = `${zug.x - zug.versatzX}px ${zug.y - zug.versatzY}px`;
     // Welche Karte liegt unter dem Zeiger? (der Geist lässt Klicks durch, siehe stil.css)
     const ziel = document.elementFromPoint(zug.x, zug.y)?.closest(".karte");
     if (!ziel || ziel === karte || ziel.parentElement !== raster) return;
+    // Gleitet das Ziel gerade noch, warten: sonst springen zwei Karten hin und her
+    if (ziel.getAnimations().length) return;
     const karten = [...raster.children];
     // Nach hinten gezogen: hinter das Ziel, nach vorn gezogen: davor
-    if (karten.indexOf(karte) < karten.indexOf(ziel)) ziel.after(karte);
-    else ziel.before(karte);
+    gleiten(() => (karten.indexOf(karte) < karten.indexOf(ziel) ? ziel.after(karte) : ziel.before(karte)));
   }
 
   /** Nahe am oberen oder unteren Fensterrand langsam mitscrollen (bei langen Schränken). */
@@ -406,12 +439,26 @@
   async function zugBeenden() {
     const { karte, geist, scroller } = zug;
     clearInterval(scroller);
-    geist.remove();
-    karte.classList.remove("karte-platzhalter");
+    // Steht noch eine Zeigerbewegung aus, sie jetzt erledigen, damit die letzte Position zählt
+    if (zug.bild) { cancelAnimationFrame(zug.bild); zugAnwenden(); }
     raster.classList.remove("beim-ziehen");
     raster.dataset.gezogen = "1";
     setTimeout(() => delete raster.dataset.gezogen, 0); // falls kein Klick folgt (Finger)
     zug = null;
+
+    // Loslassen: Der Geist fliegt weich auf den Platz der Karte und wird dort wieder flach,
+    // erst dann verschwindet er und die echte Karte ist wieder zu sehen
+    const ziel = karte.getBoundingClientRect();
+    const landen = ruhig ? Promise.resolve() : geist.animate(
+      [{}, { translate: `${ziel.left}px ${ziel.top}px`, scale: 1, rotate: "0deg", boxShadow: "0 2px 12px rgba(44, 58, 94, .07)" }],
+      { duration: 240, easing: WEICH, fill: "forwards" },
+    ).finished;
+    const aufraeumen = () => {
+      geist.remove();
+      karte.classList.remove("karte-platzhalter");
+    };
+    landen.catch(() => {}).finally(aufraeumen);
+    setTimeout(aufraeumen, 400); // zur Sicherheit, falls ein Browser das Ende der Animation nicht meldet
 
     // Neue Reihenfolge der sichtbaren Karten; ausgefilterte Teile behalten ihren Platz,
     // die sichtbaren werden in ihre bisherigen Plätze in der neuen Reihenfolge einsortiert.
