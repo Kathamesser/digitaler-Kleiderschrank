@@ -171,6 +171,74 @@ function fensterVerdrahten(fenster) {
   fenster.addEventListener("click", (e) => { if (e.target === fenster) fenster.close(); });
 }
 
+/** Foto groß ansehen (Wunsch Manuel, 08.12.2026): Ein Tippen aufs Bild oder auf den Knopf unten rechts öffnet es
+ *  bildschirmfüllend in einem <dialog>. Schließen per Kreuz, Tippen aufs Bild oder Esc. Auf dem Handy lässt sich
+ *  das Bild dort mit zwei Fingern weiter vergrößern. */
+function bildVergroessern(img) {
+  const oeffnen = () => {
+    let fenster = document.getElementById("bildansicht");
+    if (!fenster) {
+      fenster = document.createElement("dialog");
+      fenster.id = "bildansicht";
+      fenster.className = "bildansicht";
+      fenster.innerHTML = `<button type="button" class="symbolknopf" aria-label="Schließen">${SYMBOL.schliessen}</button><img alt="">`;
+      // Jeder Klick im Fenster (Kreuz, Bild oder Rand) schließt es wieder
+      fenster.addEventListener("click", () => fenster.close());
+      document.body.append(fenster);
+    }
+    const gross = fenster.querySelector("img");
+    gross.src = img.src;
+    gross.alt = img.alt;
+    fenster.showModal();
+  };
+  img.classList.add("vergroesserbar");
+  img.addEventListener("click", oeffnen);
+  // Sichtbarer Knopf, damit man auf dem Handy merkt, dass das Foto größer geht
+  const knopf = document.createElement("button");
+  knopf.type = "button";
+  knopf.className = "bild-gross-knopf";
+  knopf.setAttribute("aria-label", "Foto groß ansehen");
+  knopf.innerHTML = SYMBOL.ausdehnen;
+  knopf.addEventListener("click", oeffnen);
+  img.after(knopf);
+}
+
+/** Bestätigungsfenster im Stil der Mockup-Fenster statt des grauen confirm() vom Browser
+ *  (Wunsch Katha, 08.12.2026). Gibt ein Promise zurück: true = bestätigt, false = abgebrochen
+ *  (Abbrechen, ✕, Esc oder Klick neben das Fenster). Benutzung:
+ *    if (!(await bestaetigen({ titel: "Outfit löschen?", text: "…", ja: "Löschen" }))) return;
+ *  Das Fenster wird jedes Mal neu gebaut und danach wieder entfernt; es legt sich auch über
+ *  ein schon offenes Fenster (z. B. die Outfit-Details). */
+function bestaetigen({ titel, text, ja = "Löschen", symbol = "muell" }) {
+  return new Promise((fertig) => {
+    const fenster = document.createElement("dialog");
+    fenster.className = "blatt bestaetigen-fenster";
+    fenster.setAttribute("aria-labelledby", "bestaetigen-titel");
+    fenster.innerHTML = `
+      <header class="blatt-kopf">
+        <h2 id="bestaetigen-titel">${SYMBOL[symbol] || ""}<span></span></h2>
+        <button type="button" class="symbolknopf" data-schliessen aria-label="Schließen">${SYMBOL.schliessen}</button>
+      </header>
+      <div class="blatt-inhalt"><p></p></div>
+      <footer class="blatt-fuss">
+        <button type="button" class="knopf-rand" data-schliessen>Abbrechen</button>
+        <button type="button" class="knopf-rot" data-ja>${SYMBOL[symbol] || ""}<span></span></button>
+      </footer>`;
+    // Texte mit textContent einsetzen, damit z. B. ein Outfit-Name nie als HTML gelesen wird
+    fenster.querySelector("h2 span").textContent = titel;
+    fenster.querySelector(".blatt-inhalt p").textContent = text;
+    fenster.querySelector("[data-ja] span").textContent = ja;
+    let ergebnis = false;
+    fenster.querySelector("[data-ja]").onclick = () => { ergebnis = true; fenster.close(); };
+    fensterVerdrahten(fenster); // Abbrechen, ✕ und Klick daneben schließen
+    // „close“ kommt bei jedem Schließen (auch Esc): Antwort geben und Fenster wegräumen
+    fenster.addEventListener("close", () => { fenster.remove(); fertig(ergebnis); });
+    document.body.append(fenster);
+    fenster.showModal();
+    fenster.querySelector("[data-schliessen].knopf-rand").focus(); // Enter löscht nicht aus Versehen
+  });
+}
+
 /** „Lenas“, „Jonas’“: Vorname im Genitiv für Titel wie „Lenas Kleiderschrank“. */
 // Endet der Vorname auf s, ß, x oder z, kommt nur ein Apostroph dran, sonst ein „s“.
 function genitiv(name) {

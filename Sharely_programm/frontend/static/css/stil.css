@@ -355,6 +355,20 @@ textarea { resize: vertical; min-height: 90px; }
   background: var(--flaeche); padding: 22px 44px 34px; border-top: 1.5px solid var(--linie);
 }
 .blatt-fuss button { font-size: 1.1rem; padding: 16px; }
+/* Bestätigungsfenster (bestaetigen() in gemeinsam.js): schmal, Titel kleiner, Symbol rot wie die Lösch-Knöpfe */
+.blatt.bestaetigen-fenster { width: min(560px, calc(100% - 32px)); }
+.bestaetigen-fenster .blatt-kopf h2 { font-size: 1.8rem; }
+.bestaetigen-fenster .blatt-kopf h2 svg { color: var(--rot); }
+.bestaetigen-fenster .blatt-inhalt p { margin: 0; font-size: 1.05rem; line-height: 1.5; color: var(--text-leise); overflow-wrap: anywhere; }
+.bestaetigen-fenster .blatt-fuss { grid-template-columns: 1fr 1fr; }
+@media (max-width: 767px) {
+  /* Handy: Titel und Knöpfe passen in eine Zeile */
+  .bestaetigen-fenster .blatt-kopf h2 { font-size: 1.45rem; gap: 10px; }
+  .bestaetigen-fenster .blatt-kopf h2 svg { width: 22px; height: 22px; flex: none; }
+  .bestaetigen-fenster .blatt-fuss { gap: 10px; }
+  .bestaetigen-fenster .blatt-fuss button { font-size: 1rem; padding: 14px 8px; gap: 6px; white-space: nowrap; }
+  .bestaetigen-fenster .blatt-fuss button svg { width: 18px; height: 18px; }
+}
 
 /* Bausteine im Filter-Fenster */
 .filter-titel { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
@@ -384,6 +398,22 @@ textarea { resize: vertical; min-height: 90px; }
 .grossbild { aspect-ratio: 3 / 4; border-radius: var(--rund-gross); overflow: hidden; display: flex; align-items: center; justify-content: center; }
 .grossbild img { width: 100%; height: 100%; object-fit: cover; }
 .grossbild > svg { width: 150px; height: 150px; stroke-width: 1.3; }
+/* Foto groß ansehen (Wunsch Manuel, 08.12.2026): Tippen aufs Foto öffnet es bildschirmfüllend */
+.grossbild { position: relative; }
+.grossbild img.vergroesserbar { cursor: zoom-in; }
+.bild-gross-knopf {
+  position: absolute; right: 12px; bottom: 12px; width: 40px; height: 40px; border: none; border-radius: 50%;
+  display: grid; place-items: center; background: rgba(255, 255, 255, .85); color: var(--text); cursor: zoom-in;
+}
+.bildansicht {
+  width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: none;
+  background: transparent; overflow: hidden;
+}
+.bildansicht::backdrop { background: rgba(20, 26, 44, .92); }
+.bildansicht img { display: block; width: 100%; height: 100%; object-fit: contain; cursor: zoom-out; }
+.bildansicht .symbolknopf {
+  position: fixed; top: calc(14px + env(safe-area-inset-top)); right: 14px; z-index: 1; background: rgba(255, 255, 255, .9);
+}
 
 /* Zwei Spalten: Bild links, Angaben rechts (Hinzufügen, Detail) */
 .zwei-spalten { display: grid; grid-template-columns: minmax(260px, 2fr) minmax(0, 3.6fr); gap: 50px; }
@@ -1095,7 +1125,17 @@ a.menue-zeile { text-decoration: none; }
   .grossbild > svg { width: 90px; height: 90px; }
   .bildrahmen { aspect-ratio: 5 / 3; }
   /* Eigenschaften: Bezeichnung links, Wert rechts wie im Mockup */
-  .eigenschaften > div { grid-template-columns: 110px minmax(0, 1fr); gap: 10px; padding: 12px 0; min-height: 0; }
+  /* Die Spalte für die Bezeichnung ist so breit wie die längste Bezeichnung der Liste (subgrid), damit lange
+     Wörter wie „Kleidungsart“ in der Titelschrift nicht in den Wert ragen (iPhone, 08.12.2026). */
+  .eigenschaften { display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: 14px; }
+  .eigenschaften > div { grid-column: 1 / -1; grid-template-columns: subgrid; gap: 10px 14px; padding: 12px 0; min-height: 0; }
+  .eigenschaften dt { font-size: 1.05rem; }
+  /* Ältere Browser ohne subgrid: feste Spalte, lange Bezeichnungen dürfen umbrechen */
+  @supports not (grid-template-columns: subgrid) {
+    .eigenschaften { display: block; }
+    .eigenschaften > div { grid-template-columns: 116px minmax(0, 1fr); }
+    .eigenschaften dt { overflow-wrap: anywhere; hyphens: auto; }
+  }
 }
 
 /* Gesperrte Auswahl (z. B. Status „Verliehen“ beim Hinzufügen, Kategorien bis zum eigenen Modul) */

@@ -1,6 +1,7 @@
 <!doctype html>
 <!-- Mockup „Desktop · Kleidungsstück – Detailansicht (Overlay)“. Daten live aus GET /api/kleidung/{id}.
-     Verleihen/Verschenken öffnet das Fenster aus dem Mockup „Anfrage stellen – Leihen / Verschenken (Overlay)“ mit Beispiel-Freunden.
+     Verleihen/Verschenken ist ausgegraut, bis das Modul Verleihen ein Backend hat (Wunsch Manuel, 08.12.2026); das Fenster aus dem
+     Mockup „Anfrage stellen – Leihen / Verschenken (Overlay)“ mit Beispiel-Freunden ist unten schon fertig.
      „Bearbeiten“ führt zu kleidung-hochladen.html?id=… (PUT /api/kleidung/{id}, 24.11.2026).
      „Löschen“ nutzt DELETE /api/kleidung/{id} (24.11.2026).
      Favorit umschalten, Verleihen und Anprobieren haben hier noch kein Backend. -->
@@ -9,8 +10,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sharely – Kleidungsstück</title>
-  <link rel="stylesheet" href="../static/css/stil.css?v=26">
-  <script src="../static/js/gemeinsam.js?v=5"></script>
+  <link rel="stylesheet" href="../static/css/stil.css?v=28">
+  <script src="../static/js/gemeinsam.js?v=7"></script>
   <script src="../static/js/beispieldaten.js?v=2"></script>
 </head>
 <body>
@@ -45,7 +46,7 @@
         <button class="knopf-dunkel breit" style="margin-top: 30px" disabled title="Kommt mit dem 3D-Avatar"><span data-symbol="anprobieren"></span> Kleidung anprobieren</button>
         <!-- Bearbeiten neben Verleihen, Löschen darunter über die ganze Breite (Wunsch Katha, 24.11.2026) -->
         <div class="zeile" style="margin-top: 18px">
-          <button type="button" class="knopf-rand gruen" id="verleihen"><span data-symbol="senden"></span> Verleihen / Verschenken</button>
+          <button type="button" class="knopf-rand gruen" id="verleihen" disabled title="Kommt mit dem Modul Verleihen"><span data-symbol="senden"></span> Verleihen / Verschenken</button>
           <a class="knopf" id="bearbeiten"><span data-symbol="stift"></span> Bearbeiten</a>
         </div>
         <button type="button" class="knopf-gefahr breit" id="loeschen" style="margin-top: 18px"><span data-symbol="muell"></span> Löschen</button>
@@ -101,8 +102,8 @@
   // So funktioniert diese Seite (Detailansicht eines Kleidungsstücks):
   // Die Adresse enthält ?id=…; damit wird das Teil vom Backend geladen (ganz unten), und zeige()
   // füllt Foto, Status und die Tabelle der Eigenschaften. Nur ausgefüllte Angaben erscheinen.
-  // „Bearbeiten“ führt zur Hinzufügen-Seite im Bearbeiten-Modus; „Verleihen / Verschenken“
-  // öffnet das Anfrage-Fenster (noch ohne Backend, mit Beispiel-Freunden).
+  // „Bearbeiten“ führt zur Hinzufügen-Seite im Bearbeiten-Modus; „Verleihen / Verschenken“ ist ausgegraut,
+  // bis das Modul Verleihen ein Backend hat (das Anfrage-Fenster unten ist schon vorbereitet).
   seitenkopf("Mein Kleiderschrank");
 
   const meldung = document.getElementById("meldung");
@@ -148,6 +149,8 @@
     bild.src = bildUrl(k);
     bild.alt = titelVon(k);
     bild.onerror = () => { rahmen.innerHTML = SYMBOL.buegel; };
+    // Tippen aufs Foto zeigt es groß (Wunsch Manuel, 08.12.2026); ohne Foto ersetzt onerror den Rahmen samt Knopf
+    bildVergroessern(bild);
 
     const status = STATUS.find((s) => s.wert === k.status) || { symbol: "haus", text: k.status };
     document.getElementById("status").innerHTML = `${SYMBOL[status.symbol]} `;
@@ -191,10 +194,10 @@
     }
     document.getElementById("masse").hidden = !masse.length;
 
-    // Verleihen und Verschenken gehen nur bei eigenen Teilen, die gerade im Schrank liegen
+    // Verleihen und Verschenken bleiben gesperrt (disabled im HTML), bis das Modul Verleihen ein Backend hat
+    // (Wunsch Manuel, 08.12.2026). Zum Freischalten später „disabled“ im HTML entfernen und hier sperren, was nicht geht:
+    // nur eigene Teile, die gerade im Schrank liegen (verleihen.disabled = k.status !== "im_schrank").
     const verleihen = document.getElementById("verleihen");
-    verleihen.disabled = k.status !== "im_schrank";
-    if (verleihen.disabled) verleihen.title = "Geht nur bei eigenen Teilen, die gerade im Schrank sind";
     verleihen.onclick = () => anfrageOeffnen(k);
     document.getElementById("bearbeiten").href = `kleidung-hochladen.html?id=${encodeURIComponent(k.id)}`;
 
