@@ -13,9 +13,12 @@ für ein Feld (z. B. „Kaufdatum darf nicht in der Zukunft liegen“).
 
 from datetime import date, datetime
 from enum import Enum
+from typing import Any
 
 from bson import ObjectId
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
+
+from app.core import wertelisten as wl
 
 
 class Kleidungsart(str, Enum):
@@ -120,11 +123,115 @@ class Messpunkt(str, Enum):
     armlaenge = "armlaenge"
 
 
+# ---------------------------------------------------------------- Maßeingabe (08.12.2026)
+# Die Auswahllisten kommen direkt aus app/core/wertelisten.py (eine Quelle für Code und
+# Datenbank-Prüfregeln). Beschreibung: docs/datenmodell/MASSEINGABE.md.
+
+Abteilung = Enum("Abteilung", {k: k for k in wl.ABTEILUNGEN}, type=str)
+GroessenSystem = Enum("GroessenSystem", {k: k for k in wl.GROESSEN_SYSTEME}, type=str)
+MassHerkunft = Enum("MassHerkunft", {k: k for k in wl.MASS_HERKUNFT}, type=str)
+
+
+def _ganzzahl(wert, name: str, bereich: tuple[int, int], schritt: int = 1) -> int:
+    """Ganze Zahl im gültigen Bereich, sonst ein verständlicher Fehler."""
+    if isinstance(wert, bool) or not isinstance(wert, (int, float)) or wert != int(wert):
+        raise ValueError(f"{name} muss eine ganze Zahl sein.")
+    von, bis = bereich
+    if not von <= wert <= bis or (wert - von) % schritt:
+        schritte = f" in {schritt}er-Schritten" if schritt > 1 else ""
+        raise ValueError(f"{name} liegt zwischen {von} und {bis}{schritte}.")
+    return int(wert)
+
+
+class Groesse(BaseModel):
+    """Größe vom Etikett. Wie `wert` aussieht, hängt am `system` (wl.GROESSEN_SYSTEME)."""
+
+    abteilung: Abteilung | None = None
+    system: GroessenSystem
+    wert: Any
+
+    @model_validator(mode="after")
+    def wert_pruefen(self):
+        system, w = self.system.value, self.wert
+        if system in wl.SYSTEME_MIT_ABTEILUNG and self.abteilung is None:
+            raise ValueError("Bitte Damen, Herren oder Unisex wählen.")
+        if system not in wl.SYSTEME_MIT_ABTEILUNG:
+            self.abteilung = None
+        if system == "buchstabe":
+            if w not in wl.BUCHSTABENGROESSEN:
+                raise ValueError(f"Größe muss eine von {', '.join(wl.BUCHSTABENGROESSEN)} sein.")
+        elif system == "zahl":
+            tabelle = wl.GROESSENTABELLE_DAMEN if self.abteilung.value == "damen" else wl.GROESSENTABELLE_HERREN
+            if isinstance(w, bool) or w not in tabelle:
+                raise ValueError(f"Zahlengröße liegt zwischen {min(tabelle)} und {max(tabelle)} (gerade Zahlen).")
+        elif system == "wl":
+            if not isinstance(w, dict) or "w" not in w:
+                raise ValueError("Bei W/L ist mindestens W nötig, z. B. {\"w\": 32, \"l\": 32}.")
+            neu = {"w": _ganzzahl(w["w"], "W", wl.BEREICHE["w"])}
+            if w.get("l") is not None:
+                neu["l"] = _ganzzahl(w["l"], "L", wl.BEREICHE["l"])
+            self.wert = neu
+        elif system == "kragenweite":
+            if self.abteilung.value == "damen":
+                raise ValueError("Die Kragenweite gibt es nur bei Herren- und Unisex-Hemden.")
+            self.wert = _ganzzahl(w, "Kragenweite", wl.BEREICHE["kragenweite"])
+        elif system == "bh":
+            if not isinstance(w, dict) or w.get("cup") not in wl.BH_CUPS:
+                raise ValueError(f"BH-Größe braucht Unterbrustband und Cup ({wl.BH_CUPS[0]} bis {wl.BH_CUPS[-1]}).")
+            self.wert = {"band": _ganzzahl(w.get("band"), "Unterbrustband", wl.BEREICHE["bh_band"], 5), "cup": w["cup"]}
+        elif system == "socken":
+            if not isinstance(w, dict):
+                raise ValueError("Sockengröße als Bereich angeben, z. B. 39–42.")
+            von = _ganzzahl(w.get("von"), "Sockengröße", wl.BEREICHE["socken"])
+            bis = _ganzzahl(w.get("bis"), "Sockengröße", wl.BEREICHE["socken"])
+            if von >= bis:
+                raise ValueError("Bei der Sockengröße muss „von“ kleiner als „bis“ sein.")
+            self.wert = {"von": von, "bis": bis}
+        elif system == "eu":
+            von, bis = wl.BEREICHE["eu"]
+            if isinstance(w, bool) or not isinstance(w, (int, float)) or not von <= w <= bis or (w * 2) != int(w * 2):
+                raise ValueError(f"Schuhgröße liegt zwischen {von} und {bis}, halbe Größen sind erlaubt.")
+            self.wert = float(w) if w != int(w) else int(w)
+        elif system == "innenlaenge":
+            von, bis = wl.BEREICHE["innenlaenge"]
+            if isinstance(w, bool) or not isinstance(w, (int, float)) or not von <= w <= bis:
+                raise ValueError(f"Innenlänge liegt zwischen {von} und {bis} cm.")
+            self.wert = round(float(w), 1)
+        return self
+
+
+# Eigenschaften: alle Auswahlfelder aus wl.EIGENSCHAFTEN, dazu dehnbar und die Zahlenfelder.
+_Auswahl = {name: Enum(name.capitalize(), {k: k for k in werte}, type=str) for name, werte in wl.EIGENSCHAFTEN.items()}
+
+
+class Eigenschaften(BaseModel):
+    """Schnitt, Ärmel, Länge … Welche Felder und Werte zu einer Kleidungsart passen,
+    prüft KleidungsstueckAngaben (wl.EINGABE_JE_KLEIDUNGSART)."""
+
+    schnitt: _Auswahl["schnitt"] | None = None
+    aermel: _Auswahl["aermel"] | None = None
+    kragen: _Auswahl["kragen"] | None = None
+    laenge: _Auswahl["laenge"] | None = None
+    beinlaenge: _Auswahl["beinlaenge"] | None = None
+    bundhoehe: _Auswahl["bundhoehe"] | None = None
+    groessenvariante: _Auswahl["groessenvariante"] | None = None
+    faellt_aus: _Auswahl["faellt_aus"] | None = None
+    unterart: _Auswahl["unterart"] | None = None
+    schuhart: _Auswahl["schuhart"] | None = None
+    schaftweite: _Auswahl["schaftweite"] | None = None
+    dehnbar: bool | None = None
+    laenge_cm: float | None = None
+    schaftweite_cm: float | None = None
+    rumpflaenge_cm: float | None = None
+
+
 class Mass(BaseModel):
-    """Ein Maß des Kleidungsstücks in cm (ERM: Kleidungsmass)."""
+    """Ein Maß des Kleidungsstücks in cm (ERM: Kleidungsmass). Von Hand eingetragene
+    Maße sind „gemessen“; „groesse“ und „hochgerechnet“ setzt die App selbst."""
 
     messpunkt: Messpunkt
     wert_cm: float = Field(gt=0, le=300)
+    herkunft: MassHerkunft = MassHerkunft.gemessen
 
     @field_validator("wert_cm")
     @classmethod
@@ -150,6 +257,9 @@ class KleidungsstueckAngaben(BaseModel):
     # Vorbereitet, noch ohne eigene Logik: Kategorien kommen mit eigenem
     # Modul; ob die IDs existieren und dem Nutzer gehören, prüft erst das.
     kategorie_ids: list[str] = []
+    # Maßeingabe (08.12.2026): Größe vom Etikett und Eigenschaften, daraus später die Maße
+    groesse: Groesse | None = None
+    eigenschaften: Eigenschaften = Eigenschaften()
     masse: list[Mass] = []
 
     @field_validator("name", mode="before")
@@ -201,6 +311,55 @@ class KleidungsstueckNeu(KleidungsstueckAngaben):
     """Angaben beim Anlegen: zusätzlich der Status, den der Nutzer wählt."""
 
     status: StatusBeimAnlegen = StatusBeimAnlegen.im_schrank
+
+    # Nur beim Anlegen und Bearbeiten, nicht beim Lesen: Teile von vor dem 08.12.2026 haben
+    # noch Maße an beliebigen Messpunkten und keine Eigenschaften, die sollen lesbar bleiben.
+    @model_validator(mode="after")
+    def passt_zur_kleidungsart(self):
+        """Größe, Eigenschaften und Maße müssen zur Kleidungsart passen (MASSEINGABE.md).
+        Nicht angegebene Eigenschaften bekommen die Vorauswahl der Kleidungsart."""
+        art = self.kleidungsart.value
+        eingabe = wl.EINGABE_JE_KLEIDUNGSART[art]
+        name = wl.KLEIDUNGSARTEN[art]
+        angegeben = self.eigenschaften.model_dump(exclude_none=True)
+
+        # Eigenschaften: nur die der Kleidungsart, nur deren Werte; Fehlendes mit Vorauswahl füllen
+        erlaubt = set(eingabe["eigenschaften"]) | set(eingabe["zahlen"])
+        if eingabe["dehnbar"] is not None and art != "unterwaesche":
+            erlaubt.add("dehnbar")
+        for feld, wert in angegeben.items():
+            if feld not in erlaubt:
+                raise ValueError(f"„{feld}“ gibt es bei „{name}“ nicht.")
+            if feld in eingabe["eigenschaften"] and wert.value not in eingabe["eigenschaften"][feld]["werte"]:
+                werte = ", ".join(eingabe["eigenschaften"][feld]["werte"])
+                raise ValueError(f"{feld} „{wert.value}“ passt nicht zu „{name}“ (möglich: {werte}).")
+            if feld in eingabe["zahlen"]:
+                von, bis = eingabe["zahlen"][feld]
+                if not von <= wert <= bis:
+                    raise ValueError(f"{feld} liegt bei „{name}“ zwischen {von} und {bis} cm.")
+                setattr(self.eigenschaften, feld, round(wert, 1))
+        for feld, d in eingabe["eigenschaften"].items():
+            if feld not in angegeben:
+                setattr(self.eigenschaften, feld, _Auswahl[feld](d["vorauswahl"]))
+        if self.eigenschaften.dehnbar is None and eingabe["dehnbar"] is not None:
+            self.eigenschaften.dehnbar = eingabe["dehnbar"]
+
+        # Größe: nur Schreibweisen, die die Kleidungsart (bei Unterwäsche: die Unterart) kennt
+        if self.groesse is not None:
+            systeme = eingabe["groessen_systeme"]
+            if art == "unterwaesche":
+                systeme = wl.GROESSEN_SYSTEME_JE_UNTERART[self.eigenschaften.unterart.value]
+            if self.groesse.system.value not in systeme:
+                moeglich = ", ".join(wl.GROESSEN_SYSTEME[s] for s in systeme) or "keine"
+                raise ValueError(f"{wl.GROESSEN_SYSTEME[self.groesse.system.value]} passt nicht zu „{name}“ "
+                                 f"(möglich: {moeglich}).")
+
+        # Maße: nur Messpunkte, die bei der Kleidungsart geprüft werden
+        punkte = wl.MESSPUNKTE_JE_KLEIDUNGSART[art]
+        for mass in self.masse:
+            if mass.messpunkt.value not in punkte:
+                raise ValueError(f"{wl.MESSPUNKTE[mass.messpunkt.value]} wird bei „{name}“ nicht gemessen.")
+        return self
 
 
 class KleidungsstueckAntwort(KleidungsstueckAngaben):

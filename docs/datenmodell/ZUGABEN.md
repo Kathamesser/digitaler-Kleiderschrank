@@ -1,5 +1,7 @@
 # Zugaben für die Passform
 
+> **Seit 08.12.2026:** Die Messpunkte je Kleidungsart haben statt Pflicht/optional eine **Richtung** (beidseitig, nur „zu eng“, Länge), einige Punkte sind dazugekommen (Hüfte am Saum, Knie, Wade, Oberschenkel …). Ob ein Punkt in die Ampel zählt, hängt jetzt an der Herkunft des Werts. Die Zugaben gelten für **selbst gemessene** Werte; Werte aus der Größentabelle werden Körper gegen Körper verglichen. Gültig: `MASSEINGABE.md` und `wertelisten.MESSPUNKTE_JE_KLEIDUNGSART`. Die Tabelle in Abschnitt 4 zeigt den Stand vom 26.10.2026.
+
 Stand: 26.10.2026 · Christian/Claude(Laptop.Code) · **Startwerte entschieden von Christian (26.10.2026), werden nach Tests mit echten Teilen angepasst.** Die gültigen Zahlen stehen im Code: `Sharely_programm/backend/app/core/wertelisten.py` → `MESSPUNKTE_JE_KLEIDUNGSART`, in der Datenbank an `kleidungsarten.messpunkte`.
 
 ## 1. Worum es geht
@@ -65,13 +67,14 @@ Die Zugaben gehören zu „Kleidungsart + Messpunkt“, also genau dorthin, wo a
 ```js
 // kleidungsarten, Dokument „hosen“
 messpunkte: [
-  { messpunkt: "waist-circ", pflicht: true, zugabe_min: 0, zugabe_max: 5, einheit: "prozent" },
-  { messpunkt: "schrittlaenge", pflicht: false, zugabe_min: -6, zugabe_max: 0, einheit: "cm" },
+  { messpunkt: "waist-circ", richtung: "beidseitig", zugabe_min: 0, zugabe_max: 5, einheit: "prozent" },
+  { messpunkt: "thigh-circ", richtung: "nur_eng", zugabe_min: 5, zugabe_max: null, einheit: "prozent" },
+  { messpunkt: "schrittlaenge", richtung: "laenge", zugabe_min: -6, zugabe_max: 0, einheit: "cm" },
   …
 ]
 ```
 
-Im Code ist `wertelisten.MESSPUNKTE_JE_KLEIDUNGSART` die eine Quelle, je Messpunkt `(pflicht, zugabe_min, zugabe_max)`. Die Einheit folgt aus dem Messpunkt (`einheit_der_zugabe`: Umfänge in Prozent, Längen in cm). `datenbank_einrichten --stammdaten` spielt sie ein. Die Prüfregel verlangt `zugabe_min`, `zugabe_max` (Zahl) und `einheit` (`prozent` oder `cm`).
+Im Code ist `wertelisten.MESSPUNKTE_JE_KLEIDUNGSART` die eine Quelle, je Messpunkt `(richtung, zugabe_min, zugabe_max)` (bis 08.12.2026: `pflicht` statt `richtung`). Die Einheit folgt aus dem Messpunkt (`einheit_der_zugabe`: Umfänge in Prozent, Längen in cm). `datenbank_einrichten --stammdaten` spielt sie ein. Die Prüfregel verlangt `richtung`, `zugabe_min` (Zahl), `zugabe_max` (Zahl, bei `nur_eng` leer) und `einheit` (`prozent` oder `cm`).
 
 Ändern: Werte in `wertelisten.py` anpassen, dann `python -m app.datenbank_einrichten --stammdaten` laufen lassen (überschreibt die Messpunkt-Listen in `kleidungsarten`).
 

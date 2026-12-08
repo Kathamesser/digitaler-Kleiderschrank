@@ -65,6 +65,12 @@ def angaben_aus_formular(
     masse: Annotated[
         str | None, Form(description='JSON-Liste, z. B. [{"messpunkt": "waist-circ", "wert_cm": 80}]')
     ] = None,
+    groesse: Annotated[
+        str | None, Form(description='JSON, z. B. {"abteilung": "damen", "system": "buchstabe", "wert": "M"}')
+    ] = None,
+    eigenschaften: Annotated[
+        str | None, Form(description='JSON, z. B. {"schnitt": "gerade", "aermel": "lang"}')
+    ] = None,
 ) -> KleidungsstueckNeu:
     """Formularfelder → KleidungsstueckNeu. Nötig, weil FastAPI ein
     Formular-Modell nicht zusammen mit einer Datei annimmt. Regelverstöße aus
@@ -73,20 +79,22 @@ def angaben_aus_formular(
     Hintergrund: Weil ein Foto dabei ist, schickt der Browser die Angaben als Formular
     (wie beim Absenden eines Formulars auf einer Website), nicht als JSON. Diese Funktion
     sammelt die einzelnen Formularfelder ein und baut daraus ein geprüftes Kleidungsstück-Modell."""
-    # Die Maße kommen als Text im JSON-Format; json.loads macht daraus eine Python-Liste
-    try:
-        masse_liste = json.loads(masse) if masse else []
-    except json.JSONDecodeError:
-        raise RequestValidationError([{
-            "type": "json_invalid", "loc": ("body", "masse"),
-            "msg": "Maße müssen eine JSON-Liste sein.", "input": masse,
-        }])
+    # Maße, Größe und Eigenschaften kommen als Text im JSON-Format; json.loads macht daraus Python-Werte
+    def aus_json(feld: str, text: str | None, leer, meldung: str):
+        try:
+            return json.loads(text) if text else leer
+        except json.JSONDecodeError:
+            raise RequestValidationError([{"type": "json_invalid", "loc": ("body", feld), "msg": meldung, "input": text}])
+
+    masse_liste = aus_json("masse", masse, [], "Maße müssen eine JSON-Liste sein.")
+    groesse_daten = aus_json("groesse", groesse, None, "Die Größe muss JSON sein.")
+    eigenschaften_daten = aus_json("eigenschaften", eigenschaften, {}, "Die Eigenschaften müssen JSON sein.")
     try:
         return KleidungsstueckNeu(
             kleidungsart=kleidungsart, name=name, favorit=favorit, privat=privat,
             farbe=farbe, material=material, saison=saison or [], preis=preis,
             kaufdatum=kaufdatum, status=status_, kategorie_ids=kategorie_ids or [],
-            masse=masse_liste,
+            masse=masse_liste, groesse=groesse_daten, eigenschaften=eigenschaften_daten,
         )
     except ValidationError as fehler:
         raise RequestValidationError(fehler.errors(include_url=False, include_context=False))
@@ -102,7 +110,8 @@ async def kleidungsstueck_digitalisieren(
 
     Pflicht sind nur `bild` und `kleidungsart`. Mehrfachauswahl (`saison`,
     `kategorie_ids`) wird als wiederholtes Feld geschickt:
-    `saison=herbst&saison=winter`. `masse` kommt als JSON-Text.
+    `saison=herbst&saison=winter`. `masse`, `groesse` und `eigenschaften` kommen als JSON-Text
+    (Werte je Kleidungsart: docs/datenmodell/MASSEINGABE.md).
     """
     # Ein Byte mehr als erlaubt lesen, damit der Service "zu groß" erkennt,
     # ohne beliebig große Dateien in den Speicher zu holen.

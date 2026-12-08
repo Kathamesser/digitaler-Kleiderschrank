@@ -75,7 +75,7 @@ STATUS = {
     "wunsch": "Wunschartikel",
 }
 
-# Messpunkte: die 22 Messbänder der Avatar-GLB (docs/avatar/messpunkte.json).
+# Messpunkte: die 24 Messbänder der Avatar-GLB (docs/avatar/messpunkte.json).
 # Maße von Kleidungsstücken werden an denselben Stellen genommen.
 MESSPUNKTE = {
     "neck-circ": "Halsumfang",
@@ -104,55 +104,61 @@ MESSPUNKTE = {
     "armlaenge": "Armlänge",
 }
 
-# Welche Messpunkte bei einer Kleidungsart abgefragt und für die Passform
-# verglichen werden (besprochen mit Christian, 20.10.2026), mit der Zugabe,
-# bei der das Teil „passt“ (Startwerte, entschieden von Christian, 26.10.2026;
-# Herleitung: docs/datenmodell/ZUGABEN.md).
-#   (pflicht, zugabe_min, zugabe_max)
-#   pflicht = True: bestimmt die Ampel „passt / eng / weit“; False: nur Hinweis
-#   zugabe = Maß Kleidungsstück − Maß Figur, bei Umfängen in Prozent des
-#   Körpermaßes, bei Längen in cm (siehe einheit_der_zugabe).
+# Welche Messpunkte bei einer Kleidungsart für die Passform verglichen werden,
+# in welche Richtung und mit welcher Zugabe (Prüfpunkte überarbeitet von Christian,
+# 08.12.2026, docs/datenmodell/MASSEINGABE.md Abschnitt 5; Zugaben-Startwerte vom
+# 26.10.2026, Herleitung docs/datenmodell/ZUGABEN.md).
+#   (richtung, zugabe_min, zugabe_max)
+#   richtung: "beidseitig" = eng / passt / weit, "nur_eng" = nur „zu eng“ wird gemeldet,
+#             "laenge" = zu kurz / zu lang (zu lang ist immer nur ein Hinweis)
+#   zugabe = Maß Kleidungsstück − Maß Figur, bei Umfängen in Prozent des Körpermaßes,
+#            bei Längen in cm (siehe einheit_der_zugabe); bei "nur_eng" gibt es kein Maximum (None).
+# Die Richtung gilt für den Grundschnitt. Was der Schnitt daran ändert (z. B. „gerade“: Taille
+# nur „zu eng“, „oversize“: nie „weit“), und ob ein Punkt in die Ampel zählt oder nur ein Hinweis
+# ist (hängt an der Herkunft des Werts, MASS_HERKUNFT), regelt später das Modul passform.
 # Liegt zusätzlich in `kleidungsarten.messpunkte`.
+_OBERTEIL_ARME = {"schulterbreite_ruecken": ("beidseitig", -1, 3), "upperarm-circ": ("nur_eng", 8, None),
+                  "armlaenge": ("laenge", -3, 3)}
 MESSPUNKTE_JE_KLEIDUNGSART = {
     "tops": {
-        "bust-circ": (True, 4, 15), "waist-circ": (True, 3, 25),
-        "schulterbreite_ruecken": (False, -1, 3), "armlaenge": (False, -3, 3), "neck-circ": (False, 2, 6),
-        "upperarm-circ": (False, 8, 25), "napetowaist-dist": (False, -2, 6),
+        "bust-circ": ("beidseitig", 4, 15), "waist-circ": ("beidseitig", 3, 25), "hips-circ": ("nur_eng", 0, None),
+        **_OBERTEIL_ARME, "neck-circ": ("nur_eng", 2, None),  # Hals nur bei Hemdkragen
     },
     "pullover": {
-        "bust-circ": (True, 6, 25), "waist-circ": (True, 5, 35),
-        "schulterbreite_ruecken": (False, -1, 6), "armlaenge": (False, -2, 4),
-        "upperarm-circ": (False, 10, 35), "napetowaist-dist": (False, -2, 8),
-    },
-    # Schrittlänge optional, weil Shorts mit unter „Hosen“ fallen. Sie ist
-    # negativ, weil das Körpermaß bis zum Boden geht.
-    "hosen": {
-        "waist-circ": (True, 0, 5), "hips-circ": (True, 3, 15),
-        "schrittlaenge": (False, -6, 0), "thigh-circ": (False, 5, 30), "ankle-circ": (False, 0, 100),
-    },
-    "roecke": {"waist-circ": (True, 0, 5), "hips-circ": (True, 3, 20)},
-    "kleider": {
-        "bust-circ": (True, 5, 15), "waist-circ": (True, 3, 20), "hips-circ": (True, 4, 25),
-        "underbust-circ": (False, 3, 15), "schulterbreite_ruecken": (False, -1, 3),
+        "bust-circ": ("beidseitig", 6, 25), "waist-circ": ("beidseitig", 5, 35), "hips-circ": ("nur_eng", 0, None),
+        "schulterbreite_ruecken": ("beidseitig", -1, 6), "upperarm-circ": ("nur_eng", 10, None),
+        "armlaenge": ("laenge", -2, 4), "neck-circ": ("nur_eng", 2, None),  # Hals nur bei Rollkragen
     },
     "jacken": {
-        "bust-circ": (True, 10, 25), "waist-circ": (True, 10, 35),
-        "hips-circ": (False, 5, 25), "schulterbreite_ruecken": (False, 0, 4), "armlaenge": (False, 0, 4),
-        "upperarm-circ": (False, 25, 45),
+        "bust-circ": ("beidseitig", 10, 25), "waist-circ": ("beidseitig", 10, 35), "hips-circ": ("nur_eng", 5, None),
+        "schulterbreite_ruecken": ("beidseitig", 0, 4), "upperarm-circ": ("nur_eng", 25, None),
+        "armlaenge": ("laenge", 0, 4),
     },
-    # Innenlänge Schuh = Fußlänge + 1,5 cm (Pariser Stich)
-    "schuhe": {"fusslaenge": (True, 1, 2), "calf-circ": (False, 0, 15)},
-    # BH und Slip stecken in einer Art, deshalb alles optional
-    "unterwaesche": {
-        "underbust-circ": (False, -10, 0), "bust-circ": (False, -5, 5),
-        "waist-circ": (False, -15, 0), "hips-circ": (False, -15, 0),
+    # Schrittlänge negativ, weil das Körpermaß bis zum Boden geht.
+    "hosen": {
+        "waist-circ": ("beidseitig", 0, 5), "hips-circ": ("beidseitig", 3, 15), "thigh-circ": ("nur_eng", 5, None),
+        "knee-circ": ("nur_eng", 0, None), "calf-circ": ("nur_eng", 0, None), "ankle-circ": ("nur_eng", 0, None),
+        "schrittlaenge": ("laenge", -6, 0),
+    },
+    "roecke": {"waist-circ": ("beidseitig", 0, 5), "hips-circ": ("beidseitig", 3, 20), "thigh-circ": ("nur_eng", 0, None)},
+    "kleider": {
+        "bust-circ": ("beidseitig", 5, 15), "underbust-circ": ("beidseitig", 3, 15), "waist-circ": ("beidseitig", 3, 20),
+        "hips-circ": ("beidseitig", 4, 25), **_OBERTEIL_ARME,
     },
     "einteiler": {
-        "bust-circ": (True, 5, 20), "waist-circ": (True, 3, 25), "hips-circ": (True, 4, 20),
-        "schrittlaenge": (False, -6, 0), "napetowaist-dist": (False, -1, 4),
+        "bust-circ": ("beidseitig", 5, 20), "waist-circ": ("beidseitig", 3, 25), "hips-circ": ("beidseitig", 4, 20),
+        "thigh-circ": ("nur_eng", 5, None), "schrittlaenge": ("laenge", -6, 0), **_OBERTEIL_ARME,
     },
+    # BH, Slip, Unterhemd, Socken stecken in einer Art; welche Punkte zählen, folgt aus der Unterart.
+    "unterwaesche": {
+        "underbust-circ": ("beidseitig", -10, 0), "bust-circ": ("beidseitig", -5, 5),
+        "hips-circ": ("beidseitig", -15, 0), "thigh-circ": ("nur_eng", -10, None), "fusslaenge": ("beidseitig", 0, 2),
+    },
+    # Innenlänge Schuh = Fußlänge + 1,5 cm (Pariser Stich)
+    "schuhe": {"fusslaenge": ("beidseitig", 1, 2), "calf-circ": ("nur_eng", 0, None)},
     "accessoires": {},
 }
+PRUEF_RICHTUNGEN = ["beidseitig", "nur_eng", "laenge"]
 
 
 def einheit_der_zugabe(messpunkt: str) -> str:
@@ -172,3 +178,251 @@ LEIH_ANGEFRAGT_VON = ["besitzer", "empfaenger"]
 LEIH_STATUS = ["angefragt", "aktiv", "abgelehnt", "zurueckgegeben", "abgeschlossen"]
 NEUIGKEIT_TYPEN = ["update", "hinweis", "info"]
 IMPORTIERT_PER = ["link", "beschreibung"]
+
+
+# ================================================================ Maßeingabe (08.12.2026)
+# Der Nutzer gibt die Größe vom Etikett an (S/M/L, Zahl, W/L …) und wenige Eigenschaften
+# (Schnitt, Ärmel, Länge …); daraus entstehen im Hintergrund die Maße an den Messpunkten.
+# Entschieden von Christian (08.12.2026), Datenbank-Überarbeitung vom Team freigegeben.
+# Beschreibung und Begründungen: docs/datenmodell/MASSEINGABE.md.
+
+ABTEILUNGEN = {"damen": "Damen", "herren": "Herren", "unisex": "Unisex"}  # Unisex nutzt die Herren-Tabelle
+
+# Wie die Größe angegeben ist (groesse.system) und wie groesse.wert dann aussieht
+GROESSEN_SYSTEME = {
+    "buchstabe": "Buchstabengröße",    # wert: "M"
+    "zahl": "Zahlengröße",             # wert: 40
+    "wl": "Jeans W/L",                 # wert: {"w": 32, "l": 32} (l darf fehlen)
+    "kragenweite": "Kragenweite",      # wert: 40 (Herren-Hemden; 39/40 → 40)
+    "bh": "BH-Größe",                  # wert: {"band": 75, "cup": "B"}
+    "socken": "Sockengröße",           # wert: {"von": 39, "bis": 42}
+    "eu": "Schuhgröße EU",             # wert: 38.5
+    "innenlaenge": "Innenlänge in cm",  # wert: 25.5 (Schuhe)
+}
+BUCHSTABENGROESSEN = ["XXS", "XS", "S", "M", "L", "XL", "XXL", "XXXL"]
+BH_CUPS = ["AA", "A", "B", "C", "D", "E", "F", "G", "H"]
+
+# Gültige Zahlenbereiche der Eingaben (je einschließlich)
+BEREICHE = {
+    "w": (22, 48), "l": (26, 38),          # Zoll, ganze Zahlen
+    "kragenweite": (35, 48),
+    "bh_band": (60, 110),                  # in 5er-Schritten
+    "eu": (16, 50),                        # halbe Größen erlaubt
+    "innenlaenge": (10, 35),               # cm
+    "socken": (16, 50),
+    "schaftweite_cm": (25, 60),
+    "laenge_cm_oberteil": (30, 120),       # Kragen hinten bis Saum
+    "laenge_cm_rock": (25, 120),           # Bund bis Saum
+    "laenge_cm_kleid": (60, 160),          # Schulternaht bis Saum
+    "rumpflaenge_cm": (50, 100),           # Einteiler: Schulter bis Schritt (senkrecht)
+}
+
+# Mögliche Werte der Eigenschaften (alle Kleidungsarten zusammen); welche Werte
+# eine Kleidungsart anbietet, steht in EINGABE_JE_KLEIDUNGSART.
+EIGENSCHAFTEN = {
+    "schnitt": {
+        "tailliert": "tailliert", "gerade": "gerade", "oversize": "oversize",
+        "skinny": "skinny", "slim": "slim", "weit": "weit",
+        "eng": "eng (Bleistift)", "ausgestellt": "ausgestellt",
+        "etui": "Etui / eng anliegend", "a_linie": "A-Linie", "empire": "Empire",
+    },
+    "aermel": {"lang": "lang", "dreiviertel": "3/4", "kurz": "kurz", "ohne": "ohne"},
+    "kragen": {"normal": "normal", "rollkragen": "Rollkragen", "ohne": "ohne", "hemdkragen": "Hemdkragen"},
+    "laenge": {
+        "normal": "normal", "cropped": "cropped",
+        "kurz": "kurz (bis Taille)", "hueftlang": "hüftlang", "lang": "lang / Mantel",
+        "mini": "Mini", "knielang": "knielang", "midi": "Midi", "maxi": "Maxi",
+    },
+    "beinlaenge": {"lang": "lang", "siebenachtel": "7/8", "knielang": "knielang", "shorts": "Shorts"},
+    "bundhoehe": {"high_waist": "high waist", "normal": "normal", "tief": "tief (hüftig)"},
+    "groessenvariante": {"normal": "Normalgröße", "kurz": "Kurzgröße", "lang": "Langgröße"},
+    "faellt_aus": {"klein": "fällt klein aus", "normal": "normal", "gross": "fällt groß aus"},
+    "unterart": {"bh": "BH", "slip": "Slip / Boxershorts", "unterhemd": "Unterhemd", "socken": "Socken"},
+    "schuhart": {"sneaker": "Sneaker / Halbschuh", "sandale": "Sandale", "stiefelette": "Stiefelette", "stiefel": "Stiefel"},
+    "schaftweite": {"normal": "normal", "weit": "weit", "xl": "XL"},
+}
+# Ja/Nein- und Zahlen-Eigenschaften (kein fester Wertevorrat)
+EIGENSCHAFTEN_JA_NEIN = ["dehnbar"]
+EIGENSCHAFTEN_ZAHL = {"laenge_cm": "Länge in cm", "schaftweite_cm": "Schaftweite in cm", "rumpflaenge_cm": "Rumpflänge in cm"}
+
+# Woher ein Maß stammt (masse[].herkunft). Davon hängt ab, ob es in die Ampel zählt:
+# "groesse" und "gemessen" sind verlässlich (Ampel), "hochgerechnet" nur ein Hinweis.
+MASS_HERKUNFT = {
+    "groesse": "aus der Größentabelle bzw. einer Größenangabe (W/L, BH, EU …)",
+    "hochgerechnet": "von der Standardfigur hochgerechnet",
+    "gemessen": "selbst gemessen",
+}
+
+
+def _e(werte: str, vorauswahl, pflicht: bool = False) -> dict:
+    """Eine Eigenschaft einer Kleidungsart: angebotene Werte, Vorauswahl, Pflicht (= immer sichtbar)."""
+    return {"werte": werte.split(), "vorauswahl": vorauswahl, "pflicht": pflicht}
+
+
+_FAELLT_AUS = _e("klein normal gross", "normal")
+# Was beim Anlegen je Kleidungsart abgefragt wird (MASSEINGABE.md Abschnitt 2).
+#   groessen_systeme: erlaubte Schreibweisen der Größe
+#   abteilung: Vorauswahl der Abteilung ("avatar" = nach dem Geschlecht des Avatars), None = wird nicht gefragt
+#   eigenschaften: {name: werte/vorauswahl/pflicht}; dehnbar: {"vorauswahl": bool}; zahlen: {name: Bereich}
+EINGABE_JE_KLEIDUNGSART = {
+    "pullover": {
+        "groessen_systeme": ["buchstabe", "zahl"], "abteilung": "avatar",
+        "eigenschaften": {
+            "schnitt": _e("tailliert gerade oversize", "gerade", True),
+            "aermel": _e("lang dreiviertel ohne", "lang"),
+            "kragen": _e("normal rollkragen", "normal"),
+            "laenge": _e("normal cropped", "normal"),
+            "faellt_aus": _FAELLT_AUS,
+        },
+        "dehnbar": True, "zahlen": {"laenge_cm": BEREICHE["laenge_cm_oberteil"]},
+    },
+    "tops": {
+        "groessen_systeme": ["buchstabe", "zahl", "kragenweite"], "abteilung": "avatar",
+        "eigenschaften": {
+            "schnitt": _e("tailliert gerade oversize", "gerade", True),
+            "aermel": _e("lang kurz ohne", "kurz"),
+            "kragen": _e("ohne hemdkragen", "ohne"),
+            "laenge": _e("normal cropped", "normal"),
+            "faellt_aus": _FAELLT_AUS,
+        },
+        "dehnbar": True, "zahlen": {"laenge_cm": BEREICHE["laenge_cm_oberteil"]},
+    },
+    "jacken": {
+        "groessen_systeme": ["buchstabe", "zahl"], "abteilung": "avatar",
+        "eigenschaften": {
+            "schnitt": _e("tailliert gerade oversize", "gerade", True),
+            "laenge": _e("kurz hueftlang lang", "hueftlang", True),
+            "aermel": _e("lang ohne", "lang"),  # ohne = Weste
+            "faellt_aus": _FAELLT_AUS,
+        },
+        "dehnbar": False, "zahlen": {},
+    },
+    "hosen": {
+        "groessen_systeme": ["buchstabe", "zahl", "wl"], "abteilung": "avatar",
+        "eigenschaften": {
+            "schnitt": _e("skinny slim gerade weit", "gerade", True),
+            "beinlaenge": _e("lang siebenachtel knielang shorts", "lang", True),
+            "bundhoehe": _e("high_waist normal tief", "normal"),
+            "groessenvariante": _e("normal kurz lang", "normal"),
+            "faellt_aus": _FAELLT_AUS,
+        },
+        "dehnbar": False, "zahlen": {},
+    },
+    "roecke": {
+        "groessen_systeme": ["buchstabe", "zahl"], "abteilung": "damen",
+        "eigenschaften": {
+            "schnitt": _e("eng gerade ausgestellt", "gerade", True),
+            "laenge": _e("mini knielang midi maxi", "knielang", True),
+            "bundhoehe": _e("high_waist normal tief", "normal"),
+            "faellt_aus": _FAELLT_AUS,
+        },
+        "dehnbar": False, "zahlen": {"laenge_cm": BEREICHE["laenge_cm_rock"]},
+    },
+    "kleider": {
+        "groessen_systeme": ["buchstabe", "zahl"], "abteilung": "damen",
+        "eigenschaften": {
+            "schnitt": _e("etui a_linie empire gerade", "gerade", True),
+            "laenge": _e("mini knielang midi maxi", "knielang", True),
+            "aermel": _e("lang kurz ohne", "ohne"),
+            "faellt_aus": _FAELLT_AUS,
+        },
+        "dehnbar": False, "zahlen": {"laenge_cm": BEREICHE["laenge_cm_kleid"]},
+    },
+    "einteiler": {
+        "groessen_systeme": ["buchstabe", "zahl"], "abteilung": "avatar",
+        "eigenschaften": {
+            "schnitt": _e("tailliert gerade weit", "gerade", True),
+            "beinlaenge": _e("lang siebenachtel shorts", "lang", True),
+            "aermel": _e("lang kurz ohne", "ohne"),
+            "groessenvariante": _e("normal kurz lang", "normal"),
+            "faellt_aus": _FAELLT_AUS,
+        },
+        "dehnbar": False, "zahlen": {"rumpflaenge_cm": BEREICHE["rumpflaenge_cm"]},
+    },
+    "unterwaesche": {
+        # Welche Größe passt, hängt an der Unterart (GROESSEN_SYSTEME_JE_UNTERART)
+        "groessen_systeme": ["bh", "buchstabe", "zahl", "socken"], "abteilung": "avatar",
+        "eigenschaften": {
+            "unterart": _e("bh slip unterhemd socken", "slip", True),
+            "faellt_aus": _FAELLT_AUS,
+        },
+        "dehnbar": True, "zahlen": {},  # dehnbar wird nicht gefragt, Unterwäsche ist immer dehnbar
+    },
+    "schuhe": {
+        "groessen_systeme": ["eu", "innenlaenge"], "abteilung": None,
+        "eigenschaften": {
+            "schuhart": _e("sneaker sandale stiefelette stiefel", "sneaker", True),
+            "schaftweite": _e("normal weit xl", "normal"),  # nur bei Stiefeln
+            "faellt_aus": _FAELLT_AUS,
+        },
+        "dehnbar": None, "zahlen": {"schaftweite_cm": BEREICHE["schaftweite_cm"]},
+    },
+    "accessoires": {"groessen_systeme": [], "abteilung": None, "eigenschaften": {}, "dehnbar": None, "zahlen": {}},
+}
+GROESSEN_SYSTEME_JE_UNTERART = {"bh": ["bh"], "slip": ["buchstabe", "zahl"], "unterhemd": ["buchstabe", "zahl"],
+                                "socken": ["socken"]}
+# Systeme, bei denen die Abteilung gebraucht wird (sonst bleibt sie leer)
+SYSTEME_MIT_ABTEILUNG = ["buchstabe", "zahl", "wl", "kragenweite"]
+
+# Standardwerte, wenn der Nutzer nur die Stufe wählt (cm; typische Handelswerte, mit echten
+# Teilen nachprüfen). Rock: Bund bis Saum, Kleid: Schulternaht bis Saum, Schaft: Umfang.
+STANDARD_LAENGE_ROCK_CM = {"mini": 40, "knielang": 58, "midi": 75, "maxi": 98}
+STANDARD_LAENGE_KLEID_CM = {"mini": 80, "knielang": 95, "midi": 110, "maxi": 135}
+STANDARD_SCHAFTWEITE_CM = {"normal": 37, "weit": 41, "xl": 45}
+BH_CUP_ERSTER_ZUSCHLAG_CM = 13  # Brust = Unterbrust + 13 cm bei Cup A …
+BH_CUP_SCHRITT_CM = 2           # … und je Cup-Stufe 2 cm mehr (AA = 11 cm)
+GROESSENVARIANTE_INNENBEIN_CM = {"normal": 0, "kurz": -5, "lang": 5}
+FAELLT_AUS_UMFANG_CM = {"klein": -2, "normal": 0, "gross": 2}   # halbe Größe
+FAELLT_AUS_SCHUHGROESSE = {"klein": -0.5, "normal": 0, "gross": 0.5}
+
+# Größentabellen: Körpermaße in cm (von, bis) je Zahlengröße. Quelle: Otto-Größentabellen
+# (Damen: Kleider/Blazer für die Brust, Hosen/Röcke für Taille und Hüfte; Herren: Shirts/
+# Pullover für die Brust, Hosen für Bund und Schrittlänge), abgerufen am 08.12.2026.
+# Mit * markierte Zeilen stehen dort nicht und sind von der Nachbargröße fortgeschrieben.
+GROESSENTABELLE_DAMEN = {
+    #     Brust       Taille      Hüfte
+    30: {"bust-circ": (70, 73), "waist-circ": (58, 60), "hips-circ": (80, 83)},  # *
+    32: {"bust-circ": (74, 77), "waist-circ": (61, 63), "hips-circ": (84, 87)},
+    34: {"bust-circ": (78, 81), "waist-circ": (64, 66), "hips-circ": (88, 91)},
+    36: {"bust-circ": (82, 85), "waist-circ": (67, 70), "hips-circ": (92, 95)},
+    38: {"bust-circ": (86, 89), "waist-circ": (71, 74), "hips-circ": (96, 98)},
+    40: {"bust-circ": (90, 93), "waist-circ": (75, 78), "hips-circ": (99, 101)},
+    42: {"bust-circ": (94, 97), "waist-circ": (79, 82), "hips-circ": (102, 104)},
+    44: {"bust-circ": (98, 102), "waist-circ": (83, 87), "hips-circ": (105, 108)},
+    46: {"bust-circ": (103, 107), "waist-circ": (88, 93), "hips-circ": (109, 112)},
+    48: {"bust-circ": (108, 113), "waist-circ": (94, 99), "hips-circ": (113, 116)},
+    50: {"bust-circ": (114, 119), "waist-circ": (100, 106), "hips-circ": (117, 121)},
+    52: {"bust-circ": (120, 125), "waist-circ": (107, 112), "hips-circ": (122, 126)},
+    54: {"bust-circ": (126, 131), "waist-circ": (113, 119), "hips-circ": (127, 132)},
+    56: {"bust-circ": (132, 137), "waist-circ": (120, 126), "hips-circ": (133, 138)},
+    58: {"bust-circ": (138, 143), "waist-circ": (127, 133), "hips-circ": (139, 144)},
+}
+# Herren: Hüfte steht in keiner der Tabellen → wird hochgerechnet (Herkunft "hochgerechnet").
+GROESSENTABELLE_HERREN = {
+    #     Brust       Bund (Taille)   Schrittlänge
+    38: {"bust-circ": (74, 77), "waist-circ": (62, 65), "schrittlaenge": (75, 77)},  # *
+    40: {"bust-circ": (78, 81), "waist-circ": (66, 69), "schrittlaenge": (76, 78)},
+    42: {"bust-circ": (82, 85), "waist-circ": (70, 73), "schrittlaenge": (77, 79)},
+    44: {"bust-circ": (86, 89), "waist-circ": (74, 77), "schrittlaenge": (78, 80)},
+    46: {"bust-circ": (90, 93), "waist-circ": (78, 81), "schrittlaenge": (79, 81)},
+    48: {"bust-circ": (94, 97), "waist-circ": (82, 85), "schrittlaenge": (80, 82)},
+    50: {"bust-circ": (98, 101), "waist-circ": (86, 89), "schrittlaenge": (81, 83)},
+    52: {"bust-circ": (102, 105), "waist-circ": (90, 94), "schrittlaenge": (82, 84)},
+    54: {"bust-circ": (106, 109), "waist-circ": (95, 99), "schrittlaenge": (83, 85)},
+    56: {"bust-circ": (110, 113), "waist-circ": (100, 104), "schrittlaenge": (84, 86)},
+    58: {"bust-circ": (114, 117), "waist-circ": (105, 109), "schrittlaenge": (85, 87)},
+    60: {"bust-circ": (118, 121), "waist-circ": (110, 114), "schrittlaenge": (86, 88)},
+    62: {"bust-circ": (122, 125), "waist-circ": (115, 119), "schrittlaenge": (87, 89)},
+    64: {"bust-circ": (126, 129), "waist-circ": (120, 124), "schrittlaenge": (88, 90)},
+    66: {"bust-circ": (130, 133), "waist-circ": (125, 129), "schrittlaenge": (89, 91)},
+}
+# Buchstabe → Zahlengrößen (die App nimmt die Mitte der beiden Zeilen)
+BUCHSTABE_ZU_ZAHL = {
+    "damen": {"XXS": (30,), "XS": (32, 34), "S": (36, 38), "M": (40, 42), "L": (44, 46),
+              "XL": (48, 50), "XXL": (52, 54), "XXXL": (56, 58)},
+    "herren": {"XXS": (38,), "XS": (40, 42), "S": (44, 46), "M": (48, 50), "L": (52, 54),
+               "XL": (56, 58), "XXL": (60, 62), "XXXL": (64, 66)},
+}
+# Kragenweite (Herren-Hemd) → Buchstabengröße; der Wert selbst ist der Halsumfang
+KRAGENWEITE_ZU_BUCHSTABE = {35: "XS", 36: "XS", 37: "S", 38: "S", 39: "M", 40: "M", 41: "L", 42: "L",
+                            43: "XL", 44: "XL", 45: "XXL", 46: "XXL", 47: "XXXL", 48: "XXXL"}

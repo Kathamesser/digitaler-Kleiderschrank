@@ -109,8 +109,10 @@ def test_alle_eigenschaften(client):
         kategorie_ids=[kategorie, kategorie],
         masse=json.dumps([
             {"messpunkt": "bust-circ", "wert_cm": 104.04},
-            {"messpunkt": "upperarm-length", "wert_cm": 34},
+            {"messpunkt": "upperarm-circ", "wert_cm": 34},
         ]),
+        groesse=json.dumps({"abteilung": "unisex", "system": "buchstabe", "wert": "L"}),
+        eigenschaften=json.dumps({"schnitt": "oversize", "laenge": "lang"}),
     )
     assert antwort.status_code == 201
     k = antwort.json()
@@ -123,14 +125,18 @@ def test_alle_eigenschaften(client):
     assert k["status"] == "wunsch"
     assert k["kategorie_ids"] == [kategorie]
     assert k["masse"] == [
-        {"messpunkt": "bust-circ", "wert_cm": 104.0},
-        {"messpunkt": "upperarm-length", "wert_cm": 34.0},
+        {"messpunkt": "bust-circ", "wert_cm": 104.0, "herkunft": "gemessen"},
+        {"messpunkt": "upperarm-circ", "wert_cm": 34.0, "herkunft": "gemessen"},
     ]
+    assert k["groesse"] == {"abteilung": "unisex", "system": "buchstabe", "wert": "L"}
+    assert k["eigenschaften"]["schnitt"] == "oversize" and k["eigenschaften"]["laenge"] == "lang"
+    assert k["eigenschaften"]["aermel"] == "lang"  # Vorauswahl der Kleidungsart
+    assert k["eigenschaften"]["dehnbar"] is False
 
 
 def test_entfallene_felder_werden_ignoriert(client):
-    k = hochladen(client, marke="Vaude", groesse="M", anlass="sport", notiz="x", herkunft="laden").json()
-    for feld in ("marke", "groesse", "anlass", "notiz", "herkunft", "kategorie"):
+    k = hochladen(client, marke="Vaude", anlass="sport", notiz="x", herkunft="laden").json()
+    for feld in ("marke", "anlass", "notiz", "herkunft", "kategorie"):
         assert feld not in k
 
 
@@ -184,6 +190,87 @@ def test_ungueltige_masse_werden_abgelehnt(client):
     assert masse({"messpunkt": "waist-circ", "wert_cm": 0}) == 422
     assert masse({"messpunkt": "waist-circ", "wert_cm": 80}, {"messpunkt": "waist-circ", "wert_cm": 82}) == 422
     assert hochladen(client, masse="kein json").status_code == 422
+
+
+def test_masse_nur_an_messpunkten_der_kleidungsart(client):
+    """Bei Tops wird keine Fußlänge gemessen (wl.MESSPUNKTE_JE_KLEIDUNGSART)."""
+    assert hochladen(client, masse=json.dumps([{"messpunkt": "fusslaenge", "wert_cm": 25}])).status_code == 422
+    assert hochladen(client, kleidungsart="schuhe",
+                     masse=json.dumps([{"messpunkt": "fusslaenge", "wert_cm": 25}])).status_code == 201
+
+
+def groesse(**g):
+    return json.dumps(g)
+
+
+def test_groesse_je_schreibweise(client):
+    """Maßeingabe 08.12.2026: jede Schreibweise wird angenommen und vereinheitlicht."""
+    def k(art, g, **felder):
+        antwort = hochladen(client, kleidungsart=art, groesse=g, **felder)
+        assert antwort.status_code == 201, antwort.text
+        return antwort.json()["groesse"]
+
+    assert k("pullover", groesse(abteilung="damen", system="zahl", wert=40))["wert"] == 40
+    assert k("hosen", groesse(abteilung="herren", system="wl", wert={"w": 32, "l": 32}))["wert"] == {"w": 32, "l": 32}
+    assert k("hosen", groesse(abteilung="herren", system="wl", wert={"w": 32}))["wert"] == {"w": 32}
+    assert k("tops", groesse(abteilung="herren", system="kragenweite", wert=40))["wert"] == 40
+    bh = k("unterwaesche", groesse(system="bh", wert={"band": 75, "cup": "B"}), eigenschaften='{"unterart": "bh"}')
+    assert bh == {"abteilung": None, "system": "bh", "wert": {"band": 75, "cup": "B"}}
+    assert k("unterwaesche", groesse(system="socken", wert={"von": 39, "bis": 42}),
+             eigenschaften='{"unterart": "socken"}')["wert"] == {"von": 39, "bis": 42}
+    assert k("schuhe", groesse(system="eu", wert=38.5))["wert"] == 38.5
+    assert k("schuhe", groesse(abteilung="damen", system="innenlaenge", wert=25.55))["abteilung"] is None
+
+
+def test_ungueltige_groesse_wird_abgelehnt(client):
+    def status(art, g, **felder):
+        return hochladen(client, kleidungsart=art, groesse=g, **felder).status_code
+
+    assert status("pullover", groesse(abteilung="damen", system="buchstabe", wert="XXXXL")) == 422
+    assert status("pullover", groesse(system="buchstabe", wert="M")) == 422  # Abteilung fehlt
+    assert status("pullover", groesse(abteilung="damen", system="zahl", wert=41)) == 422  # nur gerade
+    assert status("pullover", groesse(abteilung="damen", system="wl", wert={"w": 30})) == 422  # W/L nur bei Hosen
+    assert status("hosen", groesse(abteilung="damen", system="wl", wert={"w": 50})) == 422
+    assert status("hosen", groesse(abteilung="damen", system="wl", wert={"w": 30, "l": 25})) == 422
+    assert status("hosen", groesse(abteilung="damen", system="wl", wert={"w": 30.5})) == 422
+    assert status("tops", groesse(abteilung="damen", system="kragenweite", wert=38)) == 422
+    assert status("unterwaesche", groesse(system="bh", wert={"band": 77, "cup": "B"}),
+                  eigenschaften='{"unterart": "bh"}') == 422
+    assert status("unterwaesche", groesse(system="bh", wert={"band": 75, "cup": "B"})) == 422  # Vorauswahl: Slip
+    assert status("schuhe", groesse(system="eu", wert=38.3)) == 422
+    assert status("accessoires", groesse(system="eu", wert=38)) == 422
+    assert hochladen(client, groesse="M").status_code == 422  # kein JSON
+
+
+def test_eigenschaften_je_kleidungsart(client):
+    k = hochladen(client, kleidungsart="hosen", eigenschaften='{"schnitt": "skinny"}').json()["eigenschaften"]
+    assert (k["schnitt"], k["beinlaenge"], k["bundhoehe"], k["dehnbar"]) == ("skinny", "lang", "normal", False)
+    assert k["aermel"] is None
+    assert hochladen(client, kleidungsart="pullover").json()["eigenschaften"]["dehnbar"] is True
+    rock = hochladen(client, kleidungsart="roecke", eigenschaften='{"laenge": "mini", "laenge_cm": 38.04}')
+    assert rock.json()["eigenschaften"]["laenge_cm"] == 38.0
+
+    def status(art, e):
+        return hochladen(client, kleidungsart=art, eigenschaften=e).status_code
+
+    assert status("hosen", '{"aermel": "lang"}') == 422          # gibt es bei Hosen nicht
+    assert status("hosen", '{"schnitt": "oversize"}') == 422     # Wert passt nicht zu Hosen
+    assert status("pullover", '{"schnitt": "quer"}') == 422      # unbekannter Wert
+    assert status("roecke", '{"laenge_cm": 10}') == 422          # außerhalb 25 … 120 cm
+    assert status("unterwaesche", '{"dehnbar": false}') == 422   # wird bei Unterwäsche nicht gefragt
+    assert status("pullover", "kein json") == 422
+
+
+def test_altes_teil_ohne_neue_felder_bleibt_lesbar():
+    """Teile von vor dem 08.12.2026: Maße an beliebigen Messpunkten, ohne herkunft und eigenschaften."""
+    from datetime import datetime, timezone
+
+    from app.module.kleidung.schemas import KleidungsstueckAntwort
+
+    k = KleidungsstueckAntwort(id="1", kleidungsart="tops", status="im_schrank", bild_url="/x",
+                               erstellt_am=datetime.now(timezone.utc),
+                               masse=[{"messpunkt": "napetowaist-dist", "wert_cm": 40}])
+    assert k.masse[0].herkunft.value == "gemessen" and k.groesse is None
 
 
 def test_messpunkte_wie_in_der_glb():

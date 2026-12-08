@@ -1,0 +1,227 @@
+# Maßeingabe und Passform-Prüfpunkte je Kleidungsart
+
+Stand: 08.12.2026 · Christian/Claude(Laptop.Code) · **Inhaltlich entschieden von Christian (08.12.2026); Überarbeitung der Datenbank vom Team freigegeben (08.12.2026).**
+
+**Umgesetzt (Datenbank und Backend-Prüfung, 08.12.2026):** alle Listen in `Sharely_programm/backend/app/core/wertelisten.py` (Abschnitt „Maßeingabe“: `EINGABE_JE_KLEIDUNGSART`, `EIGENSCHAFTEN`, `GROESSEN_SYSTEME`, `GROESSENTABELLE_DAMEN/HERREN`, `MESSPUNKTE_JE_KLEIDUNGSART` mit Richtung), Prüfregeln in `app/core/datenbank_struktur.py`, Prüfung beim Anlegen in `app/module/kleidung/schemas.py`. **Noch offen:** Maße aus der Größe berechnen, Seite `kleidung-hochladen.html`, Höhenpunkte am Avatar, Passform-Modul (Abschnitt 7).
+
+## 1. Grundprinzip
+
+- Der Nutzer gibt die **Größe vom Etikett** an (S/M/L, Zahl, W/L …) und wenige Eigenschaften. Die App leitet daraus im Hintergrund alle Messpunkte der Kleidungsart ab.
+- **Alles ist vorausgewählt.** Meist reicht ein Klick auf die Größe. Optionale Angaben stehen eingeklappt.
+- **Abteilung** Damen / Herren / Unisex ist nach dem Geschlecht des Avatars vorausgewählt. **Unisex nutzt die Herren-Tabelle.**
+- **Genaue Maße** (aufklappbar, in cm) überschreiben einzelne Werte aus der Größe.
+- **Fällt aus** klein / normal / groß verschiebt um eine halbe Größe (Kleidung ≈ 2 cm Umfang, Schuhe eine halbe Schuhgröße). Ersetzt Größentabellen je Marke.
+- **Dehnbar** ja: „eng“ erst eine Größe später.
+- Maße sind **beim Speichern nie Pflicht**. Ohne Größe zeigt die Ampel „keine Bewertung“.
+
+## 2. Was der Nutzer angibt
+
+Werte in Klammern = Vorauswahl.
+
+| Kleidungsart | Pflicht (vorausgewählt) | Optional |
+|---|---|---|
+| **Pullover** | Abteilung · Größe (Buchstabe/Zahl) · Schnitt tailliert/(gerade)/oversize | Ärmel (lang)/3/4/ohne · Kragen (normal)/Rollkragen · Länge (normal)/cropped · dehnbar (ja) · fällt aus · genaue Maße |
+| **Tops** | Abteilung · Größe (Buchstabe/Zahl/Kragenweite bei Herren-Hemden) · Schnitt | Ärmel lang/(kurz)/ohne · Kragen (ohne)/Hemdkragen · Länge (normal)/cropped · dehnbar (ja; Hemdkragen → nein) · fällt aus · genaue Maße |
+| **Jacken** (auch Mäntel, Blazer, Westen) | Abteilung · Größe · Schnitt · Länge kurz/(hüftlang)/lang-Mantel | Ärmel (lang)/ohne (Weste) · dehnbar (nein) · fällt aus · genaue Maße |
+| **Hosen** (auch Jeans, Leggings, Shorts) | Abteilung · Größe (Buchstabe/Zahl/W+L) · Schnitt skinny/slim/(gerade)/weit · Beinlänge (lang)/7/8/knielang/Shorts | Bundhöhe high/(normal)/tief · Kurz-/Langgröße · dehnbar (nein) · fällt aus · genaue Maße |
+| **Röcke** | Abteilung (Damen) · Größe · Schnitt eng/gerade/ausgestellt · Rocklänge Mini/(knielang)/Midi/Maxi | Länge in cm · Bundhöhe · dehnbar (nein) · fällt aus · genaue Maße |
+| **Kleider** | Abteilung (Damen) · Größe · Schnitt Etui/A-Linie/Empire/gerade · Kleiderlänge Mini/(knielang)/Midi/Maxi | Länge in cm · Ärmel lang/kurz/(ohne) · dehnbar (nein) · fällt aus · genaue Maße |
+| **Einteiler** (Jumpsuit, Overall, Latzhose, Playsuit) | Abteilung · Größe · Schnitt tailliert/gerade/weit · Beinlänge (lang)/7/8/Shorts | Ärmel lang/kurz/(ohne) · Kurz-/Langgröße · dehnbar · fällt aus · genaue Maße |
+| **Unterwäsche** | Art BH/Slip-Boxershorts/Unterhemd/Socken; BH: Unterbrustband + Cup; Slip, Unterhemd: Abteilung + Größe; Socken: Größenbereich | fällt aus · genaue Maße (dehnbar wird nicht gefragt: immer ja) |
+| **Schuhe** | EU-Größe (oder Innenlänge cm) · Schuhart (Sneaker/Halbschuh)/Sandale/Stiefelette/Stiefel | Schaftweite bei Stiefeln normal/weit/XL oder cm · fällt aus |
+| **Accessoires** | – | – (Bereich „Maße“ ausgeblendet) |
+
+## 3. Welche Körpermaße der Avatar liefert
+
+Alle Maße misst der Konfigurator live an der verformten Figur (`docs/avatar/ZENTIMETER.md`).
+
+**Vorhanden (24 Messbänder, `messpunkte.json`):**
+Umfänge: Hals, Oberarm, Handgelenk, Brust, Unterbrust, Taille, Hüfte, Oberschenkel, Knie, Wade, Knöchel.
+Längen: Halslänge, Oberarm, Unterarm, Armlänge (Schulter–Ellbogen–Handgelenk), Schulterbreite (Rücken), Schulterbreite (eine Seite), Brustbreite vorn, Rückenlänge (Nacken–Taille), Taille bis Hüfte, Oberschenkellänge, Unterschenkellänge, Schrittlänge (Schritt bis Boden), Fußlänge.
+
+**Neu nötig: Höhenpunkte (Höhe über dem Boden, wie `schrittlaenge`):**
+
+| Höhenpunkt | Wofür | Aufwand |
+|---|---|---|
+| Schulterhöhe | Saum von Oberteilen und Kleidern (Länge ab Schulter) | Punkt existiert schon (Schulterpunkt der Armlänge) |
+| Taillenhöhe | Bund von Hosen und Röcken, „Bauch frei“ | Punkt existiert schon (Startpunkt Taille–Hüfte) |
+| Gesäßfalte | „deckt den Po?“ bei Röcken, Kleidern, Oberteilen | **einziger wirklich neuer Punkt** |
+| Kniehöhe | Saum über/auf/unter dem Knie | Punkt existiert schon (Knieband) |
+| Rumpflänge | Einteiler „zieht im Schritt“ | berechnet: Schulterhöhe − Schrittlänge |
+
+Nur Vertex-Nummern in `zentimeter_messen.py` eintragen und das Skript neu laufen lassen, kein MakeHuman, kein Blender.
+
+**Bewusst nicht genutzt:** Halslänge, Schulterbreite eine Seite, Brustbreite vorn, Ober-/Unterarmlänge einzeln (durch Armlänge, Schulterbreite Rücken und Brust abgedeckt); Handgelenk (Bündchen sind dehnbar, scheitern praktisch nie); Rückenlänge (ersetzt durch die Höhenpunkte, weil Teile über die Taille hinausgehen).
+
+## 4. Prüfregeln
+
+Jeder Prüfpunkt hat eine **Richtung** und ein **Gewicht**.
+
+- **Richtung:** beidseitig (eng / passt / weit), nur „zu eng“, oder Länge (zu kurz / zu lang).
+- **Gewicht:** ★ **Ampel**, wenn der Wert verlässlich ist (aus der Größentabelle, aus einer Eingabe wie W/L, Kragenweite, BH, EU-Größe, oder selbst gemessen). ○ **Hinweis**, wenn der Wert nur von der Standardfigur hochgerechnet ist. Ein Hinweis wird zur Ampel, sobald der Nutzer den Wert unter „Genaue Maße“ einträgt.
+- **Zu lang bleibt immer Hinweis** (Ärmel krempeln, Hose kürzen); **zu kurz** zählt zur Ampel, wenn die Länge verlässlich ist.
+- Gesamtampel = schlechtestes ★-Ergebnis. Hinweise erscheinen als Text darunter.
+- **Gerader Schnitt:** Taille und Saum des Teils = Brustweite der Größe (verlässlich). **Oversize:** nie „weit“.
+- Größentabellen liefern Körpermaße → Werte aus der Größe werden Körper gegen Körper verglichen (Toleranz bis zur Nachbargröße). Die Zugaben aus `ZUGABEN.md` gelten für selbst gemessene Werte.
+
+## 5. Prüfpunkte je Kleidungsart
+
+Spalte „Wert“: T = Größentabelle/Eingabe (verlässlich), H = hochgerechnet, E = aus der Eingabe abgeleitet.
+
+### Pullover und Tops
+
+| Wo kann es nicht passen? | Körpermaß | Richtung | Wert | Gewicht |
+|---|---|---|---|---|
+| Brust spannt / schlackert | Brust | beidseitig (oversize: nur eng) | T | ★ |
+| Spannt über dem Bauch | Taille | gerade/oversize: nur zu eng · tailliert: beidseitig | T | ★ |
+| Saum liegt an der Hüfte eng an | Hüfte | nur zu eng (entfällt bei cropped) | T | ○ (tragbar) |
+| Zu kurz, Bauch frei / zu lang | Schulterhöhe, Taillenhöhe, Gesäßfalte | Länge (entfällt bei cropped) | H | ○ / ★ wenn gemessen |
+| Schulternaht zu schmal / hängt | Schulterbreite Rücken | beidseitig (entfällt bei oversize) | H | ○ |
+| Ärmel spannt am Oberarm | Oberarm | nur zu eng (nur Ärmel lang/kurz) | H | ○ |
+| Ärmel zu kurz / zu lang | Armlänge | Länge (nur Ärmel lang) | H | ○ / ★ zu kurz wenn gemessen |
+| Rollkragen zu eng | Hals | nur zu eng | H | ○ |
+| Hemdkragen zu eng | Hals | nur zu eng | T (Kragenweite) | ★ |
+
+### Jacken (auch Mäntel, Blazer, Westen)
+
+Wie Pullover, mit diesen Unterschieden:
+
+| Wo kann es nicht passen? | Körpermaß | Richtung | Wert | Gewicht |
+|---|---|---|---|---|
+| Brust (Zugabe für Pullover darunter eingerechnet) | Brust | beidseitig | T | ★ |
+| Spannt über dem Bauch, geht nicht zu | Taille | wie Pullover | T | ★ |
+| Spannt über Po/Hüfte | Hüfte | nur zu eng | T | Mantel ★ · hüftlang ○ · kurz entfällt |
+| Zu kurz / zu lang | Höhenpunkte gegen gewählte Länge | Länge | H | ○ |
+| Schulter, Oberarm, Armlänge | wie Pullover | | H | ○ (Weste: Arm und Oberarm entfallen) |
+
+### Hosen
+
+| Wo kann es nicht passen? | Körpermaß | Richtung | Wert | Gewicht |
+|---|---|---|---|---|
+| Bund geht nicht zu / rutscht | Taille (tief: zwischen Taille und Hüfte; high waist: Taille) | beidseitig | T (oder W) | ★ |
+| Spannt am Po / an der Hüfte | Hüfte | beidseitig (weit: nur zu eng) | T | ★ |
+| Spannt am Oberschenkel | Oberschenkel | nur zu eng (Shorts: Beinöffnung) | H | ○ / ★ wenn gemessen |
+| Spannt am Knie | Knie | nur zu eng, nur skinny/slim | H | ○ |
+| Spannt an der Wade | Wade | nur zu eng, nur skinny/slim | H | ○ |
+| Fuß passt nicht durch | Knöchel | nur zu eng, nur skinny | H | ○ |
+| Hosenbein zu kurz / zu lang | Schrittlänge | Länge (nur Beinlänge lang; 7/8: soll über dem Knöchel enden) | T bei L, sonst H | zu kurz ★ bei L, sonst ○ · zu lang immer ○ |
+| Saum endet ungewollt (knielang, Shorts) | Kniehöhe | nur Info | E | ○ |
+
+### Röcke
+
+| Wo kann es nicht passen? | Körpermaß | Richtung | Wert | Gewicht |
+|---|---|---|---|---|
+| Bund geht nicht zu / rutscht | Taille bzw. tiefer Bund | beidseitig | T | ★ |
+| Spannt an der Hüfte | Hüfte | eng: beidseitig · gerade: nur zu eng · ausgestellt: entfällt | T | ★ |
+| Spannt am Oberschenkel (kein Schritt möglich) | Oberschenkel | nur zu eng, nur eng + Mini/knielang | H | ○ |
+| Deckt den Po nicht | Taillenhöhe − Länge gegen Gesäßfalte | Länge | E | ○ („sehr kurz“) |
+| Wo endet der Saum | Kniehöhe, Wade | nur Info | E | ○ |
+
+### Kleider
+
+| Wo kann es nicht passen? | Körpermaß | Richtung | Wert | Gewicht |
+|---|---|---|---|---|
+| Brust | Brust | beidseitig | T | ★ |
+| Unterbrust (Empire-Naht) | Unterbrust | Empire: beidseitig | H | ○ / ★ wenn gemessen |
+| Taille | Taille | Etui, A-Linie: beidseitig · Empire, gerade: nur zu eng | T | ★ |
+| Hüfte | Hüfte | Etui: beidseitig · gerade: nur zu eng · A-Linie, Empire: entfällt | T | ★ |
+| Deckt den Po nicht / Saumposition | Schulterhöhe − Länge gegen Gesäßfalte, Kniehöhe | Länge | E | ○ |
+| Schulter, Oberarm, Armlänge | wie Pullover (nur mit Ärmeln) | | H | ○ |
+
+Änderung gegenüber der Besprechung: Die Unterbrust beim Empire-Kleid ist ein **Hinweis**, weil Damen-Tabellen keine Unterbrust enthalten (hochgerechnet). Mit gemessenem Wert zählt sie zur Ampel.
+
+### Einteiler
+
+| Wo kann es nicht passen? | Körpermaß | Richtung | Wert | Gewicht |
+|---|---|---|---|---|
+| Brust | Brust | beidseitig | T | ★ |
+| Bauch | Taille | tailliert: beidseitig · gerade/weit: nur zu eng | T | ★ |
+| Po/Hüfte | Hüfte | beidseitig (weit: nur zu eng) | T | ★ |
+| Zieht im Schritt / hängt durch | Rumpflänge | Länge | H | ○ / ★ zu kurz wenn gemessen |
+| Oberschenkel | Oberschenkel | nur zu eng | H | ○ |
+| Hosenbein | Schrittlänge | wie Hosen | H | ○ |
+| Schulter, Oberarm, Armlänge | wie Pullover (nur mit Ärmeln) | | H | ○ |
+
+### Unterwäsche
+
+| Art | Wo kann es nicht passen? | Körpermaß | Richtung | Wert | Gewicht |
+|---|---|---|---|---|---|
+| BH | Band zu eng / rutscht hoch | Unterbrust | beidseitig | T (Bandzahl) | ★ |
+| BH | Cup zu klein / zu groß | Brust | beidseitig | T (Band + Cup) | ★ |
+| Slip / Boxershorts | schneidet ein / rutscht | Hüfte | beidseitig | T | ★ |
+| Boxershorts | Bein schneidet ein | Oberschenkel | nur zu eng | H | ○ |
+| Unterhemd | spannt / schlackert | Brust | beidseitig | T | ★ |
+| Socken | Größenbereich passt nicht | Fußlänge | beidseitig | T | ○ |
+
+### Schuhe
+
+| Wo kann es nicht passen? | Körpermaß | Richtung | Wert | Gewicht |
+|---|---|---|---|---|
+| Zu klein / zu groß (1–2 cm Luft) | Fußlänge | beidseitig | T (EU ÷ 1,5) | ★ |
+| Schaft geht nicht zu | Wade | nur zu eng, nur Stiefel | T bei cm, sonst Standard | ★ bei cm · ○ bei normal/weit/XL |
+| Zu schmal / zu breit | – | nicht prüfbar (keine Fußbreite am Avatar) | – | – |
+
+### Accessoires
+
+Keine Prüfung. Mützen (kein Kopfumfang am Avatar), Gürtel (später gegen Taille möglich), Schals, Taschen, Schmuck.
+
+## 6. Eingabeformen, gültige Bereiche, Standardwerte
+
+| Angabe | Gültig | Umrechnung / Standard |
+|---|---|---|
+| Buchstabengröße | XXS … XXXL | Mitte der zugehörigen Zahlengrößen |
+| Zahlengröße Damen | 30 … 58 (gerade; 30 fortgeschrieben) | Damen-Tabelle (Otto: z. B. 40 = Brust 90–93, Hüfte 99–101 cm) |
+| Zahlengröße Herren | 38 … 66 (gerade; 38 nur für XXS, fortgeschrieben) | Herren-Tabelle (Otto: z. B. 48 = Brust 94–97 cm) |
+| Jeans W / L | W 22 … 48, L 26 … 38, ganze Zahlen frei eingetippt; L nur mit W | × 2,54 → Bund bzw. Innenbein in cm |
+| Kragenweite (Herren-Hemd) | 35 … 48 | 37/38 = S, 39/40 = M, 41/42 = L, 43/44 = XL, 45/46 = XXL; Wert = Halsumfang |
+| BH | Unterbrustband 60 … 110 (5er-Schritte), Cup AA … H | Unterbrust = Bandzahl; Brust = Unterbrust + 13 cm (A), je Cup-Stufe +2 cm |
+| Socken | Größenbereich, z. B. 39–42 | Fußlänge aus der Mitte |
+| Schuhe EU | 16 … 50, halbe Größen | Innenlänge = EU ÷ 1,5 (Pariser Stich); oder Innenlänge 10 … 35 cm |
+| Schaftweite | normal / weit / XL oder 25 … 60 cm | normal 37, weit 41, XL 45 cm Umfang |
+| Rocklänge (Bund bis Saum) | 25 … 120 cm | Mini 40, knielang 58, Midi 75, Maxi 98 cm |
+| Kleiderlänge (Schulternaht bis Saum) | 60 … 160 cm | Mini 80, knielang 95, Midi 110, Maxi 135 cm |
+| Oberteil-Länge (Kragen hinten bis Saum) | 30 … 120 cm | aus der Größe hochgerechnet; cropped = endet über der Taille |
+| Kurz-/Langgröße | nur ohne L-Angabe | Innenbein ± 5 cm |
+| Rumpflänge (Einteiler, Schulter bis Schritt) | 50 … 100 cm | aus der Größe hochgerechnet |
+
+Längen bleiben feste cm, damit die Simulation zeigt, wo der Saum an der jeweiligen Figur endet. Standardwerte sind typische Handelswerte und sollen mit echten Teilen nachgeprüft werden.
+
+Hochgerechnete Maße (Schulter, Oberarm, Armlänge, Hals, Länge, Rumpflänge, Oberschenkel, Knie, Wade, Knöchel, Unterbrust) rechnet die App von der Standardfigur hoch (weiblich ≈ Damen 36, männlich ≈ Herren 46), im Verhältnis von Brust bzw. Hüfte der Größe.
+
+## 7. Umsetzung
+
+### Datenbank (umgesetzt 08.12.2026)
+
+`kleidungsstuecke` bekommt zwei Felder, `masse` eine Angabe mehr:
+
+```js
+groesse: { abteilung: "damen" | "herren" | "unisex" | null,   // nur bei buchstabe, zahl, wl, kragenweite
+           system: "buchstabe" | "zahl" | "wl" | "kragenweite" | "bh" | "socken" | "eu" | "innenlaenge",
+           wert: "M" | 40 | {w: 32, l: 32} | {band: 75, cup: "B"} | {von: 39, bis: 42} | 38.5 },   // oder null
+eigenschaften: { schnitt, aermel, kragen, laenge, beinlaenge, bundhoehe, groessenvariante, faellt_aus,
+                 unterart, schuhart, schaftweite, dehnbar, laenge_cm, schaftweite_cm, rumpflaenge_cm },
+masse: [{ messpunkt, wert_cm, herkunft: "groesse" | "hochgerechnet" | "gemessen" }]
+```
+
+- `eigenschaften`: Felder, die es bei der Kleidungsart nicht gibt, bleiben leer; nicht angegebene bekommen beim Speichern die Vorauswahl.
+- `masse[].herkunft` entscheidet über das Gewicht (★ / ○). Von Hand eingetragene Maße sind `gemessen`. Teile von vor dem 08.12.2026 haben keine `herkunft` und gelten als gemessen.
+- `kleidungsarten` bekommt `eingabe` (was beim Anlegen gefragt wird, aus `EINGABE_JE_KLEIDUNGSART`), und `messpunkte` hat statt `pflicht` jetzt `richtung` (`beidseitig`, `nur_eng`, `laenge`); `zugabe_max` ist bei `nur_eng` leer.
+- Das Backend lehnt beim Anlegen und Bearbeiten ab (422 mit Klartext): Größen-Schreibweisen, die nicht zur Kleidungsart passen, Werte außerhalb der Bereiche aus Abschnitt 6, Eigenschaften oder Werte, die es bei der Kleidungsart nicht gibt, und Maße an Messpunkten, die bei der Kleidungsart nicht geprüft werden.
+- Die Richtung in `MESSPUNKTE_JE_KLEIDUNGSART` gilt für den Grundschnitt; was der Schnitt daran ändert (Abschnitt 4 und 5), regelt das Passform-Modul.
+
+**Atlas:** Erst wenn der Code auf `main` ist, einmal `python -m app.datenbank_einrichten --stammdaten` gegen Atlas laufen lassen (setzt die neuen Prüfregeln und schreibt `messpunkte` und `eingabe` in die Kleidungsarten). Vorher nicht, sonst passen Atlas und der Code der anderen nicht zusammen.
+
+### Noch zu bauen
+
+1. **Maße aus der Größe berechnen** (beim Speichern im Service): Tabellenwerte als `groesse`, hochgerechnete als `hochgerechnet`, eigene Werte unter „Genaue Maße“ überschreiben.
+2. **Höhenpunkte am Avatar** (Abschnitt 3): ein neuer Punkt (Gesäßfalte), drei vorhandene Punkte als Höhe, Rumpflänge berechnet. Danach `messpunkte.json` und `MESSPUNKTE` ergänzen.
+3. **Seite `kleidung-hochladen.html`:** Fragen je Kleidungsart (am besten aus `kleidungsarten.eingabe` über einen Endpunkt), Vorauswahl, eingeklappte Optionen, Bereichsprüfung am Feld.
+4. **Passform-Modul:** Prüfpunkte aus Abschnitt 5 als Tabelle im Code, Körper-gegen-Körper-Vergleich für Werte aus der Größe, Zugaben für gemessene Werte.
+
+## 8. Abstimmung im Team
+
+- **ERM-Entscheidung 6 (Manuel, 20.10.2026)** sagte: Größentabelle und Größeneintrag entfallen. Das Team hat die Überarbeitung am 08.12.2026 freigegeben: Die Größe kommt als Eingabehilfe zurück, gespeichert und verglichen werden weiter die cm an den Messpunkten (`ERM-SHARELY.md` Abschnitt 5, Punkt 6).
+- `wertelisten.MESSPUNKTE_JE_KLEIDUNGSART` hat seit 08.12.2026 `richtung` statt `pflicht` (Abschnitt 5 und 7).
+- Modul `kleidung` und die Hochladen-Seite sind Kathas Bereich → abstimmen, wer die Seite baut.
+
+Quellen: [Otto Größentabelle Herren](https://www.otto.de/service/guidance/modeberatung/groessentabellen_herren/), [Otto Größentabelle Damen](https://www.otto.de/service/guidance/modeberatung/groessentabellen_damen/), Zugaben und Pariser Stich siehe `docs/datenmodell/ZUGABEN.md`.

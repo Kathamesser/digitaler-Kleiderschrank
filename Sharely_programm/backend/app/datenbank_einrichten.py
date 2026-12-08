@@ -114,7 +114,7 @@ def einrichten(db: Database, nur_pruefen: bool = False) -> tuple[list[str], list
 def stammdaten_einspielen(db: Database) -> list[str]:
     """Kleidungsarten und vorgegebene Kategorien anlegen, falls sie fehlen.
     Vorhandene Einträge bleiben, eine schon gesetzte 3D-Vorlage wird nicht überschrieben.
-    Name, Reihenfolge und Messpunkte kommen immer aus dem Code."""
+    Name, Reihenfolge, Messpunkte und Eingabe kommen immer aus dem Code."""
     daten = stammdaten()
     neu_arten = 0
     # „upsert“ = update + insert: Gibt es den Eintrag schon, wird er aktualisiert, sonst neu angelegt.
@@ -122,7 +122,8 @@ def stammdaten_einspielen(db: Database) -> list[str]:
     for art in daten["kleidungsarten"]:
         ergebnis = db["kleidungsarten"].update_one(
             {"_id": art["_id"]},
-            {"$set": {"name": art["name"], "reihenfolge": art["reihenfolge"], "messpunkte": art["messpunkte"]},
+            {"$set": {"name": art["name"], "reihenfolge": art["reihenfolge"], "messpunkte": art["messpunkte"],
+                     "eingabe": art["eingabe"]},
              "$setOnInsert": {"vorlage_id": art["vorlage_id"]}},
             upsert=True,
         )

@@ -21,7 +21,9 @@ Alle Endpunkte liegen unter `/api/<modul>`, z. B. `/api/kleidung`, `/api/outfits
   - `saison`: Mehrfachauswahl als wiederholtes Feld (`saison=herbst&saison=winter`) aus `fruehling`, `sommer`, `herbst`, `winter`, `ganzjaehrig`; `ganzjaehrig` nur allein
   - `status`: beim Anlegen `im_schrank` (Standard, „Eigenes“), `geliehen` oder `wunsch`. `verliehen` setzt nur das Modul `verleihen`; in Antworten kommen alle vier Werte vor.
   - `kategorie_ids`: wiederholtes Feld mit IDs aus der Collection `kategorien`. Vorbereitet: Das Backend prüft nur das ID-Format, ob die Kategorie existiert, prüft erst das Modul Kategorien.
-  - `masse`: JSON-Text, z. B. `[{"messpunkt": "waist-circ", "wert_cm": 80}]`. Messpunkte sind die 22 Schlüssel aus `docs/avatar/messpunkte.json`, je Messpunkt höchstens ein Wert, cm auf eine Nachkommastelle.
+  - `masse`: JSON-Text, z. B. `[{"messpunkt": "waist-circ", "wert_cm": 80}]`. Messpunkte: die 24 Schlüssel aus `docs/avatar/messpunkte.json`, aber nur die, die bei der Kleidungsart geprüft werden (`wertelisten.MESSPUNKTE_JE_KLEIDUNGSART`), je Messpunkt höchstens ein Wert, cm auf eine Nachkommastelle. Von Hand eingetragene Maße bekommen `herkunft: "gemessen"` (sonst `groesse` oder `hochgerechnet`, setzt die App).
+  - `groesse` (seit 08.12.2026): JSON-Text, z. B. `{"abteilung": "damen", "system": "buchstabe", "wert": "M"}`, `{"abteilung": "herren", "system": "wl", "wert": {"w": 32, "l": 32}}`, `{"system": "bh", "wert": {"band": 75, "cup": "B"}}`, `{"system": "eu", "wert": 38.5}`. Welche Schreibweise zu welcher Kleidungsart passt und die gültigen Bereiche: `docs/datenmodell/MASSEINGABE.md` Abschnitt 6.
+  - `eigenschaften` (seit 08.12.2026): JSON-Text, z. B. `{"schnitt": "gerade", "aermel": "lang"}`. Nur die Felder und Werte der Kleidungsart (`wertelisten.EINGABE_JE_KLEIDUNGSART`); fehlende bekommen die Vorauswahl.
   - `leihvorgang_id`: nur in Antworten, setzt nur das System bei geliehenen Teilen (wird beim Anlegen ignoriert).
   - Entfallen: `kategorie` (jetzt `kleidungsart`), `anlass` (geht in den Kategorien auf), `groesse`, `marke`, `herkunft`, `notiz`; Status `verschenkt` (Verschenken ist ein Besitzwechsel).
 
@@ -29,7 +31,7 @@ Alle Endpunkte liegen unter `/api/<modul>`, z. B. `/api/kleidung`, `/api/outfits
 
 | Methode | Pfad | Zweck | User Story |
 |---|---|---|---|
-| POST | `/api/kleidung` | Kleidungsstück mit Foto anlegen (multipart). Pflicht: `bild`, `kleidungsart`. Optional: `name`, `favorit`, `privat` (true/false, Standard false), `farbe`, `material`, `saison`, `preis` (Euro), `kaufdatum` (JJJJ-MM-TT), `status`, `kategorie_ids`, `masse`. Werte siehe unten | 8 |
+| POST | `/api/kleidung` | Kleidungsstück mit Foto anlegen (multipart). Pflicht: `bild`, `kleidungsart`. Optional: `name`, `favorit`, `privat` (true/false, Standard false), `farbe`, `material`, `saison`, `preis` (Euro), `kaufdatum` (JJJJ-MM-TT), `status`, `kategorie_ids`, `masse`, `groesse`, `eigenschaften`. Werte siehe unten | 8 |
 | GET | `/api/kleidung` | Alle Kleidungsstücke des Nutzers, neueste zuerst | 1 (Grundform) |
 | GET | `/api/kleidung/{id}` | Ein Kleidungsstück | 1 |
 | GET | `/api/kleidung/{id}/bild` | Bild eines Kleidungsstücks; die Adresse aus `bild_url` enthält `?v=…`, das sich mit jedem neuen Foto ändert | 8 |

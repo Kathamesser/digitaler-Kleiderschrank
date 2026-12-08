@@ -214,13 +214,39 @@ COLLECTIONS: dict[str, dict] = {
                 "preis": {**ZAHL_ODER_NULL, "minimum": 0},
                 "erstellt_am": ZEITPUNKT,
                 "geaendert_am": ZEITPUNKT,
-                # Maße an den Messbändern der Avatar-GLB
+                # Größe vom Etikett, wie der Nutzer sie angegeben hat (Maßeingabe, 08.12.2026).
+                # wert je nach system: "M", 40, {w, l}, {band, cup}, {von, bis}, 38.5 (MASSEINGABE.md)
+                "groesse": {
+                    "bsonType": ["object", "null"],
+                    "required": ["system", "wert"],
+                    "properties": {
+                        "abteilung": auswahl(wl.ABTEILUNGEN, null_erlaubt=True),
+                        "system": auswahl(wl.GROESSEN_SYSTEME),
+                        "wert": {"bsonType": ["string", "int", "long", "double", "object"]},
+                    },
+                },
+                # Schnitt, Ärmel, Länge … (welche Werte je Kleidungsart erlaubt sind, prüft das Backend)
+                "eigenschaften": {
+                    "bsonType": "object",
+                    "properties": {
+                        **{name: auswahl(werte, null_erlaubt=True) for name, werte in wl.EIGENSCHAFTEN.items()},
+                        **{name: {"bsonType": ["bool", "null"]} for name in wl.EIGENSCHAFTEN_JA_NEIN},
+                        **{name: {**ZAHL_ODER_NULL, "minimum": 0} for name in wl.EIGENSCHAFTEN_ZAHL},
+                    },
+                },
+                # Maße an den Messbändern der Avatar-GLB; herkunft entscheidet, ob ein Maß in die
+                # Ampel zählt (groesse, gemessen) oder nur ein Hinweis ist (hochgerechnet).
+                # Teile von vor dem 08.12.2026 haben keine herkunft, sie gelten als gemessen.
                 "masse": {
                     "bsonType": "array",
                     "items": {
                         "bsonType": "object",
                         "required": ["messpunkt", "wert_cm"],
-                        "properties": {"messpunkt": auswahl(wl.MESSPUNKTE), "wert_cm": {**ZAHL, "minimum": 0}},
+                        "properties": {
+                            "messpunkt": auswahl(wl.MESSPUNKTE),
+                            "wert_cm": {**ZAHL, "minimum": 0},
+                            "herkunft": auswahl(wl.MASS_HERKUNFT),
+                        },
                     },
                 },
                 # Nur bei importierten Wunschartikeln (KI-Import kommt später)
@@ -254,19 +280,44 @@ COLLECTIONS: dict[str, dict] = {
                 "name": TEXT,
                 "reihenfolge": GANZZAHL,
                 "vorlage_id": ID_ODER_NULL,
-                # Messpunkte für Eingabe und Passform, siehe wl.MESSPUNKTE_JE_KLEIDUNGSART
+                # Prüfpunkte für die Passform, siehe wl.MESSPUNKTE_JE_KLEIDUNGSART
+                # (seit 08.12.2026 „richtung“ statt „pflicht“; zugabe_max leer bei „nur_eng“)
                 "messpunkte": {
                     "bsonType": "array",
                     "items": {
                         "bsonType": "object",
-                        "required": ["messpunkt", "pflicht", "zugabe_min", "zugabe_max", "einheit"],
+                        "required": ["messpunkt", "richtung", "zugabe_min", "zugabe_max", "einheit"],
                         "properties": {
                             "messpunkt": auswahl(wl.MESSPUNKTE),
-                            "pflicht": JA_NEIN,
+                            "richtung": auswahl(wl.PRUEF_RICHTUNGEN),
                             "zugabe_min": ZAHL,
-                            "zugabe_max": ZAHL,
+                            "zugabe_max": ZAHL_ODER_NULL,
                             "einheit": auswahl(["prozent", "cm"]),
                         },
+                    },
+                },
+                # Was beim Anlegen abgefragt wird, siehe wl.EINGABE_JE_KLEIDUNGSART
+                "eingabe": {
+                    "bsonType": "object",
+                    "required": ["groessen_systeme", "eigenschaften"],
+                    "properties": {
+                        "groessen_systeme": mehrfachauswahl(wl.GROESSEN_SYSTEME),
+                        "abteilung": auswahl(["avatar", *wl.ABTEILUNGEN], null_erlaubt=True),
+                        "eigenschaften": {
+                            "bsonType": "array",
+                            "items": {
+                                "bsonType": "object",
+                                "required": ["name", "werte", "vorauswahl", "pflicht"],
+                                "properties": {
+                                    "name": auswahl(wl.EIGENSCHAFTEN),
+                                    "werte": {"bsonType": "array", "items": TEXT},
+                                    "vorauswahl": TEXT,
+                                    "pflicht": JA_NEIN,
+                                },
+                            },
+                        },
+                        "dehnbar": {"bsonType": ["bool", "null"]},
+                        "zahlen": {"bsonType": "object"},
                     },
                 },
             },
@@ -344,6 +395,18 @@ def index_name(index: dict) -> str:
     return "_".join(f"{feld}_{richtung}" for feld, richtung in index["felder"])
 
 
+def _eingabe(kleidungsart: str) -> dict:
+    """wl.EINGABE_JE_KLEIDUNGSART als Dokument-Teil (Eigenschaften als Liste, Bereiche als [von, bis])."""
+    e = wl.EINGABE_JE_KLEIDUNGSART[kleidungsart]
+    return {
+        "groessen_systeme": e["groessen_systeme"],
+        "abteilung": e["abteilung"],
+        "eigenschaften": [{"name": name, **d} for name, d in e["eigenschaften"].items()],
+        "dehnbar": e["dehnbar"],
+        "zahlen": {name: list(bereich) for name, bereich in e["zahlen"].items()},
+    }
+
+
 def stammdaten() -> dict[str, list[dict]]:
     """Feste Einträge, die die App braucht: Kleidungsarten und vorgegebene
     Kategorien. Werden nur mit `--stammdaten` eingespielt.
@@ -352,13 +415,14 @@ def stammdaten() -> dict[str, list[dict]]:
     Anmeldung). Seit es Registrierung und Login gibt, braucht ihn niemand mehr; zum Testen
     legt man normale Konten über „Registrieren“ an (Entscheidung Manuel, 24.11.2026)."""
     # Die Listen werden aus wertelisten.py gebaut: für jede Kleidungsart ein Eintrag mit
-    # Reihenfolge (1, 2, 3 …) und den Messpunkten, die für diese Art zählen
+    # Reihenfolge (1, 2, 3 …), den Prüfpunkten der Passform und dem, was beim Anlegen gefragt wird
     return {
         "kleidungsarten": [
             {"_id": schluessel, "name": name, "reihenfolge": i, "vorlage_id": None,
-             "messpunkte": [{"messpunkt": m, "pflicht": p, "zugabe_min": lo, "zugabe_max": hi,
+             "messpunkte": [{"messpunkt": m, "richtung": r, "zugabe_min": lo, "zugabe_max": hi,
                              "einheit": wl.einheit_der_zugabe(m)}
-                            for m, (p, lo, hi) in wl.MESSPUNKTE_JE_KLEIDUNGSART[schluessel].items()]}
+                            for m, (r, lo, hi) in wl.MESSPUNKTE_JE_KLEIDUNGSART[schluessel].items()],
+             "eingabe": _eingabe(schluessel)}
             for i, (schluessel, name) in enumerate(wl.KLEIDUNGSARTEN.items(), start=1)
         ],
         "kategorien": [{"nutzer_id": None, "name": name} for name in wl.VORGEGEBENE_KATEGORIEN],

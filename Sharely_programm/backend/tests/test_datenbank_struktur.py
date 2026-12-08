@@ -97,10 +97,20 @@ BEISPIELE = {
                          "status": "im_schrank", "favorit": True, "privat": False, "farbe": "beige",
                          "material": "polyester", "saison": ["herbst", "winter"], "kaufdatum": JETZT,
                          "preis": 149.0, "erstellt_am": JETZT, "geaendert_am": JETZT,
-                         "masse": [{"messpunkt": "bust-circ", "wert_cm": 104.5}], "quelle": None},
+                         "groesse": {"abteilung": "damen", "system": "zahl", "wert": 40},
+                         "eigenschaften": {"schnitt": "gerade", "laenge": "lang", "aermel": "lang",
+                                           "dehnbar": False, "laenge_cm": None},
+                         "masse": [{"messpunkt": "bust-circ", "wert_cm": 104.5, "herkunft": "groesse"}],
+                         "quelle": None},
     "kleidungsarten": {"_id": "jacken", "name": "Jacken", "reihenfolge": 6, "vorlage_id": None,
-                       "messpunkte": [{"messpunkt": "bust-circ", "pflicht": True, "zugabe_min": 10,
-                                       "zugabe_max": 25, "einheit": "prozent"}]},
+                       "messpunkte": [{"messpunkt": "bust-circ", "richtung": "beidseitig", "zugabe_min": 10,
+                                       "zugabe_max": 25, "einheit": "prozent"},
+                                      {"messpunkt": "hips-circ", "richtung": "nur_eng", "zugabe_min": 5,
+                                       "zugabe_max": None, "einheit": "prozent"}],
+                       "eingabe": {"groessen_systeme": ["buchstabe", "zahl"], "abteilung": "avatar",
+                                   "eigenschaften": [{"name": "schnitt", "werte": ["tailliert", "gerade"],
+                                                      "vorauswahl": "gerade", "pflicht": True}],
+                                   "dehnbar": False, "zahlen": {}}},
     "kleidungsvorlagen": {"name": "Jacke", "modell_datei": "assets/kleidung/jacke.glb", "ebene": 3},
     "kategorien": {"nutzer_id": None, "name": "Business"},
     "outfits": {"nutzer_id": ObjectId(), "name": "Business Look", "favorit": True, "privat": False,
@@ -138,15 +148,47 @@ def test_messpunkte_wie_in_der_glb():
 
 
 def test_messpunkte_je_kleidungsart():
-    """Jede Kleidungsart hat eine Liste, nur bekannte Messpunkte."""
+    """Jede Kleidungsart hat eine Liste, nur bekannte Messpunkte, gültige Richtung und Zugabe."""
     assert set(wl.MESSPUNKTE_JE_KLEIDUNGSART) == set(wl.KLEIDUNGSARTEN)
     for art, punkte in wl.MESSPUNKTE_JE_KLEIDUNGSART.items():
         assert set(punkte) <= set(wl.MESSPUNKTE), art
     assert wl.MESSPUNKTE_JE_KLEIDUNGSART["accessoires"] == {}
-    assert wl.MESSPUNKTE_JE_KLEIDUNGSART["hosen"]["waist-circ"] == (True, 0, 5)
+    assert wl.MESSPUNKTE_JE_KLEIDUNGSART["hosen"]["waist-circ"] == ("beidseitig", 0, 5)
     for art, punkte in wl.MESSPUNKTE_JE_KLEIDUNGSART.items():
-        for messpunkt, (pflicht, lo, hi) in punkte.items():
-            assert isinstance(pflicht, bool) and lo < hi, (art, messpunkt)
+        for messpunkt, (richtung, lo, hi) in punkte.items():
+            assert richtung in wl.PRUEF_RICHTUNGEN, (art, messpunkt)
+            # „nur zu eng“ hat kein Maximum, alle anderen eine echte Spanne
+            assert (hi is None) if richtung == "nur_eng" else (lo < hi), (art, messpunkt)
+            # Längen-Prüfung nur an Längen, Umfänge nie als Länge
+            assert (richtung == "laenge") <= (wl.einheit_der_zugabe(messpunkt) == "cm"), (art, messpunkt)
+
+
+def test_eingabe_je_kleidungsart():
+    """Maßeingabe 08.12.2026: jede Kleidungsart beschrieben, nur bekannte Werte, Vorauswahl gültig."""
+    assert set(wl.EINGABE_JE_KLEIDUNGSART) == set(wl.KLEIDUNGSARTEN)
+    for art, e in wl.EINGABE_JE_KLEIDUNGSART.items():
+        assert set(e["groessen_systeme"]) <= set(wl.GROESSEN_SYSTEME), art
+        assert e["abteilung"] in (None, "avatar", *wl.ABTEILUNGEN), art
+        for name, d in e["eigenschaften"].items():
+            assert set(d["werte"]) <= set(wl.EIGENSCHAFTEN[name]), (art, name)
+            assert d["vorauswahl"] in d["werte"], (art, name)
+        assert set(e["zahlen"]) <= set(wl.EIGENSCHAFTEN_ZAHL), art
+    for unterart, systeme in wl.GROESSEN_SYSTEME_JE_UNTERART.items():
+        assert set(systeme) <= set(wl.EINGABE_JE_KLEIDUNGSART["unterwaesche"]["groessen_systeme"]), unterart
+    assert set(wl.GROESSEN_SYSTEME_JE_UNTERART) == set(wl.EIGENSCHAFTEN["unterart"])
+
+
+def test_groessentabellen():
+    """Jede Buchstabengröße zeigt auf vorhandene Zeilen; die Maße wachsen von Größe zu Größe."""
+    for abteilung, tabelle in (("damen", wl.GROESSENTABELLE_DAMEN), ("herren", wl.GROESSENTABELLE_HERREN)):
+        assert list(wl.BUCHSTABE_ZU_ZAHL[abteilung]) == wl.BUCHSTABENGROESSEN
+        for zahlen in wl.BUCHSTABE_ZU_ZAHL[abteilung].values():
+            assert all(z in tabelle for z in zahlen), (abteilung, zahlen)
+        groessen = sorted(tabelle)
+        for klein, gross in zip(groessen, groessen[1:]):
+            for messpunkt, (von, bis) in tabelle[klein].items():
+                assert von <= bis <= tabelle[gross][messpunkt][0] + 1, (abteilung, klein, messpunkt)
+    assert set(wl.KRAGENWEITE_ZU_BUCHSTABE.values()) <= set(wl.BUCHSTABENGROESSEN)
 
 
 def test_einheit_der_zugabe_passt_zur_messart():
@@ -180,9 +222,17 @@ def test_stammdaten_erfuellen_pruefregeln():
     ("outfits", {"teile": []}, "teile"),
     ("figuren", {"regler": {"gewicht": 150}}, "gewicht"),
     ("freundschaften", {"status": "folgt"}, "status"),
-    ("kleidungsarten", {"messpunkte": [{"messpunkt": "waist-circ", "pflicht": True}]}, "zugabe_min"),
-    ("kleidungsarten", {"messpunkte": [{"messpunkt": "nase", "pflicht": True, "zugabe_min": 0,
+    ("kleidungsarten", {"messpunkte": [{"messpunkt": "waist-circ", "richtung": "beidseitig"}]}, "zugabe_min"),
+    ("kleidungsarten", {"messpunkte": [{"messpunkt": "nase", "richtung": "beidseitig", "zugabe_min": 0,
                                     "zugabe_max": 5, "einheit": "cm"}]}, "messpunkt"),
+    ("kleidungsarten", {"messpunkte": [{"messpunkt": "waist-circ", "pflicht": True, "zugabe_min": 0,
+                                    "zugabe_max": 5, "einheit": "prozent"}]}, "richtung"),
+    ("kleidungsstuecke", {"groesse": {"abteilung": "kinder", "system": "zahl", "wert": 40}}, "abteilung"),
+    ("kleidungsstuecke", {"groesse": {"system": "us", "wert": 8}}, "system"),
+    ("kleidungsstuecke", {"groesse": {"system": "zahl"}}, "wert"),
+    ("kleidungsstuecke", {"eigenschaften": {"schnitt": "quer"}}, "schnitt"),
+    ("kleidungsstuecke", {"eigenschaften": {"dehnbar": "ja"}}, "dehnbar"),
+    ("kleidungsstuecke", {"masse": [{"messpunkt": "bust-circ", "wert_cm": 90, "herkunft": "geraten"}]}, "herkunft"),
 ])
 def test_pruefregel_lehnt_falsches_ab(name, falsch, feld):
     """Gegenprobe: Falsche Werte werden erkannt."""
