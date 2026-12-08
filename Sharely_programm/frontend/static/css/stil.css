@@ -1434,3 +1434,22 @@ a.menue-zeile { text-decoration: none; }
     .konf-masse .leise { display: block; }
   }
 }
+
+/* ---------- Maßeingabe auf „Kleidung hinzufügen“ (08.12.2026, docs/datenmodell/MASSEINGABE.md) ---------- */
+#masseingabe .mass-eigenschaft .titel { font-size: 1rem; margin: 16px 0 8px; }
+#masseingabe .mass-pillen { gap: 8px; }
+#masseingabe .mass-pillen span { padding: 7px 14px; font-size: .92rem; }
+#mass-groesse > * + * { margin-top: 12px; }
+.mass-groesse-zeile { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: end; }
+.mass-feld { display: grid; gap: 6px; font-size: .92rem; }
+.mass-groesse-zeile .mass-feld { min-width: 120px; }
+.mass-feld input, .mass-feld select { width: 100%; }
+#mass-optional .mass-eigenschaft:first-child .titel { margin-top: 0; }
+#mass-optional .mass-feld { margin-top: 16px; max-width: 260px; }
+.mass-dehnbar { margin-top: 18px; }
+.masse-raster .mass-feld { grid-template-columns: 1fr 90px; align-items: center; gap: 10px; }
+.feld-fehler { border-color: var(--rot) !important; background: #fdf1ef; }
+.mass-feld select {
+  font: inherit; font-size: 1.05rem; color: var(--text); background: var(--feld);
+  border: 1.5px solid var(--feld-rand); border-radius: var(--rund-klein); padding: 14px 16px;
+}
