@@ -381,7 +381,7 @@
     alt.textContent = `${unbekannt.length} ältere${unbekannt.length === 1 ? "s Maß passt" : " Maße passen"} nicht zur Kleidungsart und ${unbekannt.length === 1 ? "wird" : "werden"} beim Speichern entfernt.`;
     if (Object.keys(gemessen).length) document.getElementById("genaue-masse").open = true;
 
-    if (art === "tops") {
+    if (art === "tops" || art === "t_shirts") {
       // Hemdkragen: Hemden sind meist nicht dehnbar
       massBereich.querySelector('[data-eigenschaft="kragen"]').onchange = (ev) => {
         if (ev.target.value === "hemdkragen") massBereich.querySelector('[name="m-dehnbar"]').checked = false;

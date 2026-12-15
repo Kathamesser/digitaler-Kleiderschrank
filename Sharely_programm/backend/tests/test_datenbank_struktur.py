@@ -214,7 +214,7 @@ def test_stammdaten_erfuellen_pruefregeln():
 
 @pytest.mark.parametrize("name, falsch, feld", [
     ("kleidungsstuecke", {"status": "verschenkt"}, "status"),
-    ("kleidungsstuecke", {"kleidungsart": "socken"}, "kleidungsart"),
+    ("kleidungsstuecke", {"kleidungsart": "pyjama"}, "kleidungsart"),
     ("kleidungsstuecke", {"farbe": "tuerkis"}, "farbe"),
     ("kleidungsstuecke", {"masse": [{"messpunkt": "nase", "wert_cm": 3}]}, "messpunkt"),
     ("kleidungsstuecke", {"saison": ["winter", "winter"]}, "saison"),

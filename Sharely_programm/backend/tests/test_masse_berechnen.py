@@ -94,7 +94,7 @@ def test_bh_socken_schuhe():
     assert bh == {"underbust-circ": (75.0, "groesse"), "bust-circ": (90.0, "groesse")}
     aa = als_dict(berechnen("unterwaesche", {"system": "bh", "wert": {"band": 70, "cup": "AA"}}, {"unterart": "bh"}, []))
     assert aa["bust-circ"] == (81.0, "groesse")
-    socken = als_dict(berechnen("unterwaesche", {"system": "socken", "wert": {"von": 39, "bis": 42}}, {"unterart": "socken"}, []))
+    socken = als_dict(berechnen("socken", {"system": "socken", "wert": {"von": 39, "bis": 42}}, {}, []))
     assert socken == {"fusslaenge": (27.0, "groesse")}
     schuh = als_dict(berechnen("schuhe", {"system": "eu", "wert": 39}, {"schuhart": "sneaker"}, []))
     assert schuh == {"fusslaenge": (26.0, "groesse")}
@@ -140,3 +140,15 @@ def test_standardfiguren_wie_in_der_glb():
             assert abs(cm - erwartet) < 0.06, (target, mp)
     for punkte in wl.MESSPUNKTE_JE_KLEIDUNGSART.values():
         assert set(punkte) <= set(wl.STANDARDFIGUR_DAMEN) and set(punkte) <= set(wl.MASSFELDER)
+
+
+def test_t_shirts_und_socken_nach_fremden_regeln():
+    """T-Shirts werden wie Tops berechnet, Socken wie Schuhe (Entscheidung Christian, 15.12.2026)."""
+    groesse = {"abteilung": "herren", "system": "kragenweite", "wert": 40}
+    e = {"schnitt": "gerade", "kragen": "hemdkragen"}
+    assert berechnen("t_shirts", groesse, e, []) == berechnen("tops", groesse, e, [])
+    assert wl.MESSPUNKTE_JE_KLEIDUNGSART["t_shirts"] == wl.MESSPUNKTE_JE_KLEIDUNGSART["tops"]
+    socke = als_dict(berechnen("socken", {"system": "socken", "wert": {"von": 39, "bis": 42}}, {}, []))
+    assert set(socke) == {"fusslaenge"} and socke["fusslaenge"][0] == round(40.5 / 1.5, 1)
+    assert als_dict(berechnen("socken", {"system": "eu", "wert": 39}, {}, [])) == \
+        als_dict(berechnen("schuhe", {"system": "eu", "wert": 39}, {"schuhart": "sneaker"}, []))

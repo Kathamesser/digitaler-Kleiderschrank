@@ -17,16 +17,29 @@ So bleibt die Datenbank stabil, auch wenn sich mal ein Anzeigename ändert.
 # `kleidungsarten` vor, weil daran die 3D-Vorlage hängt.
 KLEIDUNGSARTEN = {
     "tops": "Tops",
+    "t_shirts": "T-Shirts",
     "pullover": "Pullover",
     "hosen": "Hosen",
     "roecke": "Röcke",
     "kleider": "Kleider",
     "jacken": "Jacken",
     "schuhe": "Schuhe",
+    "socken": "Socken",
     "unterwaesche": "Unterwäsche",
     "einteiler": "Einteiler",
     "accessoires": "Accessoires",
 }
+
+# Kleidungsarten, die der Nutzer zum Suchen und Zuordnen eigens auswählen kann, die das Backend
+# aber wie eine andere Art behandelt (Messpunkte, Zugaben, Maße berechnen, Passform).
+# Entschieden von Christian (15.12.2026): T-Shirts wie Tops, Socken wie Schuhe (Fußlänge).
+REGELN_WIE = {"t_shirts": "tops", "socken": "schuhe"}
+
+
+def regel_art(kleidungsart: str) -> str:
+    """Die Kleidungsart, deren Regeln gelten (z. B. "t_shirts" → "tops"; sonst die Art selbst)."""
+    return REGELN_WIE.get(kleidungsart, kleidungsart)
+
 
 # Farbe: feste Palette aus dem Mockup „Kleidung filtern“ (Name, Farbwert für die Farbkreise).
 FARBEN = {
@@ -149,15 +162,19 @@ MESSPUNKTE_JE_KLEIDUNGSART = {
         "bust-circ": ("beidseitig", 5, 20), "waist-circ": ("beidseitig", 3, 25), "hips-circ": ("beidseitig", 4, 20),
         "thigh-circ": ("nur_eng", 5, None), "schrittlaenge": ("laenge", -6, 0), **_OBERTEIL_ARME,
     },
-    # BH, Slip, Unterhemd, Socken stecken in einer Art; welche Punkte zählen, folgt aus der Unterart.
+    # BH, Slip, Unterhemd stecken in einer Art (Socken seit 15.12.2026 eigene Art); welche Punkte zählen, folgt aus der Unterart.
     "unterwaesche": {
         "underbust-circ": ("beidseitig", -10, 0), "bust-circ": ("beidseitig", -5, 5),
-        "hips-circ": ("beidseitig", -15, 0), "thigh-circ": ("nur_eng", -10, None), "fusslaenge": ("beidseitig", 0, 2),
+        "hips-circ": ("beidseitig", -15, 0), "thigh-circ": ("nur_eng", -10, None),
     },
     # Innenlänge Schuh = Fußlänge + 1,5 cm (Pariser Stich)
     "schuhe": {"fusslaenge": ("beidseitig", 1, 2), "calf-circ": ("nur_eng", 0, None)},
     "accessoires": {},
 }
+# Gleiche Prüfpunkte wie die Art, deren Regeln gelten (REGELN_WIE); Socken nur die Fußlänge,
+# der Schaft gilt bei Schuhen nur für Stiefel.
+MESSPUNKTE_JE_KLEIDUNGSART["t_shirts"] = MESSPUNKTE_JE_KLEIDUNGSART["tops"]
+MESSPUNKTE_JE_KLEIDUNGSART["socken"] = {"fusslaenge": MESSPUNKTE_JE_KLEIDUNGSART["schuhe"]["fusslaenge"]}
 PRUEF_RICHTUNGEN = ["beidseitig", "nur_eng", "laenge"]
 
 
@@ -237,7 +254,7 @@ EIGENSCHAFTEN = {
     "bundhoehe": {"high_waist": "high waist", "normal": "normal", "tief": "tief (hüftig)"},
     "groessenvariante": {"normal": "Normalgröße", "kurz": "Kurzgröße", "lang": "Langgröße"},
     "faellt_aus": {"klein": "fällt klein aus", "normal": "normal", "gross": "fällt groß aus"},
-    "unterart": {"bh": "BH", "slip": "Slip / Boxershorts", "unterhemd": "Unterhemd", "socken": "Socken"},
+    "unterart": {"bh": "BH", "slip": "Slip / Boxershorts", "unterhemd": "Unterhemd"},
     "schuhart": {"sneaker": "Sneaker / Halbschuh", "sandale": "Sandale", "stiefelette": "Stiefelette", "stiefel": "Stiefel"},
     "schaftweite": {"normal": "normal", "weit": "weit", "xl": "XL"},
 }
@@ -347,9 +364,9 @@ EINGABE_JE_KLEIDUNGSART = {
     },
     "unterwaesche": {
         # Welche Größe passt, hängt an der Unterart (GROESSEN_SYSTEME_JE_UNTERART)
-        "groessen_systeme": ["bh", "buchstabe", "zahl", "socken"], "abteilung": "avatar",
+        "groessen_systeme": ["bh", "buchstabe", "zahl"], "abteilung": "avatar",
         "eigenschaften": {
-            "unterart": _e("bh slip unterhemd socken", "slip", True),
+            "unterart": _e("bh slip unterhemd", "slip", True),
             "faellt_aus": _FAELLT_AUS,
         },
         "dehnbar": True, "zahlen": {},  # dehnbar wird nicht gefragt, Unterwäsche ist immer dehnbar
@@ -365,8 +382,15 @@ EINGABE_JE_KLEIDUNGSART = {
     },
     "accessoires": {"groessen_systeme": [], "abteilung": None, "eigenschaften": {}, "dehnbar": None, "zahlen": {}},
 }
-GROESSEN_SYSTEME_JE_UNTERART = {"bh": ["bh"], "slip": ["buchstabe", "zahl"], "unterhemd": ["buchstabe", "zahl"],
-                                "socken": ["socken"]}
+# T-Shirts fragen genau dasselbe wie Tops.
+EINGABE_JE_KLEIDUNGSART["t_shirts"] = EINGABE_JE_KLEIDUNGSART["tops"]
+# Socken: geprüft wie Schuhe (Fußlänge), aber ohne Schuhart und Schaftweite; Größe als
+# Sockengröße (39–42) oder einzelne Schuhgröße.
+EINGABE_JE_KLEIDUNGSART["socken"] = {
+    "groessen_systeme": ["socken", "eu"], "abteilung": None,
+    "eigenschaften": {"faellt_aus": _FAELLT_AUS}, "dehnbar": None, "zahlen": {},
+}
+GROESSEN_SYSTEME_JE_UNTERART = {"bh": ["bh"], "slip": ["buchstabe", "zahl"], "unterhemd": ["buchstabe", "zahl"]}
 # Systeme, bei denen die Abteilung gebraucht wird (sonst bleibt sie leer)
 SYSTEME_MIT_ABTEILUNG = ["buchstabe", "zahl", "wl", "kragenweite"]
 
@@ -473,6 +497,6 @@ MASSFELDER_JE_KLEIDUNGSART = {
     "roecke": {"waist-circ": ("Bundweite", "Bund geschlossen, von Kante zu Kante")},
     "einteiler": {"thigh-circ": ("Oberschenkelweite", "Bein 2 cm unter dem Schritt")},
     "schuhe": {"calf-circ": ("Schaftweite", "Stiefelschaft an der weitesten Stelle")},
-    "unterwaesche": {"thigh-circ": ("Beinweite", "Beinabschluss der Boxershorts"),
-                     "fusslaenge": ("Fußlänge", "Länge der Sohle")},
+    "unterwaesche": {"thigh-circ": ("Beinweite", "Beinabschluss der Boxershorts")},
+    "socken": {"fusslaenge": ("Fußlänge", "Länge der Sohle")},
 }

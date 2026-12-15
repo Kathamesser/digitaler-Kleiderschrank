@@ -157,8 +157,7 @@ def test_leerer_name_wird_none(client):
 
 
 def test_alle_kleidungsarten(client):
-    for art in ("tops", "pullover", "hosen", "roecke", "kleider", "jacken", "schuhe",
-                "unterwaesche", "einteiler", "accessoires"):
+    for art in wl.KLEIDUNGSARTEN:
         assert hochladen(client, kleidungsart=art).status_code == 201
     assert hochladen(client, kleidungsart="oberteile").status_code == 422
 
@@ -228,8 +227,7 @@ def test_groesse_je_schreibweise(client):
     assert k("tops", groesse(abteilung="herren", system="kragenweite", wert=40))["wert"] == 40
     bh = k("unterwaesche", groesse(system="bh", wert={"band": 75, "cup": "B"}), eigenschaften='{"unterart": "bh"}')
     assert bh == {"abteilung": None, "system": "bh", "wert": {"band": 75, "cup": "B"}}
-    assert k("unterwaesche", groesse(system="socken", wert={"von": 39, "bis": 42}),
-             eigenschaften='{"unterart": "socken"}')["wert"] == {"von": 39, "bis": 42}
+    assert k("socken", groesse(system="socken", wert={"von": 39, "bis": 42}))["wert"] == {"von": 39, "bis": 42}
     assert k("schuhe", groesse(system="eu", wert=38.5))["wert"] == 38.5
     assert k("schuhe", groesse(abteilung="damen", system="innenlaenge", wert=25.55))["abteilung"] is None
 
@@ -511,3 +509,18 @@ def test_reihenfolge_prueft_ids(client):
     """Ungültige IDs → 422; fremde oder unbekannte IDs ändern nichts."""
     assert client.put("/api/kleidung/reihenfolge", json={"ids": ["kaputt"]}).status_code == 422
     assert client.put("/api/kleidung/reihenfolge", json={"ids": [str(ObjectId())]}).status_code == 204
+
+
+def test_t_shirts_und_socken_anlegen(client):
+    """Neue Kleidungsarten (15.12.2026): T-Shirt mit Tops-Eingabe, Socken mit Sockengröße."""
+    e = client.get("/api/kleidung/eingabe").json()["kleidungsarten"]
+    assert e["t_shirts"]["name"] == "T-Shirts" and e["socken"]["name"] == "Socken"
+    assert [m["messpunkt"] for m in e["socken"]["massfelder"]] == ["fusslaenge"]
+    t = hochladen(client, kleidungsart="t_shirts", groesse=json.dumps({"abteilung": "damen", "system": "buchstabe", "wert": "M"}))
+    assert t.status_code == 201, t.text
+    assert t.json()["eigenschaften"]["aermel"] == "kurz"
+    s = hochladen(client, kleidungsart="socken", groesse=json.dumps({"system": "socken", "wert": {"von": 39, "bis": 42}}))
+    assert s.status_code == 201, s.text
+    assert hochladen(client, kleidungsart="socken", eigenschaften=json.dumps({"schuhart": "stiefel"})).status_code == 422
+    # Socken sind keine Unterart der Unterwäsche mehr (Entscheidung Christian, 15.12.2026)
+    assert hochladen(client, kleidungsart="unterwaesche", eigenschaften=json.dumps({"unterart": "socken"})).status_code == 422
