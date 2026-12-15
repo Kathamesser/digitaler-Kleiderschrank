@@ -75,6 +75,7 @@ def _hochrechnen(messpunkt: str, standard: dict, verhaeltnis: float) -> float:
 def _welche_messpunkte(art: str, e: dict, system: str | None) -> list[str]:
     """Messpunkte der Kleidungsart, die bei diesen Eigenschaften gebraucht werden (Abschnitt 5)."""
     punkte = list(wl.MESSPUNKTE_JE_KLEIDUNGSART[art])
+    art = wl.regel_art(art)  # T-Shirts wie Tops, Socken wie Schuhe
     weg = set()
     aermel = e.get("aermel")
     if aermel in ("kurz", "dreiviertel", "ohne"):
@@ -119,6 +120,7 @@ def _welche_messpunkte(art: str, e: dict, system: str | None) -> list[str]:
 
 def _aus_groesse(art: str, groesse: dict | None, e: dict, punkte: list[str]) -> dict[str, tuple[float, str]]:
     """Maße an `punkte`, die aus der Größe folgen: messpunkt → (cm, herkunft)."""
+    art = wl.regel_art(art)  # T-Shirts wie Tops, Socken wie Schuhe
     system = groesse["system"] if groesse else None
     werte: dict[str, tuple[float, str]] = {}
     if groesse and system in ("buchstabe", "zahl", "wl", "kragenweite"):

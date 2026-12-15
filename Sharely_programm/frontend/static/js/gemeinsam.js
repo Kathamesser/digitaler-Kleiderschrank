@@ -50,13 +50,13 @@ document.addEventListener("click", (e) => {
 
 // Werte wie in Sharely_programm/backend/app/module/kleidung/schemas.py (ERM vom 20.10.2026)
 const KLEIDUNGSARTEN = {
-  tops: "Tops", pullover: "Pullover", hosen: "Hosen", roecke: "Röcke", kleider: "Kleider",
-  jacken: "Jacken", schuhe: "Schuhe", unterwaesche: "Unterwäsche", einteiler: "Einteiler", accessoires: "Accessoires",
+  tops: "Tops", t_shirts: "T-Shirts", pullover: "Pullover", hosen: "Hosen", roecke: "Röcke", kleider: "Kleider",
+  jacken: "Jacken", schuhe: "Schuhe", socken: "Socken", unterwaesche: "Unterwäsche", einteiler: "Einteiler", accessoires: "Accessoires",
 };
 // Anzeigename, wenn ein Teil keinen Namen hat
 const KLEIDUNGSART_EINZAHL = {
-  tops: "Top", pullover: "Pullover", hosen: "Hose", roecke: "Rock", kleider: "Kleid",
-  jacken: "Jacke", schuhe: "Schuhe", unterwaesche: "Unterwäsche", einteiler: "Einteiler", accessoires: "Accessoire",
+  tops: "Top", t_shirts: "T-Shirt", pullover: "Pullover", hosen: "Hose", roecke: "Rock", kleider: "Kleid",
+  jacken: "Jacke", schuhe: "Schuhe", socken: "Socken", unterwaesche: "Unterwäsche", einteiler: "Einteiler", accessoires: "Accessoire",
 };
 const SAISONS = { fruehling: "Frühling", sommer: "Sommer", herbst: "Herbst", winter: "Winter", ganzjaehrig: "Ganzjährig" };
 // Status eines Kleidungsstücks mit Beschriftung und Symbol (Reihenfolge = Reihenfolge der Anzeige)

@@ -17,16 +17,29 @@ So bleibt die Datenbank stabil, auch wenn sich mal ein Anzeigename ändert.
 # `kleidungsarten` vor, weil daran die 3D-Vorlage hängt.
 KLEIDUNGSARTEN = {
     "tops": "Tops",
+    "t_shirts": "T-Shirts",
     "pullover": "Pullover",
     "hosen": "Hosen",
     "roecke": "Röcke",
     "kleider": "Kleider",
     "jacken": "Jacken",
     "schuhe": "Schuhe",
+    "socken": "Socken",
     "unterwaesche": "Unterwäsche",
     "einteiler": "Einteiler",
     "accessoires": "Accessoires",
 }
+
+# Kleidungsarten, die der Nutzer zum Suchen und Zuordnen eigens auswählen kann, die das Backend
+# aber wie eine andere Art behandelt (Messpunkte, Zugaben, Maße berechnen, Passform).
+# Entschieden von Christian (15.12.2026): T-Shirts wie Tops, Socken wie Schuhe (Fußlänge).
+REGELN_WIE = {"t_shirts": "tops", "socken": "schuhe"}
+
+
+def regel_art(kleidungsart: str) -> str:
+    """Die Kleidungsart, deren Regeln gelten (z. B. "t_shirts" → "tops"; sonst die Art selbst)."""
+    return REGELN_WIE.get(kleidungsart, kleidungsart)
+
 
 # Farbe: feste Palette aus dem Mockup „Kleidung filtern“ (Name, Farbwert für die Farbkreise).
 FARBEN = {
@@ -158,6 +171,10 @@ MESSPUNKTE_JE_KLEIDUNGSART = {
     "schuhe": {"fusslaenge": ("beidseitig", 1, 2), "calf-circ": ("nur_eng", 0, None)},
     "accessoires": {},
 }
+# Gleiche Prüfpunkte wie die Art, deren Regeln gelten (REGELN_WIE); Socken nur die Fußlänge,
+# der Schaft gilt bei Schuhen nur für Stiefel.
+MESSPUNKTE_JE_KLEIDUNGSART["t_shirts"] = MESSPUNKTE_JE_KLEIDUNGSART["tops"]
+MESSPUNKTE_JE_KLEIDUNGSART["socken"] = {"fusslaenge": MESSPUNKTE_JE_KLEIDUNGSART["schuhe"]["fusslaenge"]}
 PRUEF_RICHTUNGEN = ["beidseitig", "nur_eng", "laenge"]
 
 
@@ -365,6 +382,14 @@ EINGABE_JE_KLEIDUNGSART = {
     },
     "accessoires": {"groessen_systeme": [], "abteilung": None, "eigenschaften": {}, "dehnbar": None, "zahlen": {}},
 }
+# T-Shirts fragen genau dasselbe wie Tops.
+EINGABE_JE_KLEIDUNGSART["t_shirts"] = EINGABE_JE_KLEIDUNGSART["tops"]
+# Socken: geprüft wie Schuhe (Fußlänge), aber ohne Schuhart und Schaftweite; Größe als
+# Sockengröße (39–42) oder einzelne Schuhgröße.
+EINGABE_JE_KLEIDUNGSART["socken"] = {
+    "groessen_systeme": ["socken", "eu"], "abteilung": None,
+    "eigenschaften": {"faellt_aus": _FAELLT_AUS}, "dehnbar": None, "zahlen": {},
+}
 GROESSEN_SYSTEME_JE_UNTERART = {"bh": ["bh"], "slip": ["buchstabe", "zahl"], "unterhemd": ["buchstabe", "zahl"],
                                 "socken": ["socken"]}
 # Systeme, bei denen die Abteilung gebraucht wird (sonst bleibt sie leer)
@@ -475,4 +500,5 @@ MASSFELDER_JE_KLEIDUNGSART = {
     "schuhe": {"calf-circ": ("Schaftweite", "Stiefelschaft an der weitesten Stelle")},
     "unterwaesche": {"thigh-circ": ("Beinweite", "Beinabschluss der Boxershorts"),
                      "fusslaenge": ("Fußlänge", "Länge der Sohle")},
+    "socken": {"fusslaenge": ("Fußlänge", "Länge der Sohle")},
 }

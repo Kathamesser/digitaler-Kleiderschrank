@@ -22,6 +22,7 @@ Werte in Klammern = Vorauswahl.
 |---|---|---|
 | **Pullover** | Abteilung · Größe (Buchstabe/Zahl) · Schnitt tailliert/(gerade)/oversize | Ärmel (lang)/3/4/ohne · Kragen (normal)/Rollkragen · Länge (normal)/cropped · dehnbar (ja) · fällt aus · genaue Maße |
 | **Tops** | Abteilung · Größe (Buchstabe/Zahl/Kragenweite bei Herren-Hemden) · Schnitt | Ärmel lang/(kurz)/ohne · Kragen (ohne)/Hemdkragen · Länge (normal)/cropped · dehnbar (ja; Hemdkragen → nein) · fällt aus · genaue Maße |
+| **T-Shirts** (seit 15.12.2026) | wie **Tops** (gleiche Eingabe, gleiche Prüfpunkte, gleiche Berechnung) | wie Tops |
 | **Jacken** (auch Mäntel, Blazer, Westen) | Abteilung · Größe · Schnitt · Länge kurz/(hüftlang)/lang-Mantel | Ärmel (lang)/ohne (Weste) · dehnbar (nein) · fällt aus · genaue Maße |
 | **Hosen** (auch Jeans, Leggings, Shorts) | Abteilung · Größe (Buchstabe/Zahl/W+L) · Schnitt skinny/slim/(gerade)/weit · Beinlänge (lang)/7/8/knielang/Shorts | Bundhöhe high/(normal)/tief · Kurz-/Langgröße · dehnbar (nein) · fällt aus · genaue Maße |
 | **Röcke** | Abteilung (Damen) · Größe · Schnitt eng/gerade/ausgestellt · Rocklänge Mini/(knielang)/Midi/Maxi | Länge in cm · Bundhöhe · dehnbar (nein) · fällt aus · genaue Maße |
@@ -29,7 +30,10 @@ Werte in Klammern = Vorauswahl.
 | **Einteiler** (Jumpsuit, Overall, Latzhose, Playsuit) | Abteilung · Größe · Schnitt tailliert/gerade/weit · Beinlänge (lang)/7/8/Shorts | Ärmel lang/kurz/(ohne) · Kurz-/Langgröße · dehnbar · fällt aus · genaue Maße |
 | **Unterwäsche** | Art BH/Slip-Boxershorts/Unterhemd/Socken; BH: Unterbrustband + Cup; Slip, Unterhemd: Abteilung + Größe; Socken: Größenbereich | fällt aus · genaue Maße (dehnbar wird nicht gefragt: immer ja) |
 | **Schuhe** | EU-Größe (oder Innenlänge cm) · Schuhart (Sneaker/Halbschuh)/Sandale/Stiefelette/Stiefel | Schaftweite bei Stiefeln normal/weit/XL oder cm · fällt aus |
+| **Socken** (seit 15.12.2026) | Größe als Sockengröße von–bis (39–42) oder einzelne EU-Größe | fällt aus · genaue Maße (nur Fußlänge); geprüft wie **Schuhe** |
 | **Accessoires** | – | – (Bereich „Maße“ ausgeblendet) |
+
+**T-Shirts und Socken (Entscheidung Christian, 15.12.2026):** Für Suche, Filter und Zuordnung eigene Kleidungsarten, im Backend aber nach den Regeln einer anderen Art: T-Shirts wie Tops, Socken wie Schuhe (Prüfpunkt Fußlänge, Umrechnung EU ÷ 1,5; ohne Schuhart und Schaft). Die Zuordnung steht einmal in `wertelisten.REGELN_WIE`; Prüfpunkte und Eingabe werden daraus übernommen, nicht doppelt gepflegt. Ein Pyjama als eigene Art wurde verworfen.
 
 ## 3. Welche Körpermaße der Avatar liefert
 
@@ -160,6 +164,10 @@ Wie Pullover, mit diesen Unterschieden:
 | Zu klein / zu groß (1–2 cm Luft) | Fußlänge | beidseitig | T (EU ÷ 1,5) | ★ |
 | Schaft geht nicht zu | Wade | nur zu eng, nur Stiefel | T bei cm, sonst Standard | ★ bei cm · ○ bei normal/weit/XL |
 | Zu schmal / zu breit | – | nicht prüfbar (keine Fußbreite am Avatar) | – | – |
+
+### T-Shirts und Socken
+
+T-Shirts: genau wie Tops. Socken: wie Schuhe, nur Fußlänge (beidseitig, T aus Sockengröße bzw. EU-Größe).
 
 ### Accessoires
 
