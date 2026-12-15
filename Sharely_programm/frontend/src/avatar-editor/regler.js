@@ -174,13 +174,15 @@ function beinGewichteSetzen() {
 /**
  * Zweite Stufe der Körpergröße (Entscheidung Christian, 15.12.2026): Das height-Target allein reicht nur bis ca. 137 cm
  * (Mann) bzw. 123 cm (Frau). Ist es zu 97 % ausgeschöpft (GRENZE_ANTEIL), kürzt bzw. verlängert der Größenregler
- * zusätzlich Rückenlänge, Abstand Taille–Hüfte, Oberschenkel und Unterschenkel, und zwar gleichmäßig: alle um
- * denselben Anteil ihrer Standardlänge. Ist einer am Anschlag (die Rückenlänge schon bei ca. 12 %), machen die
- * anderen allein weiter. Gesperrte Maße bleiben (ist die Schrittlänge gesperrt, bleiben die Beine, wie sie sind).
+ * zusätzlich Rückenlänge, Oberkörper-Länge, Abstand Taille–Hüfte, Oberschenkel und Unterschenkel, und zwar
+ * gleichmäßig: alle Abschnitte um denselben Anteil ihrer Standardlänge. Rückenlänge und Oberkörper-Länge wirken auf
+ * denselben Abschnitt (Nacken bis Taille) und teilen sich seinen Anteil je zur Hälfte (teilen: 2), sonst würde der
+ * Rücken doppelt so stark kürzer. Ist einer am Anschlag, machen die anderen allein weiter. Gesperrte Maße bleiben (ist die Schrittlänge gesperrt, bleiben die Beine, wie sie sind).
  * Die Reglerwerte dieser Regler ändern sich dabei nicht, die Verkürzung kommt nur aus dem Größenregler dazu.
  */
 const GROESSE_STUFE2 = [
-  { target: "measure_napetowaist-dist-decr-incr", band: "napetowaist-dist", schloesser: ["napetowaist-dist"] },
+  { target: "measure_napetowaist-dist-decr-incr", band: "napetowaist-dist", schloesser: ["napetowaist-dist"], teilen: 2 },
+  { target: "torso_scale-vert-decr-incr", band: "napetowaist-dist", schloesser: ["napetowaist-dist"], teilen: 2 },
   { target: "measure_waisttohip-dist-decr-incr", band: "waisttohip-dist", schloesser: ["waisttohip-dist"] },
   { target: BEIN_OBEN, band: "upperleg-height", schloesser: ["schrittlaenge", "upperleg-height"] },
   { target: BEIN_UNTEN, band: "lowerleg-height", schloesser: ["schrittlaenge", "lowerleg-height"] },
@@ -408,7 +410,7 @@ function stufeZwei(werte, cm, gesperrt) {
     const laenge = (n) => (n > 0 ? n * lMax : -n * lMin);
     const hoehe = (n) => (n > 0 ? n * hMax : -n * hMin);
     const netto2 = (l) => (l > 0 ? l / lMax : -l / lMin); // Länge → Nettowert
-    return { t, netto, laenge, hoehe, netto2, std: STANDARD_CM[t.band] || 100, lMin, lMax };
+    return { t, netto, laenge, hoehe, netto2, std: (STANDARD_CM[t.band] || 100) / (t.teilen || 1), lMin, lMax };
   }).filter((x) => x.lMin < 0 && x.lMax > 0);
   if (!teile.length) return 0;
   // Nettowert jedes Teils beim gemeinsamen Anteil s (am Anschlag −1 bzw. +1)
