@@ -174,7 +174,7 @@ function beinGewichteSetzen() {
 /**
  * Zweite Stufe der Körpergröße (Entscheidung Christian, 15.12.2026): Das height-Target allein reicht nur bis ca. 137 cm
  * (Mann) bzw. 123 cm (Frau). Ist es zu 97 % ausgeschöpft (GRENZE_ANTEIL), kürzt bzw. verlängert der Größenregler
- * zusätzlich Rückenlänge, Oberkörper-Länge, Abstand Taille–Hüfte, Oberschenkel und Unterschenkel, und zwar
+ * zusätzlich Halslänge, Rückenlänge, Oberkörper-Länge, Abstand Taille–Hüfte, Oberschenkel und Unterschenkel, und zwar
  * gleichmäßig: alle Abschnitte um denselben Anteil ihrer Standardlänge. Rückenlänge und Oberkörper-Länge wirken auf
  * denselben Abschnitt (Nacken bis Taille) und teilen sich seinen Anteil je zur Hälfte (teilen: 2), sonst würde der
  * Rücken doppelt so stark kürzer. Ist einer am Anschlag, machen die anderen allein weiter. Gesperrte Maße bleiben (ist die Schrittlänge gesperrt, bleiben die Beine, wie sie sind).
@@ -184,6 +184,7 @@ const GROESSE_STUFE2 = [
   { target: "measure_napetowaist-dist-decr-incr", band: "napetowaist-dist", schloesser: ["napetowaist-dist"], teilen: 2 },
   { target: "torso_scale-vert-decr-incr", band: "napetowaist-dist", schloesser: ["napetowaist-dist"], teilen: 2 },
   { target: "measure_waisttohip-dist-decr-incr", band: "waisttohip-dist", schloesser: ["waisttohip-dist"] },
+  { target: "measure_neck-height-decr-incr", band: "neck-height", schloesser: ["neck-height"] },
   { target: BEIN_OBEN, band: "upperleg-height", schloesser: ["schrittlaenge", "upperleg-height"] },
   { target: BEIN_UNTEN, band: "lowerleg-height", schloesser: ["schrittlaenge", "lowerleg-height"] },
 ];
@@ -384,14 +385,23 @@ const GRENZE_ANTEIL = 0.97;
 /**
  * cm auf height verteilen (bis GRENZE_ANTEIL), den Rest gleichmäßig auf die zweite Stufe. Liefert die cm, die
  * trotzdem fehlen; die legt es als Sicherheitsnetz für alte Entwürfe noch auf height (bis 1,5).
+ * Gesperrte Beine (Wunsch Christian, 15.12.2026: Ist ein Teil gesperrt, gehen die übrigen allein so weit wie möglich):
+ * height nimmt 62 % seiner Wirkung aus den Beinen, die müsste dann der Regler „Beinlänge“ wieder ausgleichen, und der
+ * ist schnell am Anschlag (Mann kam so nur bis ca. 158 cm). Deshalb gehen bei gesperrter Schrittlänge zuerst die
+ * freien Teile der zweiten Stufe (Hals, Rücken, Oberkörper, Taille–Hüfte) und erst danach height.
  */
 function hoeheVerteilen(werte, cm, gesperrt) {
   const seite = cm < 0 ? "min" : "max";
   const voll = GROESSE_CM[`${seite}_height`];
-  const anteil = cm ? Math.min(GRENZE_ANTEIL, cm / voll) : 0;
-  werte.min_height = seite === "min" ? anteil : 0;
-  werte.max_height = seite === "max" ? anteil : 0;
-  let rest = cm - anteil * voll;
+  werte.min_height = 0;
+  werte.max_height = 0;
+  let rest = cm;
+  if (GROESSE_STUFE2.some((t) => t.band.endsWith("leg-height") && t.schloesser.some((b) => gesperrt.has(b)))) {
+    rest -= stufeZwei(werte, rest, gesperrt);
+  }
+  const anteil = rest ? Math.max(0, Math.min(GRENZE_ANTEIL, rest / voll)) : 0;
+  werte[`${seite}_height`] = anteil;
+  rest -= anteil * voll;
   if (Math.abs(rest) < 1e-6) return 0;
   rest -= stufeZwei(werte, rest, gesperrt);
   if (Math.abs(rest) > 1e-6) werte[`${seite}_height`] = Math.min(1.5, anteil + rest / voll);
