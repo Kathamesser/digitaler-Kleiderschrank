@@ -76,14 +76,24 @@ export function wirkungSetzen(messpunkte) {
 
 /**
  * Grenzen einzelner Regler, wo die volle Spanne −100…+100 keinen erwachsenen Menschen ergibt.
- * Beide sind noch VORSCHLÄGE, die Entscheidung im Team ist offen (BRAIN.md, offene Fragen):
+ * Noch ein VORSCHLAG, die Entscheidung im Team ist offen (BRAIN.md, offene Fragen):
  * - alter (Regler „Körperhaltung“): −31 entspricht min_age = 0,31, in MakeHuman etwa 18 Jahre (AVATAR-REGLER.md 3.1)
- * - koerpergroesse: −40 bis +45, etwa 144 bis 205 cm (ZENTIMETER.md Abschnitt 4)
+ * Die Körpergröße hat keine Reglergrenze mehr, sondern eine Grenze in cm (GROESSE_GRENZEN_CM).
  */
 export const GRENZEN = {
   alter: { min: -31, max: 100 },
-  koerpergroesse: { min: -40, max: 45 },
 };
+
+/**
+ * Erlaubte Körpergröße in cm (Christian, 15.12.2026): gilt für jedes Geschlecht, mit und ohne Schloss an der Größe.
+ * Vorher war der Regler fest auf −40 bis +45 begrenzt. Das war als „etwa 144 bis 205 cm“ gedacht, hing aber vom
+ * Geschlecht ab, weil bei offenem Schloss gender die Größe mitverändert (Mann ging nur bis 158 cm, Frau nur bis 191 cm).
+ * Jetzt geht der Größenregler (und bei offenem Schloss jeder andere Regler, der die Größe ändert) nur so weit,
+ * bis die Figur diese Grenze erreicht; der Rest der Spur ist dunkel wie bei den anderen möglichen Grenzen.
+ * Erreicht wird das allein über das height-Target, die Beine werden nicht zusätzlich gekürzt (min_height nimmt
+ * schon 62 % der Verkleinerung aus den Beinen, die nur 47 % der Größe ausmachen).
+ */
+export const GROESSE_GRENZEN_CM = { min: 140, max: 205 };
 
 // Ein Eintrag: [schluessel, Anzeige, Target ohne min_/max_, links, rechts, Messband aus messpunkte.json]
 const GRUNDFORM = [
@@ -179,7 +189,7 @@ const STILLGELEGT = [
 const GELOESCHT = ["oberkoerper_breite", "taillenhoehe", "beinstellung"];
 
 // Macht aus einer Listenzeile (siehe oben) einen Regler mit benannten Feldern und seinen Grenzen
-// (Standard −100 bis +100, für Alter und Körpergröße die engeren Grenzen aus GRENZEN)
+// (Standard −100 bis +100, für die Körperhaltung die engere Grenze aus GRENZEN)
 // ziele = welche Targets der Regler bewegt und wie stark (Gewicht je Seite); normal genau eins mit Gewicht 1
 const alsRegler = (gruppe) => ([schluessel, name, target, links, rechts, band]) => ({
   schluessel, name, target, links, rechts, band, gruppe, ...(GRENZEN[schluessel] || { min: -100, max: 100 }),
@@ -330,6 +340,16 @@ function groesseUeberGrenze(werte) {
   return Math.max(0, GRENZE_ANTEIL * GROESSE_CM.min_height - cm, cm - GRENZE_ANTEIL * GROESSE_CM.max_height);
 }
 
+// Wie viele cm die Körpergröße außerhalb von GROESSE_GRENZEN_CM läge (0 = geht). Bei festem Größenschloss zählt
+// die Sollgröße des Größenreglers, bei offenem Schloss die Größe aus allen Targets (Rechenmodell, ohne Ausgleich).
+function groesseAusserhalb(regler, figurtyp, groesseFest) {
+  const standard = STANDARD_CM.koerpergroesse || 165.9;
+  const cm = standard + (groesseFest
+    ? groesseDurchRegler(regler.koerpergroesse || 0)
+    : modellBand(rohWerte(regler, figurtyp), "koerpergroesse"));
+  return Math.max(0, GROESSE_GRENZEN_CM.min - cm, cm - GROESSE_GRENZEN_CM.max);
+}
+
 /** Rechenmodell: Änderung eines Maßes gegenüber der Standardfigur in cm, linear aus wirkung_je_target_cm. */
 export function modellBand(werte, band) {
   let cm = 0;
@@ -391,6 +411,7 @@ export function halten(regler, figurtyp, sperre, toleranz = 0.3, mitHelfern = fa
     fehler = Math.max(fehler, Math.abs(e.soll - ist(r, e.band)));
   }
   if (sperre.groesseFest) fehler = Math.max(fehler, groesseUeberGrenze(rohWerte(r, figurtyp)));
+  fehler = Math.max(fehler, groesseAusserhalb(r, figurtyp, sperre.groesseFest));
   return { regler: r, ok: fehler <= toleranz, fehler };
 }
 
@@ -468,8 +489,11 @@ function toleranzJetzt(regler, figurtyp, sperre) {
 export function moeglicherBereich(regler, figurtyp, sperre, r) {
   const jetzt = Math.max(r.min, Math.min(r.max, Math.round(regler[r.schluessel] || 0)));
   if (istGesperrt(r, sperre)) return { min: jetzt, max: jetzt };
+  // Ohne Schlösser zählt nur die erlaubte Körpergröße (GROESSE_GRENZEN_CM); Regler ohne Wirkung auf die Größe sind frei
   const ohneSchloss = !sperre.groesseFest && !Object.keys(sperre.ziele || {}).length;
-  if (ohneSchloss) return { min: r.min, max: r.max };
+  if (ohneSchloss && !r.ziele.some((z) => GROESSE_CM[`min_${z.target}`] || GROESSE_CM[`max_${z.target}`])) {
+    return { min: r.min, max: r.max };
+  }
   const tol = toleranzJetzt(regler, figurtyp, sperre);
   const rand = (richtung, grenze) => {
     let ok = jetzt;

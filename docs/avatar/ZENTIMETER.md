@@ -57,7 +57,7 @@ Einige Grundregler reichen weit über Erwachsenen-Maße hinaus, weil MakeHuman a
 
 | Regler | Wirkung bei −100 | Wirkung bei +100 | Vorschlag |
 |---|---|---|---|
-| Körpergröße | −36,7 cm | +72,3 cm | auf −40 bis +45 begrenzen, das ergibt etwa 144 bis 205 cm über beide Geschlechter |
+| Körpergröße | −36,7 cm | +72,3 cm | Seit 15.12.2026 als Grenze in cm: **140 bis 205 cm** für jedes Geschlecht, mit und ohne Größen-Schloss (`GROESSE_GRENZEN_CM` in `regler.js`, Werte noch im Team zu bestätigen). Vorher fester Reglerbereich −40 bis +45; der war als „144 bis 205 cm“ gedacht, ergab bei offenem Schloss aber je nach Geschlecht etwas anderes (Mann 158–205 cm, Frau 144–191 cm), weil `gender` die Größe um ±7 cm mitverändert |
 | Alter (Regler „Körperhaltung“) | −105,8 cm (Kleinkind) | −2,2 cm | Seit 01.12.2026 im Editor über `height` ausgeglichen, die Größe bleibt gleich (`AVATAR-REGLER.md` 4, „Feste Körpergröße“; gilt für alle Regler) |
 
 Die Wirkung ist nicht symmetrisch: Bei der Körpergröße ist ein Schritt nach rechts etwa doppelt so groß wie ein Schritt nach links. Die Grenzen sollten deshalb in cm gedacht und dann in Reglerwerte umgerechnet werden.
