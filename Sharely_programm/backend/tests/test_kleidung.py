@@ -227,8 +227,7 @@ def test_groesse_je_schreibweise(client):
     assert k("tops", groesse(abteilung="herren", system="kragenweite", wert=40))["wert"] == 40
     bh = k("unterwaesche", groesse(system="bh", wert={"band": 75, "cup": "B"}), eigenschaften='{"unterart": "bh"}')
     assert bh == {"abteilung": None, "system": "bh", "wert": {"band": 75, "cup": "B"}}
-    assert k("unterwaesche", groesse(system="socken", wert={"von": 39, "bis": 42}),
-             eigenschaften='{"unterart": "socken"}')["wert"] == {"von": 39, "bis": 42}
+    assert k("socken", groesse(system="socken", wert={"von": 39, "bis": 42}))["wert"] == {"von": 39, "bis": 42}
     assert k("schuhe", groesse(system="eu", wert=38.5))["wert"] == 38.5
     assert k("schuhe", groesse(abteilung="damen", system="innenlaenge", wert=25.55))["abteilung"] is None
 
@@ -523,3 +522,5 @@ def test_t_shirts_und_socken_anlegen(client):
     s = hochladen(client, kleidungsart="socken", groesse=json.dumps({"system": "socken", "wert": {"von": 39, "bis": 42}}))
     assert s.status_code == 201, s.text
     assert hochladen(client, kleidungsart="socken", eigenschaften=json.dumps({"schuhart": "stiefel"})).status_code == 422
+    # Socken sind keine Unterart der Unterwäsche mehr (Entscheidung Christian, 15.12.2026)
+    assert hochladen(client, kleidungsart="unterwaesche", eigenschaften=json.dumps({"unterart": "socken"})).status_code == 422

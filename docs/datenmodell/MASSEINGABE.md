@@ -28,12 +28,12 @@ Werte in Klammern = Vorauswahl.
 | **Röcke** | Abteilung (Damen) · Größe · Schnitt eng/gerade/ausgestellt · Rocklänge Mini/(knielang)/Midi/Maxi | Länge in cm · Bundhöhe · dehnbar (nein) · fällt aus · genaue Maße |
 | **Kleider** | Abteilung (Damen) · Größe · Schnitt Etui/A-Linie/Empire/gerade · Kleiderlänge Mini/(knielang)/Midi/Maxi | Länge in cm · Ärmel lang/kurz/(ohne) · dehnbar (nein) · fällt aus · genaue Maße |
 | **Einteiler** (Jumpsuit, Overall, Latzhose, Playsuit) | Abteilung · Größe · Schnitt tailliert/gerade/weit · Beinlänge (lang)/7/8/Shorts | Ärmel lang/kurz/(ohne) · Kurz-/Langgröße · dehnbar · fällt aus · genaue Maße |
-| **Unterwäsche** | Art BH/Slip-Boxershorts/Unterhemd/Socken; BH: Unterbrustband + Cup; Slip, Unterhemd: Abteilung + Größe; Socken: Größenbereich | fällt aus · genaue Maße (dehnbar wird nicht gefragt: immer ja) |
+| **Unterwäsche** | Art BH/Slip-Boxershorts/Unterhemd (Socken seit 15.12.2026 eigene Kleidungsart); BH: Unterbrustband + Cup; Slip, Unterhemd: Abteilung + Größe | fällt aus · genaue Maße (dehnbar wird nicht gefragt: immer ja) |
 | **Schuhe** | EU-Größe (oder Innenlänge cm) · Schuhart (Sneaker/Halbschuh)/Sandale/Stiefelette/Stiefel | Schaftweite bei Stiefeln normal/weit/XL oder cm · fällt aus |
 | **Socken** (seit 15.12.2026) | Größe als Sockengröße von–bis (39–42) oder einzelne EU-Größe | fällt aus · genaue Maße (nur Fußlänge); geprüft wie **Schuhe** |
 | **Accessoires** | – | – (Bereich „Maße“ ausgeblendet) |
 
-**T-Shirts und Socken (Entscheidung Christian, 15.12.2026):** Für Suche, Filter und Zuordnung eigene Kleidungsarten, im Backend aber nach den Regeln einer anderen Art: T-Shirts wie Tops, Socken wie Schuhe (Prüfpunkt Fußlänge, Umrechnung EU ÷ 1,5; ohne Schuhart und Schaft). Die Zuordnung steht einmal in `wertelisten.REGELN_WIE`; Prüfpunkte und Eingabe werden daraus übernommen, nicht doppelt gepflegt. Ein Pyjama als eigene Art wurde verworfen.
+**T-Shirts und Socken (Entscheidung Christian, 15.12.2026):** Für Suche, Filter und Zuordnung eigene Kleidungsarten, im Backend aber nach den Regeln einer anderen Art: T-Shirts wie Tops, Socken wie Schuhe (Prüfpunkt Fußlänge, Umrechnung EU ÷ 1,5; ohne Schuhart und Schaft). Die Zuordnung steht einmal in `wertelisten.REGELN_WIE`; Prüfpunkte und Eingabe werden daraus übernommen, nicht doppelt gepflegt. Ein Pyjama als eigene Art wurde verworfen. Die frühere Unterart „Socken“ der Unterwäsche entfällt; vorhandene Teile zieht `datenbank_einrichten.py --stammdaten` zur Kleidungsart Socken um.
 
 ## 3. Welche Körpermaße der Avatar liefert
 
@@ -155,7 +155,6 @@ Wie Pullover, mit diesen Unterschieden:
 | Slip / Boxershorts | schneidet ein / rutscht | Hüfte | beidseitig | T | ★ |
 | Boxershorts | Bein schneidet ein | Oberschenkel | nur zu eng | H | ○ |
 | Unterhemd | spannt / schlackert | Brust | beidseitig | T | ★ |
-| Socken | Größenbereich passt nicht | Fußlänge | beidseitig | T | ○ |
 
 ### Schuhe
 
@@ -167,7 +166,7 @@ Wie Pullover, mit diesen Unterschieden:
 
 ### T-Shirts und Socken
 
-T-Shirts: genau wie Tops. Socken: wie Schuhe, nur Fußlänge (beidseitig, T aus Sockengröße bzw. EU-Größe).
+T-Shirts: genau wie Tops. Socken: wie Schuhe, nur Fußlänge (beidseitig, T aus Sockengröße bzw. EU-Größe; Gewicht ○, Größenbereich ist grob).
 
 ### Accessoires
 

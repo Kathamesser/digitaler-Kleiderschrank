@@ -111,7 +111,7 @@ def _welche_messpunkte(art: str, e: dict, system: str | None) -> list[str]:
         weg.add("schrittlaenge")
     if art == "unterwaesche":
         behalten = {"bh": {"underbust-circ", "bust-circ"}, "slip": {"hips-circ", "thigh-circ"},
-                    "unterhemd": {"bust-circ"}, "socken": {"fusslaenge"}}[e.get("unterart") or "slip"]
+                    "unterhemd": {"bust-circ"}}[e.get("unterart") or "slip"]
         weg |= set(punkte) - behalten
     if art == "schuhe" and e.get("schuhart") != "stiefel":
         weg.add("calf-circ")

@@ -162,10 +162,10 @@ MESSPUNKTE_JE_KLEIDUNGSART = {
         "bust-circ": ("beidseitig", 5, 20), "waist-circ": ("beidseitig", 3, 25), "hips-circ": ("beidseitig", 4, 20),
         "thigh-circ": ("nur_eng", 5, None), "schrittlaenge": ("laenge", -6, 0), **_OBERTEIL_ARME,
     },
-    # BH, Slip, Unterhemd, Socken stecken in einer Art; welche Punkte zählen, folgt aus der Unterart.
+    # BH, Slip, Unterhemd stecken in einer Art (Socken seit 15.12.2026 eigene Art); welche Punkte zählen, folgt aus der Unterart.
     "unterwaesche": {
         "underbust-circ": ("beidseitig", -10, 0), "bust-circ": ("beidseitig", -5, 5),
-        "hips-circ": ("beidseitig", -15, 0), "thigh-circ": ("nur_eng", -10, None), "fusslaenge": ("beidseitig", 0, 2),
+        "hips-circ": ("beidseitig", -15, 0), "thigh-circ": ("nur_eng", -10, None),
     },
     # Innenlänge Schuh = Fußlänge + 1,5 cm (Pariser Stich)
     "schuhe": {"fusslaenge": ("beidseitig", 1, 2), "calf-circ": ("nur_eng", 0, None)},
@@ -254,7 +254,7 @@ EIGENSCHAFTEN = {
     "bundhoehe": {"high_waist": "high waist", "normal": "normal", "tief": "tief (hüftig)"},
     "groessenvariante": {"normal": "Normalgröße", "kurz": "Kurzgröße", "lang": "Langgröße"},
     "faellt_aus": {"klein": "fällt klein aus", "normal": "normal", "gross": "fällt groß aus"},
-    "unterart": {"bh": "BH", "slip": "Slip / Boxershorts", "unterhemd": "Unterhemd", "socken": "Socken"},
+    "unterart": {"bh": "BH", "slip": "Slip / Boxershorts", "unterhemd": "Unterhemd"},
     "schuhart": {"sneaker": "Sneaker / Halbschuh", "sandale": "Sandale", "stiefelette": "Stiefelette", "stiefel": "Stiefel"},
     "schaftweite": {"normal": "normal", "weit": "weit", "xl": "XL"},
 }
@@ -364,9 +364,9 @@ EINGABE_JE_KLEIDUNGSART = {
     },
     "unterwaesche": {
         # Welche Größe passt, hängt an der Unterart (GROESSEN_SYSTEME_JE_UNTERART)
-        "groessen_systeme": ["bh", "buchstabe", "zahl", "socken"], "abteilung": "avatar",
+        "groessen_systeme": ["bh", "buchstabe", "zahl"], "abteilung": "avatar",
         "eigenschaften": {
-            "unterart": _e("bh slip unterhemd socken", "slip", True),
+            "unterart": _e("bh slip unterhemd", "slip", True),
             "faellt_aus": _FAELLT_AUS,
         },
         "dehnbar": True, "zahlen": {},  # dehnbar wird nicht gefragt, Unterwäsche ist immer dehnbar
@@ -390,8 +390,7 @@ EINGABE_JE_KLEIDUNGSART["socken"] = {
     "groessen_systeme": ["socken", "eu"], "abteilung": None,
     "eigenschaften": {"faellt_aus": _FAELLT_AUS}, "dehnbar": None, "zahlen": {},
 }
-GROESSEN_SYSTEME_JE_UNTERART = {"bh": ["bh"], "slip": ["buchstabe", "zahl"], "unterhemd": ["buchstabe", "zahl"],
-                                "socken": ["socken"]}
+GROESSEN_SYSTEME_JE_UNTERART = {"bh": ["bh"], "slip": ["buchstabe", "zahl"], "unterhemd": ["buchstabe", "zahl"]}
 # Systeme, bei denen die Abteilung gebraucht wird (sonst bleibt sie leer)
 SYSTEME_MIT_ABTEILUNG = ["buchstabe", "zahl", "wl", "kragenweite"]
 
@@ -498,7 +497,6 @@ MASSFELDER_JE_KLEIDUNGSART = {
     "roecke": {"waist-circ": ("Bundweite", "Bund geschlossen, von Kante zu Kante")},
     "einteiler": {"thigh-circ": ("Oberschenkelweite", "Bein 2 cm unter dem Schritt")},
     "schuhe": {"calf-circ": ("Schaftweite", "Stiefelschaft an der weitesten Stelle")},
-    "unterwaesche": {"thigh-circ": ("Beinweite", "Beinabschluss der Boxershorts"),
-                     "fusslaenge": ("Fußlänge", "Länge der Sohle")},
+    "unterwaesche": {"thigh-circ": ("Beinweite", "Beinabschluss der Boxershorts")},
     "socken": {"fusslaenge": ("Fußlänge", "Länge der Sohle")},
 }

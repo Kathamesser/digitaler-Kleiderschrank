@@ -94,7 +94,7 @@ def test_bh_socken_schuhe():
     assert bh == {"underbust-circ": (75.0, "groesse"), "bust-circ": (90.0, "groesse")}
     aa = als_dict(berechnen("unterwaesche", {"system": "bh", "wert": {"band": 70, "cup": "AA"}}, {"unterart": "bh"}, []))
     assert aa["bust-circ"] == (81.0, "groesse")
-    socken = als_dict(berechnen("unterwaesche", {"system": "socken", "wert": {"von": 39, "bis": 42}}, {"unterart": "socken"}, []))
+    socken = als_dict(berechnen("socken", {"system": "socken", "wert": {"von": 39, "bis": 42}}, {}, []))
     assert socken == {"fusslaenge": (27.0, "groesse")}
     schuh = als_dict(berechnen("schuhe", {"system": "eu", "wert": 39}, {"schuhart": "sneaker"}, []))
     assert schuh == {"fusslaenge": (26.0, "groesse")}

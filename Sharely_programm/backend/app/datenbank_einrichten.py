@@ -128,6 +128,12 @@ def stammdaten_einspielen(db: Database) -> list[str]:
             upsert=True,
         )
         neu_arten += ergebnis.upserted_id is not None
+    # Socken waren bis 15.12.2026 eine Unterart der Unterwäsche, jetzt eine eigene Kleidungsart
+    # (Entscheidung Christian): vorhandene Teile umziehen, Größe und Maße bleiben.
+    umgezogen = db["kleidungsstuecke"].update_many(
+        {"kleidungsart": "unterwaesche", "eigenschaften.unterart": "socken"},
+        {"$set": {"kleidungsart": "socken"}, "$unset": {"eigenschaften.unterart": ""}},
+    ).modified_count
     neu_kategorien = 0
     for kategorie in daten["kategorien"]:
         ergebnis = db["kategorien"].update_one(kategorie, {"$setOnInsert": kategorie}, upsert=True)
@@ -135,6 +141,7 @@ def stammdaten_einspielen(db: Database) -> list[str]:
     return [
         f"kleidungsarten: {neu_arten} neu, {len(daten['kleidungsarten']) - neu_arten} schon vorhanden",
         f"kategorien (vorgegeben): {neu_kategorien} neu, {len(daten['kategorien']) - neu_kategorien} schon vorhanden",
+        *([f"kleidungsstuecke: {umgezogen} Socken von Unterwäsche nach Socken umgezogen"] if umgezogen else []),
     ]
 
 
