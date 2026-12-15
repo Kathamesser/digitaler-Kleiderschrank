@@ -11,9 +11,10 @@
  * Version der Regler-Zuordnung, wird mit jeder Figur gespeichert (FIGUR-DATENMODELL.md).
  * 2 (01.12.2026): Geschlecht nur noch −100/0/+100; die Körpergröße stellt allein der Regler „Körpergröße“ ein,
  * alle anderen Regler ändern sie nicht mehr (siehe GROESSE_CM). „Alter“ heißt jetzt „Körperhaltung“ (Schlüssel `alter`).
- * Figuren mit Version 1 rechnet figurUmrechnen() um.
+ * 3 (15.12.2026): Der Regler „Körpergröße“ hat eine neue Skala in cm (GROESSE_REGLER_CM), damit er von 110 bis 220 cm reicht.
+ * Figuren mit Version 1 und 2 rechnet figurUmrechnen() um.
  */
-export const REGLER_VERSION = 2;
+export const REGLER_VERSION = 3;
 
 /**
  * Geschlecht ist eine Auswahl aus drei Stufen statt eines stufenlosen Reglers (Entscheidung Christian, 01.12.2026).
@@ -85,15 +86,31 @@ export const GRENZEN = {
 };
 
 /**
- * Erlaubte Körpergröße in cm (Christian, 15.12.2026): gilt für jedes Geschlecht, mit und ohne Schloss an der Größe.
- * Vorher war der Regler fest auf −40 bis +45 begrenzt. Das war als „etwa 144 bis 205 cm“ gedacht, hing aber vom
- * Geschlecht ab, weil bei offenem Schloss gender die Größe mitverändert (Mann ging nur bis 158 cm, Frau nur bis 191 cm).
- * Jetzt geht der Größenregler (und bei offenem Schloss jeder andere Regler, der die Größe ändert) nur so weit,
- * bis die Figur diese Grenze erreicht; der Rest der Spur ist dunkel wie bei den anderen möglichen Grenzen.
- * Erreicht wird das allein über das height-Target, die Beine werden nicht zusätzlich gekürzt (min_height nimmt
- * schon 62 % der Verkleinerung aus den Beinen, die nur 47 % der Größe ausmachen).
+ * Erlaubte Körpergröße in cm je Geschlecht (Entscheidung Christian, 15.12.2026), mit und ohne Schloss an der Größe.
+ * Neutral deckt alles ab, was Frau und Mann können. Vorher war der Regler fest auf −40 bis +45 begrenzt. Das war als
+ * „etwa 144 bis 205 cm“ gedacht, hing aber vom Geschlecht ab, weil bei offenem Schloss gender die Größe mitverändert
+ * (Mann ging nur bis 158 cm). Jetzt geht der Größenregler (und bei offenem Schloss jeder andere Regler, der die Größe
+ * ändert) nur so weit, bis die Figur diese Grenze erreicht; der Rest der Spur ist dunkel wie bei den anderen Grenzen.
+ * Wie so kleine bzw. große Figuren entstehen, steht bei GROESSE_STUFE2.
  */
-export const GROESSE_GRENZEN_CM = { min: 140, max: 205 };
+export const GROESSE_GRENZEN_CM = {
+  weiblich: { min: 110, max: 210 },
+  maennlich: { min: 120, max: 220 },
+  neutral: { min: 110, max: 220 },
+};
+
+/** Grenzen für das Geschlecht dieser Reglerwerte (Stufe −100/0/+100). */
+export function groesseGrenzen(regler) {
+  const g = geschlechtStufe(regler?.geschlecht || 0);
+  return GROESSE_GRENZEN_CM[g < 0 ? "weiblich" : g > 0 ? "maennlich" : "neutral"];
+}
+
+/**
+ * Skala des Reglers „Körpergröße“ (seit regler_version 3): cm gegenüber der Standardfigur (165,9 cm) bei −100 bzw. +100.
+ * Gewählt so, dass −100 = 110 cm und +100 = 220 cm ist (kleinste bzw. größte Grenze oben). Bei festem Schloss ist das
+ * genau die Größe der Figur, bei offenem Schloss kommt hinzu, was andere Regler (z. B. Geschlecht) an Größe ändern.
+ */
+const GROESSE_REGLER_CM = { min: -55.9, max: 54.1 };
 
 // Ein Eintrag: [schluessel, Anzeige, Target ohne min_/max_, links, rechts, Messband aus messpunkte.json]
 const GRUNDFORM = [
@@ -153,6 +170,21 @@ function beinGewichteSetzen() {
     BEIN_ZIELE[1][seite] = po > pu ? 1 : po / pu;
   }
 }
+
+/**
+ * Zweite Stufe der Körpergröße (Entscheidung Christian, 15.12.2026): Das height-Target allein reicht nur bis ca. 137 cm
+ * (Mann) bzw. 123 cm (Frau). Ist es zu 97 % ausgeschöpft (GRENZE_ANTEIL), kürzt bzw. verlängert der Größenregler
+ * zusätzlich Rückenlänge, Abstand Taille–Hüfte, Oberschenkel und Unterschenkel, und zwar gleichmäßig: alle um
+ * denselben Anteil ihrer Standardlänge. Ist einer am Anschlag (die Rückenlänge schon bei ca. 12 %), machen die
+ * anderen allein weiter. Gesperrte Maße bleiben (ist die Schrittlänge gesperrt, bleiben die Beine, wie sie sind).
+ * Die Reglerwerte dieser Regler ändern sich dabei nicht, die Verkürzung kommt nur aus dem Größenregler dazu.
+ */
+const GROESSE_STUFE2 = [
+  { target: "measure_napetowaist-dist-decr-incr", band: "napetowaist-dist", schloesser: ["napetowaist-dist"] },
+  { target: "measure_waisttohip-dist-decr-incr", band: "waisttohip-dist", schloesser: ["waisttohip-dist"] },
+  { target: BEIN_OBEN, band: "upperleg-height", schloesser: ["schrittlaenge", "upperleg-height"] },
+  { target: BEIN_UNTEN, band: "lowerleg-height", schloesser: ["schrittlaenge", "lowerleg-height"] },
+];
 
 const KOERPERFORM = [
   ["oberkoerper_tiefe", "Oberkörper Tiefe", "torso_scale-depth-decr-incr", "flacher", "tiefer"],
@@ -278,14 +310,28 @@ export const FUER_BEIDE = ["mann_hueftbetont"];
  * Fehlende Regler zählen als 0. Ergebnis enthält alle Targets, auch die auf 0.
  */
 // Beispiel: Regler „Gewicht“ auf −40 → min_weight = 0,4 und max_weight = 0 (40 % in Richtung „schlanker“).
+// sperre: { groesseFest, ziele } wie im Konfigurator (oder nur true/false für groesseFest).
 // groesseFest = false: Körpergröße nicht gesperrt, dann gibt es keinen Ausgleich und andere Regler ändern die Größe mit.
-export function morphWerte(regler, figurtyp, korrekturCm = 0, groesseFest = true) {
-  const werte = rohWerte(regler, figurtyp);
-  if (groesseFest) groesseAusgleichen(werte, korrekturCm);
-  return werte;
+export function morphWerte(regler, figurtyp, korrekturCm = 0, sperre = true) {
+  return berechnen(regler, figurtyp, korrekturCm, sperre).werte;
 }
 
-/** Morph-Werte direkt aus den Reglern, noch ohne Größenausgleich. */
+/**
+ * Morph-Werte samt Größe: werte = alle Targets, hoeheCm = was height und zweite Stufe zusammen an Größe liefern,
+ * rest = cm, die nicht mehr gehen (height und zweite Stufe am Anschlag; 0 = geht).
+ */
+function berechnen(regler, figurtyp, korrekturCm = 0, sperre = true) {
+  const fest = typeof sperre === "object" ? !!sperre?.groesseFest : !!sperre;
+  const gesperrt = new Set(typeof sperre === "object" ? Object.keys(sperre?.ziele || {}) : []);
+  const werte = rohWerte(regler, figurtyp);
+  // Fest: height gleicht alles aus, was andere Regler an Größe ändern; offen: nur die Wirkung des Größenreglers
+  const cm = fest ? groessenBedarf(werte) - korrekturCm
+    : werte.min_height * GROESSE_CM.min_height + werte.max_height * GROESSE_CM.max_height;
+  const rest = hoeheVerteilen(werte, cm, gesperrt);
+  return { werte, hoeheCm: cm, rest: Math.abs(rest) };
+}
+
+/** Morph-Werte direkt aus den Reglern, noch ohne Größenausgleich (height = Wirkung des Größenreglers). */
 function rohWerte(regler, figurtyp) {
   const werte = {};
   for (const r of REGLER) {
@@ -296,6 +342,11 @@ function rohWerte(regler, figurtyp) {
       werte[`max_${z.target}`] = v > 0 ? (v / 100) * z.max : 0;
     }
   }
+  // Größenregler: Skala in cm (GROESSE_REGLER_CM), daraus der Anteil am height-Target (kann über 1 liegen,
+  // den Teil darüber übernimmt hoeheVerteilen mit der zweiten Stufe)
+  const cm = groesseDurchRegler(Math.max(-100, Math.min(100, regler.koerpergroesse || 0)));
+  werte.min_height = cm < 0 ? cm / GROESSE_CM.min_height : 0;
+  werte.max_height = cm > 0 ? cm / GROESSE_CM.max_height : 0;
   for (const t of STILLGELEGT) { werte[`min_${t}`] = 0; werte[`max_${t}`] = 0; }
   for (const f of FIGURTYPEN) werte[f.target] = 0;
   // Figurtypen wirken seit 01.12.2026 nicht mehr als eigene Form, sondern über Reglerwerte (figurtypAnwenden)
@@ -310,13 +361,6 @@ function rohWerte(regler, figurtyp) {
  * bis zu ~1 cm. korrekturCm ist dieser nachgemessene Rest (der Konfigurator misst nach und gleicht ihn aus).
  */
 // Beispiel: weiblich (min_gender = 1) macht 7,0 cm kleiner → max_height = 7,0 / 72,3 ≈ 0,097 gleicht das aus.
-function groesseAusgleichen(werte, korrekturCm) {
-  const cm = groessenBedarf(werte) - korrekturCm;
-  // Bis 1,0 reicht im Editor immer, weil moeglicherBereich() widersprüchliche Einstellungen verhindert.
-  // 1,5 ist nur ein Sicherheitsnetz für alte Entwürfe oder Werte, die nicht über den Editor kamen.
-  werte.min_height = cm < 0 ? Math.min(1.5, cm / GROESSE_CM.min_height) : 0;
-  werte.max_height = cm > 0 ? Math.min(1.5, cm / GROESSE_CM.max_height) : 0;
-}
 
 /** Wie viele cm das height-Target liefern muss: Wirkung des Größenreglers minus alles, was andere Targets ändern. */
 function groessenBedarf(werte) {
@@ -328,26 +372,76 @@ function groessenBedarf(werte) {
 }
 
 /**
- * Mögliche Grenze bei widersprüchlichen Einstellungen (Entscheidung Christian, 01.12.2026): Der Ausgleich kann
- * höchstens das volle height-Target nutzen (−36,7 bis +72,3 cm). Verlangen die Regler zusammen mehr, etwa
- * „sehr groß“ und zugleich Körperhaltung ganz links, geht ein Regler nur noch bis zur möglichen Grenze.
- * Ein kleiner Rest (GRENZE_ANTEIL) bleibt für den nachgemessenen Ausgleich frei.
+ * Mögliche Grenze bei widersprüchlichen Einstellungen (Entscheidung Christian, 01.12.2026): height wird höchstens
+ * zu 97 % genutzt (GRENZE_ANTEIL, der Rest bleibt für den nachgemessenen Ausgleich frei), darüber hilft die zweite
+ * Stufe (GROESSE_STUFE2). Reicht auch die nicht, etwa „sehr groß“ und zugleich Körperhaltung ganz links, geht ein
+ * Regler nur noch bis zur möglichen Grenze.
  */
 const GRENZE_ANTEIL = 0.97;
-// Wie viele cm der Größenausgleich über seiner Grenze läge (0 = geht)
-function groesseUeberGrenze(werte) {
-  const cm = groessenBedarf(werte);
-  return Math.max(0, GRENZE_ANTEIL * GROESSE_CM.min_height - cm, cm - GRENZE_ANTEIL * GROESSE_CM.max_height);
+
+/**
+ * cm auf height verteilen (bis GRENZE_ANTEIL), den Rest gleichmäßig auf die zweite Stufe. Liefert die cm, die
+ * trotzdem fehlen; die legt es als Sicherheitsnetz für alte Entwürfe noch auf height (bis 1,5).
+ */
+function hoeheVerteilen(werte, cm, gesperrt) {
+  const seite = cm < 0 ? "min" : "max";
+  const voll = GROESSE_CM[`${seite}_height`];
+  const anteil = cm ? Math.min(GRENZE_ANTEIL, cm / voll) : 0;
+  werte.min_height = seite === "min" ? anteil : 0;
+  werte.max_height = seite === "max" ? anteil : 0;
+  let rest = cm - anteil * voll;
+  if (Math.abs(rest) < 1e-6) return 0;
+  rest -= stufeZwei(werte, rest, gesperrt);
+  if (Math.abs(rest) > 1e-6) werte[`${seite}_height`] = Math.min(1.5, anteil + rest / voll);
+  return Math.abs(rest) < 0.01 ? 0 : rest;
 }
 
-// Wie viele cm die Körpergröße außerhalb von GROESSE_GRENZEN_CM läge (0 = geht). Bei festem Größenschloss zählt
-// die Sollgröße des Größenreglers, bei offenem Schloss die Größe aus allen Targets (Rechenmodell, ohne Ausgleich).
-function groesseAusserhalb(regler, figurtyp, groesseFest) {
+// Zweite Stufe: Größenänderung cm (negativ = kleiner) gleichmäßig auf die freien Längen verteilen, liefert die
+// erreichten cm. Gesucht wird der gemeinsame Anteil s (Anteil der Standardlänge) per Halbierung.
+function stufeZwei(werte, cm, gesperrt) {
+  const richtung = Math.sign(cm);
+  const teile = GROESSE_STUFE2.filter((t) => !t.schloesser.some((b) => gesperrt.has(b))).map((t) => {
+    const lMin = WIRKUNG[`min_${t.target}`]?.[t.band] ?? GROESSE_CM[`min_${t.target}`] ?? 0;
+    const lMax = WIRKUNG[`max_${t.target}`]?.[t.band] ?? GROESSE_CM[`max_${t.target}`] ?? 0;
+    const hMin = GROESSE_CM[`min_${t.target}`] || 0, hMax = GROESSE_CM[`max_${t.target}`] || 0;
+    const netto = (werte[`max_${t.target}`] || 0) - (werte[`min_${t.target}`] || 0);
+    const laenge = (n) => (n > 0 ? n * lMax : -n * lMin);
+    const hoehe = (n) => (n > 0 ? n * hMax : -n * hMin);
+    const netto2 = (l) => (l > 0 ? l / lMax : -l / lMin); // Länge → Nettowert
+    return { t, netto, laenge, hoehe, netto2, std: STANDARD_CM[t.band] || 100, lMin, lMax };
+  }).filter((x) => x.lMin < 0 && x.lMax > 0);
+  if (!teile.length) return 0;
+  // Nettowert jedes Teils beim gemeinsamen Anteil s (am Anschlag −1 bzw. +1)
+  const stand = (x, s) => Math.max(-1, Math.min(1, x.netto2(x.laenge(x.netto) + richtung * s * x.std)));
+  const erreicht = (s) => teile.reduce((summe, x) => summe + x.hoehe(stand(x, s)) - x.hoehe(x.netto), 0);
+  let lo = 0, hi = 2;
+  if (Math.abs(erreicht(hi)) <= Math.abs(cm)) lo = hi;
+  else for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (Math.abs(erreicht(m)) < Math.abs(cm)) lo = m; else hi = m; }
+  for (const x of teile) {
+    const n = stand(x, lo);
+    werte[`min_${x.t.target}`] = n < 0 ? -n : 0;
+    werte[`max_${x.t.target}`] = n > 0 ? n : 0;
+  }
+  return erreicht(lo);
+}
+
+// Wie viele cm die Körpergröße außerhalb ihrer Grenzen (GROESSE_GRENZEN_CM) läge (0 = geht). Bei festem Größenschloss
+// zählt die Sollgröße des Größenreglers, bei offenem Schloss die Größe aus allen Targets (Rechenmodell).
+function groesseAusserhalb(regler, figurtyp, sperre) {
   const standard = STANDARD_CM.koerpergroesse || 165.9;
-  const cm = standard + (groesseFest
+  const cm = standard + (sperre.groesseFest
     ? groesseDurchRegler(regler.koerpergroesse || 0)
-    : modellBand(rohWerte(regler, figurtyp), "koerpergroesse"));
-  return Math.max(0, GROESSE_GRENZEN_CM.min - cm, cm - GROESSE_GRENZEN_CM.max);
+    : modellBand(berechnen(regler, figurtyp, 0, sperre).werte, "koerpergroesse"));
+  const g = groesseGrenzen(regler);
+  return Math.max(0, g.min - cm, cm - g.max);
+}
+
+/**
+ * Wert des Größenreglers bei offenem Schloss, der die Figur genau so lässt wie jetzt mit festem Schloss
+ * (zum Öffnen des Schlosses ohne Sprung).
+ */
+export function groessenreglerOffen(regler, figurtyp, korrekturCm, sperre) {
+  return reglerFuerGroesse(berechnen(regler, figurtyp, korrekturCm, { ...sperre, groesseFest: true }).hoeheCm);
 }
 
 /** Rechenmodell: Änderung eines Maßes gegenüber der Standardfigur in cm, linear aus wirkung_je_target_cm. */
@@ -373,7 +467,7 @@ export function halten(regler, figurtyp, sperre, toleranz = 0.3, mitHelfern = fa
     const helfer = mitHelfern ? REGLER.filter((x) => x.band === band && x !== b && !gesperrteBesitzer.has(x.schluessel)) : [];
     return { band, soll, b, besitzer: b ? [b, ...helfer] : [] };
   }).filter((e) => e.b);
-  const ist = (x, band) => modellBand(morphWerte(x, figurtyp, 0, sperre.groesseFest), band);
+  const ist = (x, band) => modellBand(morphWerte(x, figurtyp, 0, sperre), band);
   for (let runde = 0; runde < 12 && liste.length; runde++) {
     let groessterFehler = 0;
     for (const e of liste) {
@@ -410,8 +504,7 @@ export function halten(regler, figurtyp, sperre, toleranz = 0.3, mitHelfern = fa
   for (const e of liste) {
     fehler = Math.max(fehler, Math.abs(e.soll - ist(r, e.band)));
   }
-  if (sperre.groesseFest) fehler = Math.max(fehler, groesseUeberGrenze(rohWerte(r, figurtyp)));
-  fehler = Math.max(fehler, groesseAusserhalb(r, figurtyp, sperre.groesseFest));
+  fehler = Math.max(fehler, berechnen(r, figurtyp, 0, sperre).rest, groesseAusserhalb(r, figurtyp, sperre));
   return { regler: r, ok: fehler <= toleranz, fehler };
 }
 
@@ -429,7 +522,7 @@ const MINDEST_CM = 0.3;
 export function figurtypAnwenden(regler, typ, staerke, sperre) {
   const basis = { ...Object.fromEntries(REGLER.map((r) => [r.schluessel, 0])), ...regler };
   const grund = Object.fromEntries(REGLER.filter((r) => r.gruppe === "grundform").map((r) => [r.schluessel, basis[r.schluessel]]));
-  const grundWerte = morphWerte(grund, null, 0, sperre.groesseFest);
+  const grundWerte = morphWerte(grund, null, 0, sperre);
   const wirkung = WIRKUNG[`max_figur_${typ}`] || {};
   const ziele = {};
   const gesperrt = [];
@@ -446,7 +539,7 @@ export function figurtypAnwenden(regler, typ, staerke, sperre) {
   const fehlerVorher = halten(basis, null, sperre, Infinity).fehler;
   const versuch = (anteil) => {
     // anteil < 1 nur, falls sonst ein Schloss oder die Größe nicht zu halten wäre: dann alle Änderungen kürzer
-    const jetzt = morphWerte(basis, null, 0, sperre.groesseFest);
+    const jetzt = morphWerte(basis, null, 0, sperre);
     const z = { ...(sperre.ziele || {}) };
     for (const [band, soll] of Object.entries(ziele)) z[band] = modellBand(jetzt, band) + anteil * (soll - modellBand(jetzt, band));
     const erg = halten(basis, null, { groesseFest: sperre.groesseFest, ziele: z }, Infinity, true);
@@ -459,7 +552,7 @@ export function figurtypAnwenden(regler, typ, staerke, sperre) {
     for (let i = 0; i < 7; i++) { const m = (ok + nein) / 2; if (versuch(m).ok) ok = m; else nein = m; }
     erg = ok > 0 ? versuch(ok) : { regler: basis };
   }
-  const werte = morphWerte(erg.regler, null, 0, sperre.groesseFest);
+  const werte = morphWerte(erg.regler, null, 0, sperre);
   const teilweise = Object.keys(ziele).filter((band) => Math.abs(ziele[band] - modellBand(werte, band)) > MINDEST_CM);
   return { regler: erg.regler, teilweise, gesperrt };
 }
@@ -525,28 +618,31 @@ export function bisMoeglich(regler, figurtyp, sperre, r, ziel) {
  * Das ist die Sollgröße, die alle anderen Regler nicht verändern sollen.
  */
 export function groesseDurchRegler(v) {
-  return v < 0 ? (-v / 100) * GROESSE_CM.min_height : (v / 100) * GROESSE_CM.max_height;
+  return v < 0 ? (v / 100) * -GROESSE_REGLER_CM.min : (v / 100) * GROESSE_REGLER_CM.max;
 }
 
 /** Umkehrung: Reglerwert „Körpergröße“, der die Figur um cm größer (+) oder kleiner (−) macht (nicht gerundet). */
 export function reglerFuerGroesse(cm) {
-  return cm < 0 ? (-cm / GROESSE_CM.min_height) * 100 : (cm / GROESSE_CM.max_height) * 100;
+  return cm < 0 ? (cm / -GROESSE_REGLER_CM.min) * 100 : (cm / GROESSE_REGLER_CM.max) * 100;
 }
 
 /**
  * Ältere gespeicherte Figur auf die aktuelle REGLER_VERSION bringen.
- * 1 → 2: Geschlecht auf die nächste Stufe (−100/0/+100) runden. Liefert null, wenn die Version unbekannt ist.
+ * 1 → 2: Geschlecht auf die nächste Stufe (−100/0/+100) runden. 2 → 3: Körpergröße auf die neue Skala umrechnen
+ * (gleiche Größe in cm), alte Längenregler zu „Beinlänge“. Liefert null, wenn die Version unbekannt ist.
  */
 export function figurUmrechnen(figur) {
   if (!figur) return null;
-  // Entwürfe aus der Zeit vor „Beinlänge“ (gleiche Version 2, noch nicht hochgeladen) ebenfalls umrechnen
-  if (figur.regler_version === REGLER_VERSION) return { ...figur, regler: beinlaengeUmrechnen({ ...(figur.regler || {}) }) };
-  if (figur.regler_version === 1) {
-    const regler = { ...(figur.regler || {}) };
-    if ("geschlecht" in regler) regler.geschlecht = geschlechtStufe(regler.geschlecht);
-    return { ...figur, regler: beinlaengeUmrechnen(regler), regler_version: REGLER_VERSION };
+  if (figur.regler_version === REGLER_VERSION) return { ...figur, regler: { ...(figur.regler || {}) } };
+  if (figur.regler_version !== 1 && figur.regler_version !== 2) return null;
+  const regler = { ...(figur.regler || {}) };
+  if (figur.regler_version === 1 && "geschlecht" in regler) regler.geschlecht = geschlechtStufe(regler.geschlecht);
+  // 2 → 3: alte Skala der Körpergröße war das height-Target (−36,7 cm bei −100, +72,3 cm bei +100, GLB 12.10.2026)
+  if (regler.koerpergroesse) {
+    const v = regler.koerpergroesse;
+    regler.koerpergroesse = Math.round(reglerFuerGroesse(v < 0 ? (v / 100) * 36.7 : (v / 100) * 72.3));
   }
-  return null;
+  return { ...figur, regler: beinlaengeUmrechnen(regler), regler_version: REGLER_VERSION };
 }
 
 /** Alte Längenregler (Ober-/Unterschenkel, je zweimal) → ein Wert „beinlaenge“ = Mittelwert der vorhandenen. */
