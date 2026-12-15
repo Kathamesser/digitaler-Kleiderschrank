@@ -10,7 +10,7 @@
 import { AvatarAnsicht, MESSPUNKTE_URL } from "./avatar.js";
 import {
   GRUPPEN, REGLER, GESAMTUMFANG, FIGURTYPEN, FUER_BEIDE, REGLER_VERSION, morphWerte,
-  GESCHLECHT_STUFEN, geschlechtStufe, wirkungSetzen, figurUmrechnen, groesseDurchRegler, reglerFuerGroesse,
+  GESCHLECHT_STUFEN, geschlechtStufe, wirkungSetzen, figurUmrechnen, groesseDurchRegler, reglerFuerGroesse, groessenreglerOffen,
   moeglicherBereich, bisMoeglich, halten, geht, istGesperrt, modellBand, BESITZER, figurtypAnwenden,
 } from "./regler.js";
 
@@ -45,14 +45,14 @@ const zustand = {
 let gesamtumfangVorher = 0;
 let messpunkte = null;
 // Feste Körpergröße: Größe der Standardfigur (beim Laden gemessen) und der nachgemessene Rest in cm,
-// den morphWerte zusätzlich ausgleicht (siehe regler.js, groesseAusgleichen)
+// den morphWerte zusätzlich ausgleicht (siehe regler.js, berechnen/hoeheVerteilen)
 let basisGroesse = null;
 let groessenKorrektur = 0;
 // Schlösser: groesseFest = Körpergröße gesperrt; ziele = gesperrte Maße mit Sollwert im Rechenmodell,
 // sollCm = derselbe Sollwert in echten cm (beim Sperren gemessen). Anfangs ist nur die Körpergröße gesperrt.
 const sperre = { groesseFest: true, ziele: {} };
 const sollCm = {};
-const morphs = () => morphWerte(zustand.regler, zustand.figurtyp, groessenKorrektur, sperre.groesseFest);
+const morphs = () => morphWerte(zustand.regler, zustand.figurtyp, groessenKorrektur, sperre);
 const bandGesperrt = (band) => (band === "koerpergroesse" ? sperre.groesseFest : band in sperre.ziele);
 let cm = {};
 const zeilen = {}; // schluessel → { eingabe, wert, ruecksetzen, cmFeld }
@@ -387,9 +387,8 @@ function schlossUmschalten(band) {
   if (band === "koerpergroesse") {
     // Größenausgleich an- bzw. ausschalten, ohne dass die Figur springt: Der Größenregler wird so umgestellt,
     // dass die Größe vorher und nachher gleich ist.
-    const werte = morphs();
     if (sperre.groesseFest) {
-      const v = werte.max_height > 0 ? werte.max_height * 100 : -werte.min_height * 100;
+      const v = groessenreglerOffen(zustand.regler, zustand.figurtyp, groessenKorrektur, sperre);
       zustand.regler.koerpergroesse = begrenzt("koerpergroesse", v);
       sperre.groesseFest = false;
     } else if (basisGroesse !== null) {
@@ -402,7 +401,7 @@ function schlossUmschalten(band) {
     delete sollCm[band];
   } else {
     if (!messpunkte) return;
-    sperre.ziele[band] = modellBand(morphWerte(zustand.regler, zustand.figurtyp, 0, sperre.groesseFest), band);
+    sperre.ziele[band] = modellBand(morphWerte(zustand.regler, zustand.figurtyp, 0, sperre), band);
     sollCm[band] = cm[band];
   }
   schloesserSpeichern();
@@ -425,7 +424,7 @@ function schloesserLaden() {
     cm = ansicht.messen(messpunkte);
     for (const band of gemerkt.masse || []) {
       if (!(band in BESITZER)) continue;
-      sperre.ziele[band] = modellBand(morphWerte(zustand.regler, zustand.figurtyp, 0, sperre.groesseFest), band);
+      sperre.ziele[band] = modellBand(morphWerte(zustand.regler, zustand.figurtyp, 0, sperre), band);
       sollCm[band] = cm[band];
     }
   } catch { /* nichts gemerkt */ }
@@ -440,7 +439,7 @@ function schloesserLaden() {
 function zentimeterEingeben(schluessel, band, ziel) {
   if (!Number.isFinite(ziel) || !messpunkte || bandGesperrt(band)) return;
   const r = REGLER.find((x) => x.schluessel === schluessel);
-  const modell = (regler) => modellBand(morphWerte(halten(regler, zustand.figurtyp, sperre).regler, zustand.figurtyp, 0, sperre.groesseFest), band);
+  const modell = (regler) => modellBand(morphWerte(halten(regler, zustand.figurtyp, sperre).regler, zustand.figurtyp, 0, sperre), band);
   for (let runde = 0; runde < 8; runde++) {
     cm = ansicht.messen(messpunkte);
     const fehlt = ziel - cm[band];
@@ -564,7 +563,7 @@ function masseZeigen() {
       if (Math.abs(abweichung) >= 0.05) { groessenKorrektur += abweichung; fertig = false; }
     }
     // Sollwert im Modell = was das Modell jetzt rechnet + was in echt noch fehlt (sammelt sich nicht auf)
-    const werteJetzt = morphWerte(zustand.regler, zustand.figurtyp, 0, sperre.groesseFest);
+    const werteJetzt = morphWerte(zustand.regler, zustand.figurtyp, 0, sperre);
     for (const band of Object.keys(sperre.ziele)) {
       const fehlt = sollCm[band] - cm[band];
       if (Math.abs(fehlt) >= 0.15) { sperre.ziele[band] = modellBand(werteJetzt, band) + fehlt; fertig = false; }

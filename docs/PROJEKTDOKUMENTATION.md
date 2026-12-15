@@ -556,7 +556,7 @@ Chronologisch, mit Begründung. Quelle ist jeweils das genannte Dokument bzw. da
 - KI-Anbieter für den Produktimport
 - ERM-Restpunkt: Zuordnung Kleidungsart → 3D-Vorlage (Startvorschlag von Christian); Messpunkte und Zugaben je Kleidungsart sind seit 26.10.2026 mit Startwerten umgesetzt, Bestätigung durch Manuel steht aus
 - Feature „Freunde“ in die Roadmap aufnehmen (steht in User Storys und Konzeption, fehlt in der Roadmap)
-- Grenzen der Avatar-Regler: Körpergröße (Vorschlag −40 bis +45, etwa 144–205 cm) und Mindestalter (Vorschlag ca. 18 Jahre)
+- Grenzen der Avatar-Regler: Körpergröße (seit 15.12.2026 entschieden: Frau 110–210 cm, Mann 120–220 cm, Neutral 110–220 cm) und Mindestalter (Vorschlag ca. 18 Jahre)
 - ~~Test-Nutzer: löschen oder behalten?~~ **Erledigt 01.12.2026:** Platzhalter abgeschafft (Team-Entscheidung).
 - User Storys 5–10: Anforderungen sind Vorschläge von Claude und müssen vom Team geprüft werden; Issues #15/#16 auf GitHub angleichen
 
