@@ -29,18 +29,18 @@ const VERFUEGBARKEIT = { verfuegbar: "Verfügbar", bei_dir: "Bei dir", verliehen
 
 // Geteilte Teile (privat = false) eines Freundes; zum Durchklicken für jeden Freund dieselben
 const FREUND_TEILE_BEISPIEL = [
-  { id: "f1", name: "Lederjacke", kleidungsart: "jacken", ton: "ton-gelb", verfuegbarkeit: "bei_dir", kategorien: ["Freizeit", "Abend"], saison: ["fruehling", "herbst"], material: "leder", farbe: "schwarz" },
-  { id: "f2", name: "Sommerkleid", kleidungsart: "kleider", ton: "ton-tuerkis", verfuegbarkeit: "verfuegbar", kategorien: ["Freizeit", "Urlaub"], saison: ["fruehling", "sommer"], material: "leinen", farbe: "gruen" },
-  { id: "f3", name: "Stiefel", kleidungsart: "schuhe", ton: "ton-rosa", verfuegbarkeit: "verfuegbar", kategorien: ["Winterkleidung"], saison: ["herbst", "winter"], material: "leder", farbe: "braun" },
-  { id: "f4", name: "Seidenschal", kleidungsart: "accessoires", ton: "ton-minze", verfuegbarkeit: "bei_dir", kategorien: ["Abend"], saison: ["ganzjaehrig"], material: "seide", farbe: "bunt" },
-  { id: "f5", name: "Blazer", kleidungsart: "jacken", ton: "ton-beige", verfuegbarkeit: "verfuegbar", kategorien: ["Business"], saison: ["ganzjaehrig"], material: "wolle", farbe: "dunkelblau" },
-  { id: "f6", name: "Strickpullover", kleidungsart: "pullover", ton: "ton-gelb", verfuegbarkeit: "verliehen", kategorien: ["Winterkleidung"], saison: ["herbst", "winter"], material: "wolle", farbe: "beige" },
-  { id: "f7", name: "Faltenrock", kleidungsart: "roecke", ton: "ton-rosa", verfuegbarkeit: "verfuegbar", kategorien: ["Business"], saison: ["fruehling", "herbst"], material: "polyester", farbe: "grau" },
-  { id: "f8", name: "Jeans", kleidungsart: "hosen", ton: "ton-minze", verfuegbarkeit: "verfuegbar", kategorien: ["Freizeit"], saison: ["ganzjaehrig"], material: "jeans", farbe: "blau" },
-  { id: "f9", name: "Bluse", kleidungsart: "tops", ton: "ton-tuerkis", verfuegbarkeit: "verfuegbar", kategorien: ["Business"], saison: ["fruehling", "sommer"], material: "viskose", farbe: "weiss" },
-  { id: "f10", name: "Trenchcoat", kleidungsart: "jacken", ton: "ton-beige", verfuegbarkeit: "verliehen", kategorien: ["Business"], saison: ["fruehling", "herbst"], material: "baumwolle", farbe: "beige" },
-  { id: "f11", name: "Clutch", kleidungsart: "accessoires", ton: "ton-gelb", verfuegbarkeit: "verfuegbar", kategorien: ["Party", "Abend"], saison: ["ganzjaehrig"], material: "leder", farbe: "gelb" },
-  { id: "f12", name: "Ballerinas", kleidungsart: "schuhe", ton: "ton-minze", verfuegbarkeit: "verfuegbar", kategorien: ["Sommerkleidung"], saison: ["fruehling", "sommer"], material: "leder", farbe: "rosa" },
+  { id: "f1", name: "Lederjacke", kleidungsart: "jacken", ton: "ton-gelb", verfuegbarkeit: "bei_dir", kategorien: ["Freizeit", "Abend"], saison: ["fruehling", "herbst"], material: ["leder"], farbe: "schwarz" },
+  { id: "f2", name: "Sommerkleid", kleidungsart: "kleider", ton: "ton-tuerkis", verfuegbarkeit: "verfuegbar", kategorien: ["Freizeit", "Urlaub"], saison: ["fruehling", "sommer"], material: ["leinen", "viskose"], farbe: "gruen" },
+  { id: "f3", name: "Stiefel", kleidungsart: "schuhe", ton: "ton-rosa", verfuegbarkeit: "verfuegbar", kategorien: ["Winterkleidung"], saison: ["herbst", "winter"], material: ["leder"], farbe: "braun" },
+  { id: "f4", name: "Seidenschal", kleidungsart: "accessoires", ton: "ton-minze", verfuegbarkeit: "bei_dir", kategorien: ["Abend"], saison: ["ganzjaehrig"], material: ["seide"], farbe: "bunt" },
+  { id: "f5", name: "Blazer", kleidungsart: "jacken", ton: "ton-beige", verfuegbarkeit: "verfuegbar", kategorien: ["Business"], saison: ["ganzjaehrig"], material: ["wolle", "polyester"], farbe: "dunkelblau" },
+  { id: "f6", name: "Strickpullover", kleidungsart: "pullover", ton: "ton-gelb", verfuegbarkeit: "verliehen", kategorien: ["Winterkleidung"], saison: ["herbst", "winter"], material: ["wolle", "kaschmir"], farbe: "beige" },
+  { id: "f7", name: "Faltenrock", kleidungsart: "roecke", ton: "ton-rosa", verfuegbarkeit: "verfuegbar", kategorien: ["Business"], saison: ["fruehling", "herbst"], material: ["polyester"], farbe: "grau" },
+  { id: "f8", name: "Jeans", kleidungsart: "hosen", ton: "ton-minze", verfuegbarkeit: "verfuegbar", kategorien: ["Freizeit"], saison: ["ganzjaehrig"], material: ["jeans", "elasthan"], farbe: "blau" },
+  { id: "f9", name: "Bluse", kleidungsart: "tops", ton: "ton-tuerkis", verfuegbarkeit: "verfuegbar", kategorien: ["Business"], saison: ["fruehling", "sommer"], material: ["viskose"], farbe: "weiss" },
+  { id: "f10", name: "Trenchcoat", kleidungsart: "jacken", ton: "ton-beige", verfuegbarkeit: "verliehen", kategorien: ["Business"], saison: ["fruehling", "herbst"], material: ["baumwolle"], farbe: "beige" },
+  { id: "f11", name: "Clutch", kleidungsart: "accessoires", ton: "ton-gelb", verfuegbarkeit: "verfuegbar", kategorien: ["Party", "Abend"], saison: ["ganzjaehrig"], material: ["leder"], farbe: "gelb" },
+  { id: "f12", name: "Ballerinas", kleidungsart: "schuhe", ton: "ton-minze", verfuegbarkeit: "verfuegbar", kategorien: ["Sommerkleidung"], saison: ["fruehling", "sommer"], material: ["leder"], farbe: "rosa" },
 ];
 
 // Geteilte Outfits eines Freundes; teile = Namen aus FREUND_TEILE_BEISPIEL

@@ -57,16 +57,9 @@ class Farbe(str, Enum):
     bunt = "bunt"
 
 
-class Material(str, Enum):
-    baumwolle = "baumwolle"
-    polyester = "polyester"
-    wolle = "wolle"
-    leinen = "leinen"
-    seide = "seide"
-    leder = "leder"
-    jeans = "jeans"
-    viskose = "viskose"
-    sonstiges = "sonstiges"
+# Material: die Werte kommen aus wertelisten.py (eine Stelle für Code und Datenbank-Prüfregel).
+# Enum("Material", {...}) baut dieselbe feste Auswahlliste wie oben bei Farbe, nur automatisch.
+Material = Enum("Material", {schluessel: schluessel for schluessel in wl.MATERIALIEN}, type=str)
 
 
 class Saison(str, Enum):
@@ -253,7 +246,8 @@ class KleidungsstueckAngaben(BaseModel):
     # privat: nur der Nutzer selbst sieht es; sonst auch seine Freunde
     privat: bool = False
     farbe: Farbe | None = None
-    material: Material | None = None
+    # Mehrfachauswahl seit 21.12.2026, z. B. ["baumwolle", "elasthan"]; leer = keine Angabe
+    material: list[Material] = []
     saison: list[Saison] = []
     preis: float | None = Field(None, ge=0, le=100_000, description="in Euro")
     kaufdatum: date | None = None
@@ -276,6 +270,19 @@ class KleidungsstueckAngaben(BaseModel):
     @classmethod
     def auf_cent_runden(cls, wert):
         return round(wert, 2) if wert is not None else None
+
+    @field_validator("material", mode="before")
+    @classmethod
+    def material_als_liste(cls, wert):
+        # Teile von vor dem 21.12.2026 haben höchstens ein Material als Text (oder null)
+        if wert is None:
+            return []
+        return [wert] if isinstance(wert, str) else wert
+
+    @field_validator("material")
+    @classmethod
+    def material_ohne_doppelte(cls, wert):
+        return list(dict.fromkeys(wert))
 
     @field_validator("saison")
     @classmethod

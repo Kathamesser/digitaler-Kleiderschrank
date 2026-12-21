@@ -90,9 +90,18 @@ const FARBEN = [
   { wert: "lila", text: "Lila", farbe: "#8a5bb5" },
   { wert: "bunt", text: "Bunt", farbe: "conic-gradient(#c94040, #f0c63c, #4f9a58, #3a72c4, #8a5bb5, #c94040)" },
 ];
+// Material: Mehrfachauswahl (seit 21.12.2026), gleiche Liste und Reihenfolge wie MATERIALIEN in wertelisten.py
 const MATERIALIEN = {
-  baumwolle: "Baumwolle", polyester: "Polyester", wolle: "Wolle", leinen: "Leinen", seide: "Seide",
-  leder: "Leder", jeans: "Jeans", viskose: "Viskose", sonstiges: "Sonstiges",
+  // Naturfasern
+  baumwolle: "Baumwolle", leinen: "Leinen", wolle: "Wolle", kaschmir: "Kaschmir", seide: "Seide",
+  // Chemiefasern
+  polyester: "Polyester", polyamid: "Polyamid (Nylon)", elasthan: "Elasthan", acryl: "Acryl",
+  viskose: "Viskose", modal: "Modal", lyocell: "Lyocell",
+  // Stoffarten
+  jeans: "Jeans (Denim)", cord: "Cord", samt: "Samt", satin: "Satin", fleece: "Fleece", spitze: "Spitze",
+  // Leder und Ähnliches
+  leder: "Leder", wildleder: "Wildleder", kunstleder: "Kunstleder", kunstpelz: "Kunstpelz",
+  daunen: "Daunen", gummi: "Gummi", sonstiges: "Sonstiges",
 };
 // Die 24 Messbänder der Avatar-GLB (docs/avatar/messpunkte.json), Reihenfolge von oben nach unten
 const MESSPUNKTE = {

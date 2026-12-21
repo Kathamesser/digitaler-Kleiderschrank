@@ -79,7 +79,7 @@ def angaben_aus_formular(
     favorit: Annotated[bool, Form()] = False,
     privat: Annotated[bool, Form()] = False,
     farbe: Annotated[Farbe | None, Form()] = None,
-    material: Annotated[Material | None, Form()] = None,
+    material: Annotated[list[Material] | None, Form(description="mehrfach möglich, z. B. baumwolle und elasthan")] = None,
     saison: Annotated[list[Saison] | None, Form()] = None,
     preis: Annotated[float | None, Form(description="in Euro")] = None,
     kaufdatum: Annotated[date | None, Form()] = None,
@@ -117,7 +117,7 @@ def angaben_aus_formular(
     try:
         return KleidungsstueckNeu(
             kleidungsart=kleidungsart, name=name, favorit=favorit, privat=privat,
-            farbe=farbe, material=material, saison=saison or [], preis=preis,
+            farbe=farbe, material=material or [], saison=saison or [], preis=preis,
             kaufdatum=kaufdatum, status=status_, kategorie_ids=kategorie_ids or [],
             masse=masse_liste, groesse=groesse_daten, eigenschaften=eigenschaften_daten,
         )

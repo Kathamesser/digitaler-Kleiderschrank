@@ -78,6 +78,7 @@ def client(monkeypatch, tmp_path, als_test_nutzer):
     monkeypatch.setattr(repository, "reihenfolge_setzen", reihenfolge_setzen)
     monkeypatch.setattr(get_settings(), "upload_ordner", str(tmp_path))
     with TestClient(app) as c:
+        c.speicher = speicher  # für Tests, die alte Einträge direkt „in der Datenbank“ nachbauen
         yield c
 
 
@@ -95,7 +96,7 @@ def test_nur_bild_und_kleidungsart_genuegen(client, tmp_path):
     assert k["favorit"] is False
     assert k["privat"] is False
     assert k["saison"] == [] and k["kategorie_ids"] == [] and k["masse"] == []
-    assert k["farbe"] is None and k["material"] is None and k["preis"] is None and k["kaufdatum"] is None
+    assert k["farbe"] is None and k["material"] == [] and k["preis"] is None and k["kaufdatum"] is None
     assert k["status"] == "im_schrank"
     assert k["leihvorgang_id"] is None
     assert k["bild_url"].startswith(f"/api/kleidung/{k['id']}/bild?v=")
@@ -111,7 +112,7 @@ def test_alle_eigenschaften(client):
         favorit="true",
         privat="true",
         farbe="dunkelblau",
-        material="wolle",
+        material=["wolle", "kaschmir", "wolle"],
         saison=["herbst", "winter"],
         preis="89.999",
         kaufdatum="2025-11-02",
@@ -128,7 +129,8 @@ def test_alle_eigenschaften(client):
     k = antwort.json()
     assert k["name"] == "Wintermantel"
     assert k["favorit"] is True and k["privat"] is True
-    assert (k["farbe"], k["material"]) == ("dunkelblau", "wolle")
+    assert k["farbe"] == "dunkelblau"
+    assert k["material"] == ["wolle", "kaschmir"]  # Doppelte fallen weg
     assert k["saison"] == ["herbst", "winter"]
     assert k["preis"] == 90.0
     assert k["kaufdatum"] == "2025-11-02"
@@ -188,6 +190,7 @@ def test_kaufdatum_in_zukunft_wird_abgelehnt(client):
 def test_ungueltige_auswahl_wird_abgelehnt(client):
     assert hochladen(client, farbe="dunkelgrün").status_code == 422
     assert hochladen(client, material="Denim").status_code == 422
+    assert hochladen(client, material=["baumwolle", "Denim"]).status_code == 422
     assert hochladen(client, saison=["keine"]).status_code == 422
     assert hochladen(client, preis="-5").status_code == 422
     assert hochladen(client, kategorie_ids=["business"]).status_code == 422
@@ -391,7 +394,7 @@ def test_bearbeiten_ersetzt_alle_angaben(client):
     assert antwort.status_code == 200
     k = antwort.json()
     assert (k["kleidungsart"], k["name"], k["material"], k["saison"], k["status"]) == (
-        "pullover", "Strickpulli", "wolle", ["winter"], "wunsch")
+        "pullover", "Strickpulli", ["wolle"], ["winter"], "wunsch")
     # nicht mitgeschickt = leer bzw. false, wie beim Anlegen
     assert k["favorit"] is False and k["farbe"] is None and k["preis"] is None
     assert k["id"] == alt["id"] and k["erstellt_am"] == alt["erstellt_am"]
@@ -524,3 +527,11 @@ def test_t_shirts_und_socken_anlegen(client):
     assert hochladen(client, kleidungsart="socken", eigenschaften=json.dumps({"schuhart": "stiefel"})).status_code == 422
     # Socken sind keine Unterart der Unterwäsche mehr (Entscheidung Christian, 15.12.2026)
     assert hochladen(client, kleidungsart="unterwaesche", eigenschaften=json.dumps({"unterart": "socken"})).status_code == 422
+
+
+def test_altes_teil_mit_einem_material_bleibt_lesbar(client):
+    """Teile von vor dem 21.12.2026 haben höchstens ein Material als Text (oder null) gespeichert."""
+    for alt, neu in [("leder", ["leder"]), (None, [])]:
+        k = hochladen(client).json()
+        client.speicher[k["id"]]["material"] = alt
+        assert client.get(f"/api/kleidung/{k['id']}").json()["material"] == neu
