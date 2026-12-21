@@ -31,10 +31,17 @@ def main(anker_datei: str) -> None:
     mitte = cfg["mitte_x"]
 
     # 1. Zuschnitt: Teile entfernen, die am Körper woanders liegen (kommen aus festen Regeln)
+    zeilen, spalten = np.mgrid[0:h, 0:b]
     for e in cfg["entfernen"]:
-        x0, x1 = e["x"]
-        y0, y1 = e["y"]
-        foto[y0:y1, x0:x1, 3] = 0
+        if "linie" in e:
+            # alles oberhalb einer Linie (Foto-Pixel, von links nach rechts) im Bereich der Linie
+            (lx0, ly0), (lx1, ly1) = e["linie"]
+            grenze = ly0 + (spalten - lx0) * (ly1 - ly0) / (lx1 - lx0)
+            foto[(spalten >= lx0) & (spalten <= lx1) & (zeilen < grenze), 3] = 0
+        else:
+            x0, x1 = e["x"]
+            y0, y1 = e["y"]
+            foto[y0:y1, x0:x1, 3] = 0
     # Nur das größte zusammenhängende Stück behalten: Reste vom Zuschnitt dürfen nicht als Inseln übrig bleiben
     stuecke, n = label(foto[..., 3] > 128)
     if n > 1:
@@ -58,7 +65,6 @@ def main(anker_datei: str) -> None:
         fx = mitte + np.sign(x) * nach_foto_x(np.abs(x))
         fy = hy["foto_y"] - (y - hy["koerper_y"]) / hy["meter_pro_pixel"]
         return np.column_stack([fx, fy])
-    traeger_oben_y = round(hy["koerper_y"] + (hy["foto_y"] - cfg["traeger_oben_foto_y"]) * hy["meter_pro_pixel"], 4)
 
     # 4. Für jeden Pixel des Körperrahmens die Stelle im Foto suchen
     r = cfg["rahmen"]
@@ -96,15 +102,21 @@ def main(anker_datei: str) -> None:
         return int(round((r["y"][1] - y) * ppm))
     def spalte_x(x):
         return int(round((x - r["x"][0]) * ppm))
-    zt = zeile_y(traeger_oben_y) + 2
-    reihe = np.where(deckt[zt, spalte_x(0.0):])[0]
-    tx0, tx1 = reihe.min(), reihe.max()
+    # Träger (Regel, Christian 21.12.2026: setzt an der Körbchenspitze an): Spitze = höchster Stoffpunkt rechts
+    # der Mitte. Von dort läuft der Träger mit der Breite aus dem Foto senkrecht über die Schulter.
+    rechts = deckt[:, spalte_x(0.0):]
+    zeilen_mit = np.where(rechts.any(1))[0]
+    zs = zeilen_mit.min()
+    spitze_x = (np.where(rechts[zs])[0].mean() + 0.5) / ppm
+    spitze_y = r["y"][1] - zs / ppm
+    halbe = cfg["traeger_breite_foto_px"] * hy["meter_pro_pixel"] / 2
+    traeger_oben_y = round(spitze_y - 0.004, 4)  # Träger beginnt 4 mm im Körbchen, damit nichts abreißt
     spalte = np.where(deckt[:, spalte_x(seite)])[0]
     werte = {
         "rahmen": [r["x"][0], r["y"][0], r["x"][1] - r["x"][0], r["y"][1] - r["y"][0]],
         "traeger_oben_y": traeger_oben_y,
-        "traeger_x": round(((tx0 + tx1 + 1) / 2) / ppm, 4),
-        "traeger_halbe_breite": round(((tx1 - tx0 + 1) / 2) / ppm, 4),
+        "traeger_x": round(spitze_x - halbe * 0.5, 4),
+        "traeger_halbe_breite": round(halbe, 4),
         "band_unten": round(r["y"][1] - (spalte.max() + 1) / ppm, 4),
         "band_oben": round(r["y"][1] - spalte.min() / ppm, 4),
         "seitennaht_x": seite,

@@ -37,7 +37,7 @@ Beim Laden teilt `kleidung.js` jeden Eckpunkt einmal in Rumpf (mit Hals und Bein
 | Teil | Lage | Bereich |
 |---|---|---|
 | Unterhose | 1 | Taille − 3,5 cm bis Schritt − 8,5 cm, Bund 3 cm grau |
-| BH | 1 | Vorne aus der Schnittmaske `bh_maske.png` (gefütterter Bügel-BH aus Christians Vorlage: runde Bügel, kurzer Mittelsteg mit Schleife, Seitenflügel, Träger außen am Körbchen). Ab 1,36 m Träger per Regel über die Schulter bis zum Band, hinten Band per Regel (Höhen aus `bh_maske.json`), ab der Seitennaht sieht das Band vorne wie hinten aus. Nur Geschlecht weiblich |
+| BH | 1 | Vorne aus der Schnittmaske `bh_maske.png` (gefütterter Bügel-BH aus Christians Vorlage: runde Bügel, kurzer Mittelsteg mit Schleife, Seitenflügel, Träger außen am Körbchen). Träger per Regel: setzt an der Körbchenspitze außen an (Christian), Breite aus dem Foto, senkrecht über die Schulter bis zum Band, hinten Band per Regel (Höhen aus `bh_maske.json`), ab der Seitennaht sieht das Band vorne wie hinten aus. Nur Geschlecht weiblich |
 | Socken | 1 | Fuß bis Knöchel + 9 cm, Punkte als räumliches 2-cm-Raster (ohne Naht im Muster), Bündchen 2 cm |
 | Hose | 2 | Taille − 1,5 cm bis Knöchel + 1,2 cm, Bund 3,5 cm heller, Bündchen am Knöchel |
 | T-Shirt | 3 | Hüfte + 3,5 cm bis Rundhals (8,5 cm um den Hals, vorne 2,8 cm tiefer), Ärmel 14 cm ab Achselnaht; Schriftzug vorne 20 cm breit, Logo hinten 22 cm breit |

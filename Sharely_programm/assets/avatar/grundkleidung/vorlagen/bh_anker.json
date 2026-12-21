@@ -6,25 +6,27 @@
   "mitte_x": 354,
   "entfernen": [
     {
-      "warum": "hinterer Teil des Trägers (liegt im Foto außen, am Körper auf dem Rücken)",
+      "warum": "Träger samt Schlaufe (kommt als Regel: setzt an der Körbchenspitze außen an, Breite aus dem Foto)",
       "x": [
         0,
-        118
+        117
       ],
       "y": [
         0,
-        300
+        298
       ]
     },
     {
-      "warum": "Schlaufe oben am Träger (am Körper über der Schulter, kommt aus der Regel)",
-      "x": [
-        0,
-        354
-      ],
-      "y": [
-        0,
-        60
+      "warum": "schräger Trägerteil",
+      "linie": [
+        [
+          117,
+          298
+        ],
+        [
+          240,
+          338
+        ]
       ]
     }
   ],
@@ -65,7 +67,7 @@
     "koerper_y": 1.134,
     "meter_pro_pixel": 0.00042
   },
-  "traeger_oben_foto_y": 60,
   "band_hinten_hoehe": 0.04,
-  "band_uebergang": 0.012
+  "band_uebergang": 0.012,
+  "traeger_breite_foto_px": 21
 }
