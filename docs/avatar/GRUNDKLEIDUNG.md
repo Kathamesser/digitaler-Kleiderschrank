@@ -14,6 +14,7 @@ Der Avatar im Konfigurator ist nicht mehr nackt. Er trägt Sharely-Grundkleidung
 | Aussehen | Vorlagen von Christian: beiges T-Shirt mit Schriftzug „Sharely“ vorne und Schaf-Logo hinten, navyblaue Hose (eng, Skinny), grüne Socken mit hellen Punkten (statt Schuhen), weiße Boxershorts, weißer BH. |
 | Bauweise | „Zweite Haut“ statt eigener 3D-Modelle oder MakeHuman-Kleidung. Grundsatz: Es gibt genau einen Avatar, die Kleidung liegt als Schicht darauf, nie ein Avatar je Outfit. |
 | Lagen | 0 Haut · 1 Unterwäsche, BH, Socken · 2 Hose, Rock · 3 Shirt, Top, Kleid, Pullover · 4 Jacke, Mantel. Das Shirt hängt über dem Hosenbund. |
+| Aufbau bleibt ganz | Ein Kleidungsstück ist nie an einer Stelle abgetrennt und ändert nie seinen Aufbau (Christian, 21.12.2026, nach dem ersten BH: Träger sprang unter der Schulter zur Seite, Mitte war anders verbunden). Jedes Teil besteht aus festen Bausteinen, die immer aneinander anschließen; eine Grenze (z. B. vorne/hinten) darf nie mitten durch einen Baustein laufen und dort Breite oder Lage ändern. Geprüft mit `skripte/grundkleidung_pruefen.cjs`. |
 | Regel für später | Zwei Teile mit derselben Lage an derselben Körperregion gehen nicht gleichzeitig (Pulli auf Pulli, Pulli auf Shirt wird abgelehnt). Jacke und Mantel dürfen über Shirt oder Pulli. |
 
 Welche weiteren Schnittformen das Projekt braucht und welche schon fertig sind: `SCHNITTFORMEN.md`.
@@ -35,8 +36,8 @@ Beim Laden teilt `kleidung.js` jeden Eckpunkt einmal in Rumpf (mit Hals und Bein
 | Teil | Lage | Bereich |
 |---|---|---|
 | Unterhose | 1 | Taille − 3,5 cm bis Schritt − 8,5 cm, Bund 3 cm grau |
-| BH | 1 | Körbchen (Ellipse um die Brust, oben schräg geschnitten), Unterbrustband, Träger über die Schulter; nur Geschlecht weiblich |
-| Socken | 1 | Fuß bis Knöchel + 9 cm, Punkte im 2-cm-Raster, Bündchen 2 cm |
+| BH | 1 | Fünf feste Bausteine: Unterbrustband rundum (Unterbrust − 2,8 cm bis + 0,4 cm), Mittelsteg (3,2 cm breit, 3 cm hoch, mit Schleife), zwei Körbchen (innen vom Steg schräg hoch zur Spitze 6,5 cm über der Brustwarze, außen flach ins Band), zwei Träger (1,2 cm, durchgehend auf derselben Linie wie die Körbchenspitze über die Schulter bis zum Band hinten). Nur Geschlecht weiblich |
+| Socken | 1 | Fuß bis Knöchel + 9 cm, Punkte als räumliches 2-cm-Raster (ohne Naht im Muster), Bündchen 2 cm |
 | Hose | 2 | Taille − 1,5 cm bis Knöchel + 1,2 cm, Bund 3,5 cm heller, Bündchen am Knöchel |
 | T-Shirt | 3 | Hüfte + 3,5 cm bis Rundhals (8,5 cm um den Hals, vorne 2,8 cm tiefer), Ärmel 14 cm ab Achselnaht; Schriftzug vorne 20 cm breit, Logo hinten 22 cm breit |
 
@@ -58,13 +59,23 @@ Die Vorlagebilder aller fünf Teile liegen bei Christian unter `Abschlussprojekt
 1. In `kleidung.js` bei `TEILE` eintragen (Name, Lage) und `kAn` um einen Platz verlängern.
 2. In `GLSL_KLEIDUNG` einen Block in der Reihenfolge der Lagen ergänzen: Bedingung für den Bereich (Höhen aus den Landmarken, `arm`, `rumpf`, `s` = Abstand entlang des Arms), Farbe, Nähte.
 3. Neue Höhen als Uniform aus `landmarken()` durchreichen.
-4. Prüfen mit extremen Reglern (siehe unten) und in `SCHNITTFORMEN.md` abhaken.
+4. Als feste Bausteine bauen, die immer aneinander anschließen (Regel „Aufbau bleibt ganz“ oben).
+5. Im Prüfskript bei `TEILE` eintragen, laufen lassen (siehe unten), mit extremen Reglern ansehen und in `SCHNITTFORMEN.md` abhaken.
 
 Weite Teile (Rock, weite Hose, Jacke …) gehen so nicht, sie brauchen ein eigenes Modell (`SCHNITTFORMEN.md`).
 
 ## Geprüft (21.12.2026, Chromium ohne Bildschirm)
 
 Neutral, weiblich und männlich je mit und ohne Standardoutfit; Frau mit Gewicht, Bauch, Brust, Po, Oberschenkel und Hüftbreite auf +100; Mann mit Gewicht −100, Muskeln, V-Form, Oberkörperlänge, Brustmuskeln und Oberarmen auf +100; Körpergröße 110 cm (Frau) und 220 cm (Mann, dazu Gewicht und Bauch +100); Handyansicht 390 px. Überall lag die Kleidung an, nichts stach durch, der BH blieb unter dem Shirt.
+
+### Prüfskript
+
+`docs/avatar/skripte/grundkleidung_pruefen.cjs` rendert jedes Teil allein (Körper ausgeblendet) von vorne und hinten an sechs Figuren (weiblich, neutral, männlich, weiblich kräftig, männlich schlank, männlich muskulös) und prüft:
+
+- **zusammenhängend:** das größte Stück hat ≥ 99 % der Kleidungspixel (Socken: zwei Stücke),
+- **spiegelgleich:** Bild und Spiegelbild decken sich zu ≥ 97 %, links und rechts sind also gleich aufgebaut.
+
+Aufruf bei laufendem Seitenserver (`start.py`): `node docs/avatar/skripte/grundkleidung_pruefen.cjs` (braucht Node und `npm install playwright` sowie `npx playwright install chromium`). Stand 21.12.2026: alle 60 Prüfungen bestanden.
 
 ## Bekannte Grenzen
 

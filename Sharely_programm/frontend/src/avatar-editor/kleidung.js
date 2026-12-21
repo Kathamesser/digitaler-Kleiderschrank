@@ -110,19 +110,35 @@ float kleidung(out vec3 farbe) {
   }
   // ---- Lage 1: BH, Unterhose, Socken ----
   if (kAn[1] > 0.5 && rumpf) {
-    float band = kUnterbrust;
-    bool vorne = p.z > kBrustZ - 0.09;
-    // Körbchen: Ellipse um die Brust, oben schräg von innen unten nach außen oben abgeschnitten
-    vec2 b = vec2((abs(p.x) - kBrustX) / 0.078, (p.y - kBrustY) / 0.072);
-    float oben = kBrustY + 0.035 + (abs(p.x) - kBrustX) * 0.9;
-    bool koerbchen = vorne && dot(b, b) < 1.0 && p.y < oben && p.y > band - 0.02;
-    bool unterband = p.y > band - 0.028 && p.y < band + (vorne ? 0.004 : 0.012);
-    float tr = abs(abs(p.x) - (vorne ? kBrustX + 0.014 : kBrustX - 0.004));
-    bool traeger = tr < 0.0065 && p.y < kSchulter + 0.06 && p.y > (vorne ? oben - 0.01 : band);
-    if (koerbchen || unterband || traeger) {
+    // BH aus fünf festen Bausteinen, die immer aneinander anschließen (Regel Christian, 21.12.2026:
+    // ein Teil wird nie getrennt und ändert nie seinen Aufbau): Unterbrustband rundum, Mittelsteg,
+    // zwei Körbchen und zwei Träger. Kein Baustein wechselt an einer Grenze die Form oder Lage.
+    float ax = abs(p.x);
+    float ub = kUnterbrust;
+    float bandUnten = ub - 0.028, bandOben = ub + 0.004;
+    float xs = kBrustX + 0.004;            // Träger und Körbchenspitze liegen auf derselben Linie
+    float spitze = kBrustY + 0.065;        // Höhe der Körbchenspitze
+    float xi = 0.016;                      // halbe Breite des Mittelstegs
+    float xo = kBrustX + 0.036;            // äußerer Rand des Körbchens (am Band)
+    bool vorne = p.z > 0.0;                // trennt nur Vorder- und Rückseite des Rumpfs, nie mitten in einem Baustein
+    // Oberkante des Körbchens: innen vom Mittelsteg schräg hoch zur Spitze, außen rund hinab zum Band
+    float oben = ub;
+    if (ax >= xi && ax <= xs) oben = ub + 0.03 + (spitze - ub - 0.03) * pow((ax - xi) / (xs - xi), 1.25);
+    else if (ax > xs && ax < xo) { float t = (ax - xs) / (xo - xs); oben = ub + (spitze - ub) * (1.0 - t * t); }  // ohne senkrechte Kante, läuft flach ins Band
+    bool band = p.y > bandUnten && p.y < bandOben;
+    bool steg = vorne && ax < xi + 0.002 && p.y >= bandOben - 0.002 && p.y < ub + 0.03;
+    bool koerbchen = vorne && ax >= xi && p.y >= bandOben - 0.002 && p.y < oben;
+    bool traeger = abs(ax - xs) < 0.006 && p.y < kSchulter + 0.06 && p.y > (vorne ? spitze - 0.012 : bandUnten);
+    if (band || steg || koerbchen || traeger) {
       farbe = kFarbeWeiss;
-      if (koerbchen) farbe *= naht(oben - p.y) * naht(1.0 - length(b)) ;
-      if (unterband) farbe = kFarbeBund * naht(p.y - band + 0.028);
+      if (band) farbe = kFarbeBund * naht(p.y - bandUnten) * naht(bandOben - p.y);
+      else if (koerbchen) farbe *= naht(oben - p.y);
+      else if (steg) {
+        // kleine Schleife oben am Mittelsteg
+        vec2 sl = vec2(ax / 0.009, (p.y - ub - 0.022) / 0.005);
+        if (dot(sl, sl) < 1.0) farbe = kFarbeBund;
+        farbe *= naht(ub + 0.03 - p.y);
+      } else farbe *= naht(0.006 - abs(ax - xs));
       return 1.0;
     }
   }
@@ -139,12 +155,11 @@ float kleidung(out vec3 farbe) {
   if (kAn[2] > 0.5 && (rumpf || fuss)) {
     float oben = kKnoechel + 0.09;
     if (p.y < oben) {
-      // Punkte: Raster auf der Seite oder Vorderseite, je nachdem wohin die Fläche zeigt
-      vec2 f = abs(kNorm.x) > abs(kNorm.z) ? p.zy : p.xy;
-      if (abs(kNorm.y) > 0.7) f = p.xz;
-      vec2 zelle = f / 0.02;
-      zelle.x += 0.5 * step(0.5, fract(zelle.y * 0.5));
-      float punkt = 1.0 - smoothstep(0.24, 0.3, length(fract(zelle) - 0.5));
+      // Punkte: Kugeln auf einem räumlichen Raster (2 cm), die Oberfläche schneidet sie als runde Punkte.
+      // Keine Projektion je Blickrichtung, also keine Kante, an der Punkte abgeschnitten würden.
+      vec3 zelle = p / 0.02;
+      zelle.x += 0.5 * mod(floor(zelle.y), 2.0);
+      float punkt = 1.0 - smoothstep(0.26, 0.32, length(fract(zelle) - 0.5));
       farbe = mix(kFarbeSocken, kFarbePunkte, punkt);
       if (oben - p.y < 0.02) farbe = kFarbeSocken * 0.9;        // Bündchen
       farbe *= naht(oben - p.y);
