@@ -2,8 +2,8 @@
 
 Die Form eines Kleidungsstücks kommt 1:1 aus dem Vorlagenbild: Was im Foto Stoff ist, ist am Avatar Stoff.
 Ankerpunkte, die es auf dem Foto und an der Standardfigur gibt, legen fest, wohin das Foto auf die
-Vorderansicht der Standardfigur gelegt wird. Dazwischen wird glatt verzerrt (Thin-Plate-Spline),
-nie zerschnitten. Das Foto wird an der Mitte gespiegelt, damit links und rechts gleich sind.
+Vorderansicht der Standardfigur gelegt wird: in der Höhe mit festem Maßstab (Form bleibt), quer
+monoton gestreckt zwischen wenigen Ankern (Mitte, Körbchen, Seitennaht). Nie zerschnitten. Das Foto wird an der Mitte gespiegelt, damit links und rechts gleich sind.
 
 Ergebnis:
   <maske>.png  Farbe + Deckkraft im Körperrahmen (Vorderansicht der Standardfigur)
@@ -19,7 +19,7 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
-from scipy.interpolate import RBFInterpolator
+from scipy.interpolate import PchipInterpolator
 from scipy.ndimage import label, map_coordinates
 
 
@@ -46,15 +46,19 @@ def main(anker_datei: str) -> None:
     breite = min(spiegel.shape[1], b - mitte - 1)
     foto[:, mitte + 1 : mitte + 1 + breite] = spiegel[:, :breite]
 
-    # 3. Ankerpunkte beidseitig (Körper x > 0 = rechts im Bild)
-    fp, kp = [], []
-    for a in cfg["anker"]:
-        (fx, fy), (kx, ky) = a["foto"], a["koerper"]
-        fp.append((fx, fy)); kp.append((-kx, ky))
-        if kx > 0:
-            fp.append((2 * mitte - fx, fy)); kp.append((kx, ky))
-    fp, kp = np.array(fp, float), np.array(kp, float)
-    nach_foto = RBFInterpolator(kp, fp, kernel="thin_plate_spline")
+    # 3. Abbildung Foto -> Körper, so formtreu wie möglich (Christian, 21.12.2026: Form des Bildes beibehalten,
+    #    nur wenig strecken). Höhe: ein Ankerpunkt und ein fester Maßstab, damit jede waagerechte Linie des Fotos
+    #    gerade und gleich hoch bleibt. Quer: wenige Ankerpunkte (Mitte, Körbchenmitte -> Brustpunkt, Seitennaht),
+    #    dazwischen gleichmäßig (monoton) gestreckt. So bleibt die Form, nur die Breite wird angepasst.
+    quer = sorted(((abs(fx - mitte), kx) for fx, kx in cfg["anker_quer"]))
+    nach_foto_x = PchipInterpolator([k for _, k in quer], [f for f, _ in quer], extrapolate=True)
+    hy = cfg["anker_hoehe"]
+    def nach_foto(punkte):
+        x, y = punkte[:, 0], punkte[:, 1]
+        fx = mitte + np.sign(x) * nach_foto_x(np.abs(x))
+        fy = hy["foto_y"] - (y - hy["koerper_y"]) / hy["meter_pro_pixel"]
+        return np.column_stack([fx, fy])
+    traeger_oben_y = round(hy["koerper_y"] + (hy["foto_y"] - cfg["traeger_oben_foto_y"]) * hy["meter_pro_pixel"], 4)
 
     # 4. Für jeden Pixel des Körperrahmens die Stelle im Foto suchen
     r = cfg["rahmen"]
@@ -69,6 +73,18 @@ def main(anker_datei: str) -> None:
     q = nach_foto(np.column_stack([Xk.ravel(), Y.ravel()]))
     maske = np.stack([map_coordinates(foto[..., k], [q[:, 1], q[:, 0]], order=1, cval=0).reshape(ny, nx) for k in range(4)], -1)
 
+    # 4b. Band hinten (Regel, das Foto zeigt es nicht): feste Höhe ab der Unterkante an der Seitennaht.
+    #     Damit es vorne ohne Stufe anschließt, läuft die Oberkante auf den letzten Zentimetern vor der
+    #     Seitennaht schräg vom Körbchen herunter auf die Bandhöhe (wie ein Seitenflügel).
+    band_hoehe = cfg.get("band_hinten_hoehe")
+    if band_hoehe:
+        sp = int(round((seite - r["x"][0]) * ppm))
+        unten = r["y"][1] - (np.where(maske[:, sp, 3] > 128)[0].max() + 1) / ppm
+        band_oben_y = unten + band_hoehe
+        breite = cfg.get("band_uebergang", 0.012)  # so breit (Meter) ist der schräge Übergang vor der Seitennaht
+        grenze = band_oben_y + np.maximum(seite - np.abs(X), 0) / breite * 0.1
+        maske[(np.abs(X) > seite - breite) & (Y > grenze), 3] = 0
+
     # 5. Helligkeit: Stoff so aufhellen, dass der Median fast weiß ist (Licht kommt am Avatar dazu)
     deckt = maske[..., 3] > 128
     hell = np.median(maske[deckt][:, :3].mean(1))
@@ -80,13 +96,13 @@ def main(anker_datei: str) -> None:
         return int(round((r["y"][1] - y) * ppm))
     def spalte_x(x):
         return int(round((x - r["x"][0]) * ppm))
-    zt = zeile_y(cfg["traeger_oben_y"]) + 2
+    zt = zeile_y(traeger_oben_y) + 2
     reihe = np.where(deckt[zt, spalte_x(0.0):])[0]
     tx0, tx1 = reihe.min(), reihe.max()
     spalte = np.where(deckt[:, spalte_x(seite)])[0]
     werte = {
         "rahmen": [r["x"][0], r["y"][0], r["x"][1] - r["x"][0], r["y"][1] - r["y"][0]],
-        "traeger_oben_y": cfg["traeger_oben_y"],
+        "traeger_oben_y": traeger_oben_y,
         "traeger_x": round(((tx0 + tx1 + 1) / 2) / ppm, 4),
         "traeger_halbe_breite": round(((tx1 - tx0 + 1) / 2) / ppm, 4),
         "band_unten": round(r["y"][1] - (spalte.max() + 1) / ppm, 4),

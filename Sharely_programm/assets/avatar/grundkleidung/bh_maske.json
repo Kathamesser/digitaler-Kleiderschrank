@@ -5,11 +5,11 @@
     0.34,
     0.33999999999999986
   ],
-  "traeger_oben_y": 1.36,
-  "traeger_x": 0.0945,
-  "traeger_halbe_breite": 0.004,
-  "band_unten": 1.135,
-  "band_oben": 1.178,
+  "traeger_oben_y": 1.3537,
+  "traeger_x": 0.1058,
+  "traeger_halbe_breite": 0.0032,
+  "band_unten": 1.1325,
+  "band_oben": 1.1725,
   "seitennaht_x": 0.125,
   "hinweis": "Erzeugt von docs/avatar/skripte/schnittmaske_erstellen.py, nicht von Hand ändern."
 }
