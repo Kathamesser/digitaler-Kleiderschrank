@@ -50,6 +50,10 @@ uniform float kHals, kHalsZ, kSchulter, kUnterbrust, kBrustY, kBrustX, kBrustZ, 
 uniform vec3 kFarbeShirt, kFarbeHose, kFarbeSocken, kFarbePunkte, kFarbeWeiss, kFarbeBund;
 uniform sampler2D kVorne, kHinten;
 uniform vec4 kVorneRahmen, kHintenRahmen; // Mitte x, Mitte y, Breite, Höhe (Meter, Standardfigur)
+uniform sampler2D kBhMaske;     // BH-Schnittmaske (Vorderansicht der Standardfigur)
+uniform vec4 kBhRahmen;        // Rahmen der Maske wie oben
+uniform vec3 kBhTraeger;       // Träger: Abstand zur Mitte, halbe Breite, Höhe ab der die Regel übernimmt
+uniform vec3 kBhBand;          // Band: Unterkante, Oberkante, Seitennaht (ab hier gleiches Band wie hinten)
 varying vec3 kPos;   // Position auf der Standardfigur (vor allen Reglern)
 varying vec3 kNorm;  // Richtung der Oberfläche auf der Standardfigur
 varying float kTeil;
@@ -110,35 +114,28 @@ float kleidung(out vec3 farbe) {
   }
   // ---- Lage 1: BH, Unterhose, Socken ----
   if (kAn[1] > 0.5 && rumpf) {
-    // BH aus fünf festen Bausteinen, die immer aneinander anschließen (Regel Christian, 21.12.2026:
-    // ein Teil wird nie getrennt und ändert nie seinen Aufbau): Unterbrustband rundum, Mittelsteg,
-    // zwei Körbchen und zwei Träger. Kein Baustein wechselt an einer Grenze die Form oder Lage.
+    // BH nach Vorlage (Regel „Schnittmaske mit Ankerpunkten“, Christian 21.12.2026): Vorne kommt die Form 1:1
+    // aus dem Vorlagenbild, das über Ankerpunkte auf die Standardfigur gelegt wurde (bh_maske.png, erzeugt mit
+    // docs/avatar/skripte/schnittmaske_erstellen.py). Was das Foto nicht zeigt, ergänzen feste Regeln mit den
+    // Anschlusswerten aus bh_maske.json: Träger über die Schulter und Band hinten herum. So reißt nichts ab
+    // (Regel: ein Teil wird nie getrennt und ändert nie seinen Aufbau).
     float ax = abs(p.x);
-    float ub = kUnterbrust;
-    float bandUnten = ub - 0.028, bandOben = ub + 0.004;
-    float xs = kBrustX + 0.004;            // Träger und Körbchenspitze liegen auf derselben Linie
-    float spitze = kBrustY + 0.065;        // Höhe der Körbchenspitze
-    float xi = 0.016;                      // halbe Breite des Mittelstegs
-    float xo = kBrustX + 0.036;            // äußerer Rand des Körbchens (am Band)
-    bool vorne = p.z > 0.0;                // trennt nur Vorder- und Rückseite des Rumpfs, nie mitten in einem Baustein
-    // Oberkante des Körbchens: innen vom Mittelsteg schräg hoch zur Spitze, außen rund hinab zum Band
-    float oben = ub;
-    if (ax >= xi && ax <= xs) oben = ub + 0.03 + (spitze - ub - 0.03) * pow((ax - xi) / (xs - xi), 1.25);
-    else if (ax > xs && ax < xo) { float t = (ax - xs) / (xo - xs); oben = ub + (spitze - ub) * (1.0 - t * t); }  // ohne senkrechte Kante, läuft flach ins Band
-    bool band = p.y > bandUnten && p.y < bandOben;
-    bool steg = vorne && ax < xi + 0.002 && p.y >= bandOben - 0.002 && p.y < ub + 0.03;
-    bool koerbchen = vorne && ax >= xi && p.y >= bandOben - 0.002 && p.y < oben;
-    bool traeger = abs(ax - xs) < 0.006 && p.y < kSchulter + 0.06 && p.y > (vorne ? spitze - 0.012 : bandUnten);
-    if (band || steg || koerbchen || traeger) {
+    bool vorne = p.z > 0.0;
+    if (vorne && p.y < kBhTraeger.z) {
+      vec4 m = bildAuf(kBhMaske, kBhRahmen, p.x);
+      if (m.a > 0.5) {
+        farbe = m.rgb;
+        // ab der Seitennaht sieht das Band aus wie hinten, damit es an der Seite ohne Wechsel weiterläuft
+        farbe = mix(farbe, kFarbeWeiss * naht(p.y - kBhBand.x) * naht(kBhBand.y - p.y), smoothstep(kBhBand.z - 0.015, kBhBand.z, ax));
+        return 1.0;
+      }
+    }
+    bool traeger = abs(ax - kBhTraeger.x) < kBhTraeger.y && p.y < kSchulter + 0.06
+      && p.y >= (vorne ? kBhTraeger.z : kBhBand.x);
+    bool bandHinten = !vorne && p.y > kBhBand.x && p.y < kBhBand.y;
+    if (traeger || bandHinten) {
       farbe = kFarbeWeiss;
-      if (band) farbe = kFarbeBund * naht(p.y - bandUnten) * naht(bandOben - p.y);
-      else if (koerbchen) farbe *= naht(oben - p.y);
-      else if (steg) {
-        // kleine Schleife oben am Mittelsteg
-        vec2 sl = vec2(ax / 0.009, (p.y - ub - 0.022) / 0.005);
-        if (dot(sl, sl) < 1.0) farbe = kFarbeBund;
-        farbe *= naht(ub + 0.03 - p.y);
-      } else farbe *= naht(0.006 - abs(ax - xs));
+      if (bandHinten) farbe *= naht(p.y - kBhBand.x) * naht(kBhBand.y - p.y);
       return 1.0;
     }
   }
@@ -206,7 +203,20 @@ export class Kleidung {
       // Schriftzug vorne 20 cm breit über der Brust, Logo hinten 22 cm breit zwischen den Schulterblättern
       kVorneRahmen: { value: new THREE.Vector4(0, marke.brust.y + 0.075, 0.2, 0.2 * 79 / 249) },
       kHintenRahmen: { value: new THREE.Vector4(0, marke.unterbrust + 0.09, 0.22, 0.22 * 280 / 247) },
+      // BH-Schnittmaske und ihre Anschlusswerte (bis die Datei geladen ist, bleibt der BH unsichtbar)
+      kBhMaske: { value: laden("bh_maske.png") },
+      kBhRahmen: { value: new THREE.Vector4(0, 0, 1, 1) },
+      kBhTraeger: { value: new THREE.Vector3(0, 0, -1) },
+      kBhBand: { value: new THREE.Vector3(0, 0, 1) },
     };
+    fetch(BILD("bh_maske.json"))
+      .then((antwort) => antwort.json())
+      .then((w) => {
+        const [x, y, b, h] = w.rahmen;
+        this.werte.kBhRahmen.value.set(x + b / 2, y + h / 2, b, h);
+        this.werte.kBhTraeger.value.set(w.traeger_x, w.traeger_halbe_breite, w.traeger_oben_y);
+        this.werte.kBhBand.value.set(w.band_unten, w.band_oben, w.seitennaht_x);
+      });
 
     // Hülle: dieselbe Geometrie wie der Körper (gleiche Daten, kein zweiter Speicher), aber nur die Dreiecke
     // von Rumpf, Armen und Füßen. Kopf und Hände tragen keine Grundkleidung.

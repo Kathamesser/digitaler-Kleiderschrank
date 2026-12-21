@@ -1,0 +1,15 @@
+{
+  "rahmen": [
+    -0.17,
+    1.08,
+    0.34,
+    0.33999999999999986
+  ],
+  "traeger_oben_y": 1.36,
+  "traeger_x": 0.0945,
+  "traeger_halbe_breite": 0.004,
+  "band_unten": 1.105,
+  "band_oben": 1.184,
+  "seitennaht_x": 0.125,
+  "hinweis": "Erzeugt von docs/avatar/skripte/schnittmaske_erstellen.py, nicht von Hand ändern."
+}

@@ -43,6 +43,11 @@ if (process.env.THREE_LOKAL) {
 }
 await seite.goto(`${basis}/frontend/templates/avatar-konfigurator.html`);
 await seite.waitForFunction(() => document.getElementById("laden")?.hidden === true, null, { timeout: 120000 });
+// warten, bis Schnittmasken (Bild + Anschlusswerte) geladen sind
+await seite.waitForFunction(() => {
+  const w = window.avatarKonfigurator.ansicht.kleidung?.werte;
+  return w && w.kBhTraeger.value.z > 0 && w.kBhMaske.value.image?.complete;
+}, null, { timeout: 60000 });
 
 let fehler = 0;
 for (const figur of FIGUREN) {

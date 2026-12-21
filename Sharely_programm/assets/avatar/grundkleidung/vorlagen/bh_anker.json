@@ -1,0 +1,167 @@
+{
+  "beschreibung": "Ankerpunkte BH-Vorlage (Christian, 21.12.2026). foto = Pixel im Vorlagenbild (linke Hälfte, Blick von vorne), koerper = Punkt auf der Standardfigur in Metern (x = Abstand zur Körpermitte, y = Höhe), Vorderansicht. Seitenflügel außen = Seitennaht des Rumpfs (x ≈ 0,125 m); ab dort läuft das Teil waagerecht weiter und schließt hinten als Band an.",
+  "vorlage": "bh.png",
+  "maske": "../bh_maske.png",
+  "werte": "../bh_maske.json",
+  "mitte_x": 354,
+  "entfernen": [
+    {
+      "warum": "hinterer Teil des Trägers (liegt im Foto außen, am Körper auf dem Rücken)",
+      "x": [
+        0,
+        118
+      ],
+      "y": [
+        0,
+        300
+      ]
+    },
+    {
+      "warum": "Schlaufe oben am Träger (am Körper über der Schulter, kommt aus der Regel)",
+      "x": [
+        0,
+        354
+      ],
+      "y": [
+        0,
+        60
+      ]
+    }
+  ],
+  "rahmen": {
+    "x": [
+      -0.17,
+      0.17
+    ],
+    "y": [
+      1.08,
+      1.42
+    ],
+    "pixel_pro_meter": 2000
+  },
+  "seite_ab_x": 0.125,
+  "traeger_oben_y": 1.36,
+  "anker": [
+    {
+      "name": "Träger oben",
+      "foto": [
+        127,
+        60
+      ],
+      "koerper": [
+        0.095,
+        1.36
+      ]
+    },
+    {
+      "name": "Träger Mitte",
+      "foto": [
+        172,
+        200
+      ],
+      "koerper": [
+        0.098,
+        1.31
+      ]
+    },
+    {
+      "name": "Träger am Körbchen",
+      "foto": [
+        197,
+        320
+      ],
+      "koerper": [
+        0.102,
+        1.262
+      ]
+    },
+    {
+      "name": "Körbchen außen oben",
+      "foto": [
+        88,
+        308
+      ],
+      "koerper": [
+        0.115,
+        1.235
+      ]
+    },
+    {
+      "name": "Seitenflügel oben",
+      "foto": [
+        23,
+        420
+      ],
+      "koerper": [
+        0.128,
+        1.175
+      ]
+    },
+    {
+      "name": "Seitenflügel unten",
+      "foto": [
+        55,
+        586
+      ],
+      "koerper": [
+        0.128,
+        1.105
+      ]
+    },
+    {
+      "name": "Bügel unten",
+      "foto": [
+        180,
+        583
+      ],
+      "koerper": [
+        0.085,
+        1.105
+      ]
+    },
+    {
+      "name": "Mitte unten",
+      "foto": [
+        354,
+        543
+      ],
+      "koerper": [
+        0.0,
+        1.122
+      ]
+    },
+    {
+      "name": "Mittelsteg oben (Schleife)",
+      "foto": [
+        354,
+        476
+      ],
+      "koerper": [
+        0.0,
+        1.155
+      ]
+    },
+    {
+      "name": "Körbchen Spitze",
+      "foto": [
+        190,
+        440
+      ],
+      "koerper": [
+        0.094,
+        1.195
+      ]
+    },
+    {
+      "name": "Körbchen Oberkante innen",
+      "foto": [
+        300,
+        410
+      ],
+      "koerper": [
+        0.04,
+        1.195
+      ]
+    }
+  ]
+}
