@@ -16,6 +16,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { Kleidung } from "./kleidung.js";
 
 // Die Avatar-Dateien liegen zentral in Sharely_programm/assets/avatar/ (relativ zu diesem Modul).
 export const GLB_URL = new URL("../../../assets/avatar/Avatar_Editorgeruest.glb", import.meta.url);
@@ -94,6 +95,16 @@ export class AvatarAnsicht {
     // Die Messpunkte beziehen sich auf das erste Primitive der GLB, den Körper.
     this.koerper = this.meshes[0];
     this.szene.add(gltf.scene);
+  }
+
+  /** Grundkleidung anlegen (braucht die Messpunkte für Saumhöhen). Danach mit anziehen() steuern. */
+  kleidungAnlegen(messpunkte) {
+    this.kleidung = new Kleidung(this.koerper, messpunkte);
+  }
+
+  /** Welche Teile der Grundkleidung zu sehen sind, z. B. { unterhose: true, bh: true }. Siehe kleidung.js. */
+  anziehen(teile) {
+    this.kleidung?.anziehen(teile);
   }
 
   /** Alle Targets setzen, immer auf Körper und Augen (beide haben dieselben Target-Namen). */

@@ -1,0 +1,73 @@
+{
+  "beschreibung": "Ankerpunkte BH-Vorlage (Christian, 21.12.2026). Formtreu: Höhe mit festem Maßstab ab einem Ankerpunkt, quer monoton gestreckt zwischen den Querankern (Foto-x in Pixeln -> Abstand zur Körpermitte in Metern, Standardfigur, Vorderansicht). Seitenflügel außen = Seitennaht des Rumpfs (x ≈ 0,125 m); ab dort läuft das Teil waagerecht weiter und schließt hinten als Band an.",
+  "vorlage": "bh.png",
+  "maske": "../bh_maske.png",
+  "werte": "../bh_maske.json",
+  "mitte_x": 354,
+  "entfernen": [
+    {
+      "warum": "Träger samt Schlaufe (kommt als Regel: setzt an der Körbchenspitze außen an, Breite aus dem Foto)",
+      "x": [
+        0,
+        117
+      ],
+      "y": [
+        0,
+        298
+      ]
+    },
+    {
+      "warum": "schräger Trägerteil",
+      "linie": [
+        [
+          117,
+          298
+        ],
+        [
+          240,
+          338
+        ]
+      ]
+    }
+  ],
+  "rahmen": {
+    "x": [
+      -0.17,
+      0.17
+    ],
+    "y": [
+      1.08,
+      1.42
+    ],
+    "pixel_pro_meter": 2000
+  },
+  "seite_ab_x": 0.125,
+  "anker_quer": [
+    [
+      354,
+      0.0
+    ],
+    [
+      190,
+      0.085
+    ],
+    [
+      60,
+      0.125
+    ]
+  ],
+  "anker_quer_namen": [
+    "Mitte (Schleife)",
+    "Körbchenmitte -> knapp innerhalb des Brustpunkts",
+    "Seitenflügel in voller Höhe -> Seitennaht"
+  ],
+  "anker_hoehe": {
+    "name": "Bügel unten -> unter der Brust",
+    "foto_y": 583,
+    "koerper_y": 1.134,
+    "meter_pro_pixel": 0.00042
+  },
+  "band_hinten_hoehe": 0.04,
+  "band_uebergang": 0.012,
+  "traeger_breite_foto_px": 21
+}

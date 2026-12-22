@@ -6,8 +6,10 @@ Stand: 12.10.2026 · Hier liegt alles, was man für den 3D-Avatar braucht: die f
 
 | Datei | Wozu | Anfassen? |
 |---|---|---|
-| `Avatar_Editorgeruest.glb` | **Der Avatar für den Web-Editor** (Three.js). Neutrale Standardfigur plus 114 Morph Targets, alle starten auf 0. 8 MB. | Nur lesen. Wird vom Bauskript erzeugt, nie von Hand bearbeiten. |
+| `Avatar_Editorgeruest.glb` | **Der Avatar für den Web-Editor** (Three.js). Neutrale Standardfigur plus 116 Morph Targets (seit 22.12.2026 mit Brusthöhe), alle starten auf 0. 8 MB. | Nur lesen. Wird vom Bauskript erzeugt, nie von Hand bearbeiten. |
 | `messpunkte.json` | Kopie von `docs/avatar/messpunkte.json` für den Avatar-Konfigurator im Browser (der Seiten-Server liefert `docs/` nicht aus). | Nur lesen. Schreibt `docs/avatar/skripte/zentimeter_messen.py` zusammen mit dem Original, ein Backend-Test prüft, dass beide gleich sind. |
+| `grundkleidung/vorlagen/bh.png`, `bh_anker.json` → `grundkleidung/bh_maske.png`, `bh_maske.json` | BH der Grundkleidung als Schnittmaske aus Christians Vorlage (Regel „Schnittmaske mit Ankerpunkten“, `docs/avatar/GRUNDKLEIDUNG.md`). | Vorlage und Ankerpunkte ja; Maske nur über `docs/avatar/skripte/schnittmaske_erstellen.py` neu erzeugen. |
+| `grundkleidung/shirt_vorne.png`, `shirt_hinten.png` | Schriftzug und Logo für das T-Shirt der Sharely-Grundkleidung (`docs/avatar/GRUNDKLEIDUNG.md`). Aus Christians Vorlage ausgeschnitten. | Darf ersetzt werden (transparenter Hintergrund, Seitenverhältnis in `kleidung.js` anpassen). |
 | `werkstatt/avatar_shapekeys.blend` | **Quelle für jeden Neubau.** Blender-Datei mit allen 547 Formen aus MakeHuman, auch Gesicht, Kopf, Hände usw. für später. | Nicht ändern. Neu erzeugt wird sie nur, wenn MakeHuman neu exportiert wird (siehe unten). |
 | `werkstatt/figur_default.obj` (+ `.mtl`) | Die neutrale Standardfigur aus MakeHuman. Das Zentimeter-Skript braucht sie, um die Messpunkte zu finden. | Nicht ändern. |
 | `werkstatt/textures/` | Augentextur, wird von der .blend und der .obj benutzt. | Nicht ändern. |
@@ -46,7 +48,7 @@ Man braucht nur **Blender** (Version 5) und einen aktuellen Repo-Clone. MakeHuma
 4. Die neue GLB im three.js-Editor (https://threejs.org/editor/) laden und prüfen: Bei allen Reglern auf 0 steht die neutrale Figur da, und die neuen Targets sind vorhanden.
 5. Doku nachziehen: neue oder geänderte Regler in `docs/avatar/AVATAR-REGLER.md`, bei neuen Reglern auch die Schlüssel in `docs/avatar/FIGUR-DATENMODELL.md`. Dann Log-Eintrag in `BRAIN.md` und Pull Request.
 
-**Ohne Änderung an den Listen ergibt der Neubau dieselbe GLB** mit denselben 114 Targets. Mit Blender 5.0 ist sie sogar bit-identisch (geprüft am 12.10.2026), andere Blender-Versionen können sich in einzelnen Bytes unterscheiden. Ein Neubau ohne Änderungen ist der einfachste Test, ob das eigene Setup stimmt.
+**Ohne Änderung an den Listen ergibt der Neubau dieselbe GLB** mit denselben 116 Targets. Bauen geht auch ohne Blender-Oberfläche mit dem Python-Modul `bpy` (`pip install bpy`, dann `python docs/avatar/skripte/blender_editorgeruest_bauen.py`; so am 22.12.2026 mit bpy 5.3 gebaut, alle alten Targets und Eckpunkte blieben exakt gleich). Mit Blender 5.0 ist sie sogar bit-identisch (geprüft am 12.10.2026), andere Blender-Versionen können sich in einzelnen Bytes unterscheiden. Ein Neubau ohne Änderungen ist der einfachste Test, ob das eigene Setup stimmt.
 
 **Target-Namen möglichst nicht umbenennen.** Der Code holt die Targets über den Namen. Was Nutzer sehen, steht ohnehin in `AVATAR-REGLER.md` und lässt sich dort frei ändern.
 

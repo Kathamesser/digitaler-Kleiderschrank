@@ -21,7 +21,7 @@ Fehlt ein Regler im Dokument, gilt er als 0. So bleiben alte Figuren gültig, we
 | `_id` | ObjectId | ja | von MongoDB vergeben |
 | `nutzer_id` | ObjectId | ja | Verweis auf den Nutzer, mit Index |
 | `name` | String | ja | vom Nutzer vergeben, z. B. „Ich im Sommer" |
-| `regler_version` | Int | ja | Version der Regler-Zuordnung, aktuell `3`. Version 3 (15.12.2026): `koerpergroesse` hat eine cm-Skala (−100 = −55,9 cm, +100 = +54,1 cm gegenüber 165,9 cm); Umrechnung 2 → 3 rechnet den alten Wert (height-Target: −36,7 / +72,3 cm) auf dieselbe Größe um. Ändert sich die GLB so, dass alte Werte anders wirken, wird hochgezählt und umgerechnet. Version 2 (01.12.2026): `geschlecht` nur −100, 0 oder +100, Körpergröße unabhängig vom Geschlecht; Umrechnung 1 → 2 rundet `geschlecht` auf die nächste Stufe (`figurUmrechnen()` in `regler.js`). |
+| `regler_version` | Int | ja | Version der Regler-Zuordnung, aktuell `4`. Version 4 (22.12.2026): neuer Regler `brusthoehe`; `brustgroesse` bei weiblich mit größerer Skala (+100 = 1,7 × Target), Umrechnung 3 → 4 teilt positive Werte weiblicher Figuren durch 1,7. Version 3 (15.12.2026): `koerpergroesse` hat eine cm-Skala (−100 = −55,9 cm, +100 = +54,1 cm gegenüber 165,9 cm); Umrechnung 2 → 3 rechnet den alten Wert (height-Target: −36,7 / +72,3 cm) auf dieselbe Größe um. Ändert sich die GLB so, dass alte Werte anders wirken, wird hochgezählt und umgerechnet. Version 2 (01.12.2026): `geschlecht` nur −100, 0 oder +100, Körpergröße unabhängig vom Geschlecht; Umrechnung 1 → 2 rundet `geschlecht` auf die nächste Stufe (`figurUmrechnen()` in `regler.js`). |
 | `regler` | Objekt | ja | Reglerwerte −100 bis +100, Schlüssel siehe unten |
 | `figurtyp` | `null` | nein | Seit 01.12.2026 immer `null`: Ein Figurtyp wird im Editor nur angewendet (er stellt die Maß-Regler ein) und nicht gespeichert, seine Wirkung steckt in `regler`. Ältere Figuren mit `{ "typ", "staerke" }` bekommen ihn beim Laden einmal über die Regler. |
 | `erstellt_am` | Date | ja | |
@@ -33,7 +33,7 @@ Beispiel:
 {
   "nutzer_id": "ObjectId(...)",
   "name": "Meine Figur",
-  "regler_version": 3,
+  "regler_version": 4,
   "regler": { "geschlecht": -100, "koerpergroesse": 15, "taillenumfang": -20, "fussgroesse": 5 },
   "figurtyp": null,
   "erstellt_am": "2026-10-12T14:30:00Z",
@@ -49,7 +49,7 @@ Die Schlüssel sind kleingeschrieben, ohne Umlaute und mit `_` getrennt. Rechts 
 
 **Maße (19):** `brustumfang` (bust-circ), `unterbrustumfang` (underbust-circ), `taillenumfang` (waist-circ), `hueftumfang` (hips-circ), `halsumfang` (neck-circ), `halslaenge` (neck-height), `schulterbreite` (shoulder-dist), `brustbreite_vorn` (frontchest-dist), `rueckenlaenge` (napetowaist-dist), `abstand_taille_huefte` (waisttohip-dist), `oberarmumfang` (upperarm-circ), `oberarmlaenge` (upperarm-length), `unterarmlaenge` (lowerarm-length), `handgelenkumfang` (wrist-circ), `oberschenkelumfang` (thigh-circ), `knieumfang` (knee-circ), `wadenumfang` (calf-circ), `knoechelumfang` (ankle-circ), `beinlaenge` (measure upperleg-height + lowerleg-height, verknüpft, siehe `AVATAR-REGLER.md` 4)
 
-**Körperform (12):** `oberkoerper_tiefe`, `oberkoerper_laenge`, `v_form`, `brustmuskeln`, `rueckenmuskeln`, `huefte_breite`, `huefte_tiefe`, `huefte_hoehe`, `bauch`, `po`, `brustgroesse`, `brustform`
+**Körperform (13):** `oberkoerper_tiefe`, `oberkoerper_laenge`, `v_form`, `brustmuskeln`, `rueckenmuskeln`, `huefte_breite`, `huefte_tiefe`, `huefte_hoehe`, `bauch`, `po`, `brustgroesse`, `brustform`, `brusthoehe` (seit 22.12.2026)
 
 **Arme, Beine, Füße (4):** `fussgroesse`, `oberarme`, `oberschenkel`, `unterschenkel`
 

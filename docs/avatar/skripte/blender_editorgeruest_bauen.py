@@ -45,7 +45,7 @@ SINGLE = [  # Regler ohne Seite (jeweils min_ und max_)
     "torso_vshape-decr-incr", "torso_muscle-pectoral-decr-incr", "torso_muscle-dorsi-decr-incr",
     "hip_scale-horiz-decr-incr", "hip_scale-depth-decr-incr", "hip_scale-vert-decr-incr",
     "hip_waist-down-up", "stomach_pregnant-decr-incr", "buttocks_volume-decr-incr",
-    "breast_breastsize", "breast_breastfirmness",
+    "breast_breastsize", "breast_breastfirmness", "breast_trans-down-up",
     "armslegs_upperlegs-height-decr-incr", "armslegs_lowerlegs-height-decr-incr",
 ]
 # Bewusst aussortiert (bleiben in Avatar_Aussehen_spaeter), Entscheidung Christian 12.10.2026:

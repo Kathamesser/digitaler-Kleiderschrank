@@ -1,6 +1,6 @@
 # Avatar-Regler: Zuordnung UI ↔ Morph Targets
 
-Stand: 12.10.2026 · Gilt für `Avatar_Editorgeruest.glb` (114 Morph Targets). Wie die Datei entsteht, steht in `AVATAR-PIPELINE.md`, warum genau diese Regler drin sind, in `REGLER-AUSWAHL.md`. Umgesetzt ist die Zuordnung seit 27.10.2026 im Avatar-Konfigurator: `Sharely_programm/frontend/src/avatar-editor/regler.js`.
+Stand: 22.12.2026 · Gilt für `Avatar_Editorgeruest.glb` (116 Morph Targets; seit 22.12.2026 mit `breast_trans-down-up`). Wie die Datei entsteht, steht in `AVATAR-PIPELINE.md`, warum genau diese Regler drin sind, in `REGLER-AUSWAHL.md`. Umgesetzt ist die Zuordnung seit 27.10.2026 im Avatar-Konfigurator: `Sharely_programm/frontend/src/avatar-editor/regler.js`.
 
 Dieses Dokument ist die verbindliche Übersetzung zwischen den Namen in der GLB-Datei (z. B. `max_gender`) und dem, was Nutzerinnen und Nutzer im Editor sehen (z. B. Regler „Geschlecht"). Wer am Editor-Code arbeitet oder neue Regler ergänzt, hält sich an diese Tabelle und trägt Änderungen hier nach.
 
@@ -22,7 +22,7 @@ Es sind also **nie beide** Targets eines Paares gleichzeitig größer als 0. Bei
 
 ### Technische Regeln für den Code
 
-- **Zwei Meshes:** Die GLB enthält Körper und Augen als getrennte Meshes mit denselben 114 Target-Namen in derselben Reihenfolge. Jeder Wert muss auf **beide** Meshes gesetzt werden, sonst bleiben die Augen beim Verformen stehen.
+- **Zwei Meshes:** Die GLB enthält Körper und Augen als getrennte Meshes mit denselben 116 Target-Namen in derselben Reihenfolge. Jeder Wert muss auf **beide** Meshes gesetzt werden, sonst bleiben die Augen beim Verformen stehen.
 - **Index über den Namen holen,** nie fest verdrahten: `mesh.morphTargetDictionary["max_gender"]` liefert den Index für `mesh.morphTargetInfluences`.
 - **Gespeichert werden die UI-Werte,** nicht die Morph-Werte (z. B. `{ "geschlecht": -100, "gewicht": 20 }`). So bleibt das Speicherformat stabil, auch wenn wir später Targets austauschen. Das passt zum Werkstatt/Schaufenster-Prinzip in `docs/planung/AVATAR-3D-KONZEPT.md`.
 - **Lineare Näherung:** In MakeHuman beeinflussen sich die Grundregler gegenseitig (z. B. hängt die Gewichtsform vom Geschlecht ab). Unsere Targets sind jeweils vom neutralen Avatar aus gemessen und werden einfach addiert. Für den Editor reicht das. Extreme Kombinationen, etwa Gewicht und Muskeln gleichzeitig auf Maximum, können aber leicht von MakeHuman abweichen.
@@ -107,8 +107,11 @@ Diese Regler entsprechen den Spalten in Größentabellen. Links ist immer kleine
 | Hüfte Höhe | niedriger | höher | `hip_scale-vert-decr-incr` |
 | Bauch | flacher | runder | `stomach_pregnant-decr-incr` |
 | Po | kleiner | größer | `buttocks_volume-decr-incr` |
-| Brustgröße | kleiner | größer | `breast_breastsize` |
+| Brustgröße | kleiner | größer | `breast_breastsize` (bei Geschlecht weiblich +100 = 1,7 × `max_…`, siehe unten) |
 | Brustform | weicher | fester | `breast_breastfirmness` |
+| Brusthöhe | tiefer | höher | `breast_trans-down-up` (neu 22.12.2026; −100 ≈ 3,3 cm tiefer, +100 ≈ 1,8 cm höher) |
+
+**Brust (Entscheidung Christian, 22.12.2026, `regler_version` 4):** Neuer Regler „Brusthöhe“ (MakeHuman `breast/trans-down-up`, dafür GLB neu gebaut; alle bisherigen Targets unverändert). Brustgröße lässt sich bei Geschlecht weiblich weiter nach oben stellen: +100 setzt `max_breast_breastsize` auf 1,7 statt 1,0 (`BRUST_MAX_WEIBLICH` in `regler.js`; getestet 1,0/1,6/2,2, ab ca. 2 wird die Form kantig). Neutral und männlich bleiben bei 1,0. Ältere Figuren (Version 3) werden umgerechnet, damit sie gleich aussehen (weiblich, Brustgröße > 0: Wert ÷ 1,7).
 
 **Gelöscht am 01.12.2026 (Entscheidung Christian, nach Messung):** Oberkörper Breite (`torso_scale-horiz-decr-incr`, macht den ganzen Rumpf breiter, abgedeckt durch Brust-, Unterbrust- und Taillenumfang), Taillenhöhe (`hip_waist-down-up`, verschiebt nur Rückenlänge und Abstand Taille–Hüfte, abgedeckt durch die beiden Maße-Regler) und Beinstellung (`armslegs_leg-valgus-decr-incr`, O-/X-Beine, ändert kein Maß nennenswert, ohne Bedeutung für die Passform). Die Targets bleiben in der GLB, im Editor immer 0. V-Form bleibt (Verhältnis Schulter zu Taille, kein anderer Regler kann das) und hält jetzt das Schloss der Rückenbreite.
 

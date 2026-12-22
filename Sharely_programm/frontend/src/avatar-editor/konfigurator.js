@@ -21,6 +21,8 @@ const SYMBOL_AUF = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="1
 
 // Bis es /api/figuren gibt, bleibt die Figur nur in diesem Browser (localStorage).
 const SPEICHER_SCHLUESSEL = "sharely.avatar.entwurf";
+// Ob das Sharely-Standardoutfit an ist (nur Anzeige, gehört nicht zur Figur, deshalb eigener Eintrag)
+const OUTFIT_SCHLUESSEL = "sharely.avatar.standardoutfit";
 
 // Maße in der Übersicht neben dem Avatar: [Schlüssel in messpunkte.json bzw. koerpergroesse, Anzeige]
 const UEBERSICHT = [
@@ -476,6 +478,7 @@ function zentimeterEingeben(schluessel, band, ziel) {
 let messungGeplant = false;
 function aktualisieren() {
   ansicht.setzeMorphWerte(morphs());
+  kleidungZeigen();
   zeilenZeigen();
   speichern();
   if (!messungGeplant && messpunkte) {
@@ -483,6 +486,27 @@ function aktualisieren() {
     requestAnimationFrame(() => { messungGeplant = false; masseZeigen(); });
   }
   bereicheSpaeter();
+}
+
+// ---------- Grundkleidung (Entscheidung Christian, 21.12.2026; docs/avatar/GRUNDKLEIDUNG.md) ----------
+// Immer: Unterhose, bei Geschlecht weiblich auch BH. Mit dem Knopf „Standardoutfit“ kommen T-Shirt, Hose
+// und Socken dazu, für alle Geschlechter gleich. Alle Teile wachsen mit der Figur mit.
+let standardoutfit = false;
+try { standardoutfit = localStorage.getItem(OUTFIT_SCHLUESSEL) === "1"; } catch { /* privates Fenster o. Ä. */ }
+
+function kleidungZeigen() {
+  const weiblich = zustand.regler.geschlecht < 0;
+  ansicht.anziehen({ unterhose: true, bh: weiblich, shirt: standardoutfit, hose: standardoutfit, socken: standardoutfit });
+  const knopf = $("standardoutfit");
+  knopf.classList.toggle("aktiv", standardoutfit);
+  knopf.setAttribute("aria-pressed", String(standardoutfit));
+  knopf.textContent = standardoutfit ? "Standardoutfit ausziehen" : "Standardoutfit anziehen";
+}
+
+function standardoutfitSetzen(an) {
+  standardoutfit = an;
+  try { localStorage.setItem(OUTFIT_SCHLUESSEL, an ? "1" : "0"); } catch { /* privates Fenster o. Ä. */ }
+  kleidungZeigen();
 }
 
 // Alle Regler, Werte und Schlösser so zeigen, wie sie in zustand und sperre stehen
@@ -639,6 +663,7 @@ entwurfLaden();
 $("figur-name").value = zustand.name;
 $("figur-name").addEventListener("input", (e) => { zustand.name = e.target.value.trim() || "Meine Figur"; speichern(); });
 for (const knopf of document.querySelectorAll("[data-ansicht]")) knopf.onclick = () => ansicht.ansicht(knopf.dataset.ansicht);
+$("standardoutfit").onclick = () => standardoutfitSetzen(!standardoutfit);
 figurtypenZeigen();
 aktualisieren();
 
@@ -650,6 +675,7 @@ try {
   ]);
   messpunkte = await antwort.json();
   wirkungSetzen(messpunkte);
+  ansicht.kleidungAnlegen(messpunkte);
   ansicht.setzeMorphWerte(morphWerte({}, null));
   basisGroesse = ansicht.messen(messpunkte).koerpergroesse;
   schloesserLaden();
@@ -668,5 +694,5 @@ try {
 window.avatarKonfigurator = {
   zustand, sperre, alsFigur, reglerSetzen, morphWerte, figurtypWaehlen, zentimeterEingeben, schlossUmschalten,
   gesamtumfangSetzen, staerkeSetzen, messen: () => ansicht.messen(messpunkte), bereiche: () => bereiche,
-  setzeMorphWerte: (w) => ansicht.setzeMorphWerte(w),
+  setzeMorphWerte: (w) => ansicht.setzeMorphWerte(w), standardoutfitSetzen, neuAnfangen, ansicht,
 };

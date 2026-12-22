@@ -14,7 +14,7 @@
  * 3 (15.12.2026): Der Regler „Körpergröße“ hat eine neue Skala in cm (GROESSE_REGLER_CM), damit er von 110 bis 220 cm reicht.
  * Figuren mit Version 1 und 2 rechnet figurUmrechnen() um.
  */
-export const REGLER_VERSION = 3;
+export const REGLER_VERSION = 4;
 
 /**
  * Geschlecht ist eine Auswahl aus drei Stufen statt eines stufenlosen Reglers (Entscheidung Christian, 01.12.2026).
@@ -202,7 +202,15 @@ const KOERPERFORM = [
   ["po", "Po", "buttocks_volume-decr-incr", "kleiner", "größer", "hips-circ"],
   ["brustgroesse", "Brustgröße", "breast_breastsize", "kleiner", "größer", "bust-circ"],
   ["brustform", "Brustform", "breast_breastfirmness", "weicher", "fester"],
+  ["brusthoehe", "Brusthöhe", "breast_trans-down-up", "tiefer", "höher"],
 ];
+
+/**
+ * Brustgröße bei Geschlecht weiblich weiter nach oben (Christian, 22.12.2026): +100 entspricht dort dem
+ * 1,7-fachen max_breast_breastsize (Morph Targets wirken linear, über 1 ist erlaubt). Darüber wird die Form kantig.
+ * Seit regler_version 4.
+ */
+export const BRUST_MAX_WEIBLICH = 1.7;
 
 const ARME_BEINE = [
   ["fussgroesse", "Fußgröße", "armslegs_foot-scale-decr-incr", "kleiner", "größer", "fusslaenge"],
@@ -350,6 +358,7 @@ function rohWerte(regler, figurtyp) {
   const cm = groesseDurchRegler(Math.max(-100, Math.min(100, regler.koerpergroesse || 0)));
   werte.min_height = cm < 0 ? cm / GROESSE_CM.min_height : 0;
   werte.max_height = cm > 0 ? cm / GROESSE_CM.max_height : 0;
+  if (geschlechtStufe(regler.geschlecht || 0) === -100) werte.max_breast_breastsize *= BRUST_MAX_WEIBLICH;
   for (const t of STILLGELEGT) { werte[`min_${t}`] = 0; werte[`max_${t}`] = 0; }
   for (const f of FIGURTYPEN) werte[f.target] = 0;
   // Figurtypen wirken seit 01.12.2026 nicht mehr als eigene Form, sondern über Reglerwerte (figurtypAnwenden)
@@ -641,20 +650,29 @@ export function reglerFuerGroesse(cm) {
 /**
  * Ältere gespeicherte Figur auf die aktuelle REGLER_VERSION bringen.
  * 1 → 2: Geschlecht auf die nächste Stufe (−100/0/+100) runden. 2 → 3: Körpergröße auf die neue Skala umrechnen
- * (gleiche Größe in cm), alte Längenregler zu „Beinlänge“. Liefert null, wenn die Version unbekannt ist.
+ * (gleiche Größe in cm), alte Längenregler zu „Beinlänge“. 3 → 4: Brustgröße weiblich auf die größere Skala.
+ * Liefert null, wenn die Version unbekannt ist.
  */
 export function figurUmrechnen(figur) {
   if (!figur) return null;
-  if (figur.regler_version === REGLER_VERSION) return { ...figur, regler: { ...(figur.regler || {}) } };
-  if (figur.regler_version !== 1 && figur.regler_version !== 2) return null;
-  const regler = { ...(figur.regler || {}) };
-  if (figur.regler_version === 1 && "geschlecht" in regler) regler.geschlecht = geschlechtStufe(regler.geschlecht);
-  // 2 → 3: alte Skala der Körpergröße war das height-Target (−36,7 cm bei −100, +72,3 cm bei +100, GLB 12.10.2026)
-  if (regler.koerpergroesse) {
-    const v = regler.koerpergroesse;
-    regler.koerpergroesse = Math.round(reglerFuerGroesse(v < 0 ? (v / 100) * 36.7 : (v / 100) * 72.3));
+  const version = figur.regler_version;
+  if (version === REGLER_VERSION) return { ...figur, regler: { ...(figur.regler || {}) } };
+  if (![1, 2, 3].includes(version)) return null;
+  let regler = { ...(figur.regler || {}) };
+  if (version <= 2) {
+    if (version === 1 && "geschlecht" in regler) regler.geschlecht = geschlechtStufe(regler.geschlecht);
+    // 2 → 3: alte Skala der Körpergröße war das height-Target (−36,7 cm bei −100, +72,3 cm bei +100, GLB 12.10.2026)
+    if (regler.koerpergroesse) {
+      const v = regler.koerpergroesse;
+      regler.koerpergroesse = Math.round(reglerFuerGroesse(v < 0 ? (v / 100) * 36.7 : (v / 100) * 72.3));
+    }
+    regler = beinlaengeUmrechnen(regler);
   }
-  return { ...figur, regler: beinlaengeUmrechnen(regler), regler_version: REGLER_VERSION };
+  // 3 → 4: Brustgröße weiblich hat eine größere Skala, gleiche Form = kleinerer Reglerwert
+  if (geschlechtStufe(regler.geschlecht || 0) === -100 && regler.brustgroesse > 0) {
+    regler.brustgroesse = Math.round(regler.brustgroesse / BRUST_MAX_WEIBLICH);
+  }
+  return { ...figur, regler, regler_version: REGLER_VERSION };
 }
 
 /** Alte Längenregler (Ober-/Unterschenkel, je zweimal) → ein Wert „beinlaenge“ = Mittelwert der vorhandenen. */
