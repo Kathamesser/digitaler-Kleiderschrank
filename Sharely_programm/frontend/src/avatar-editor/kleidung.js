@@ -63,6 +63,12 @@ const HANG = 0;
 const BH_FORM = { auffuellen: 40 };
 // Hosenbündchen am Bein (Vorlage Christian, 22.12.2026): Höhe des Bündchens und Länge, auf der sich der Stoff
 // darüber aufbauscht (bis „dicke“ weiter außen), in Metern
+// Socken an den Zehen (Christian, 22.12.2026): Der Stoff umschließt vorne alle Zehen zusammen, einzelne Zehen sind
+// nicht zu sehen. Dafür liegt über dem Vorfuß eine eigene Kappe (wie die verstärkte Spitze einer Socke): eine glatte
+// Fläche, die von einem Punkt im Vorfuß aus in jeder Richtung bis knapp über den äußersten Punkt der Socke reicht.
+// spitze = Abstand dieses Punkts hinter der Fußspitze, winkel = wie weit die Kappe nach hinten reicht (Grad ab vorne),
+// ringe/teile = Auflösung, luft = Abstand über der Socke (Mitte … Rand).
+const KAPPE = { spitze: 0.045, winkel: 100, ringe: 20, teile: 56, luft: [0.0015, 0.0004] };
 const BUENDCHEN = { hoehe: 0.07, bausch: 0.14, dicke: 0.012 };
 
 // Körperteile je Eckpunkt (Attribut „teil“), damit z. B. Ärmel und Rumpf getrennt geschnitten werden können
@@ -311,6 +317,9 @@ export class Kleidung {
     this.shirtMesh.frustumCulled = false;
     koerper.add(this.shirtMesh);
 
+    // Zehenkappe der Socken (siehe KAPPE), Form je Figur in kappeRechnen()
+    this.kappeVorbereiten(g);
+
     // Haut: wo Kleidung liegt, wird sie nicht gezeichnet (sonst könnte sie bei extremen Reglern durchstechen)
     const haut = koerper.material;
     haut.onBeforeCompile = (shader) => this.einbauen(shader, "haut");
@@ -322,6 +331,7 @@ export class Kleidung {
   anziehen(teile) {
     const an = this.werte.kAn.value;
     ["unterhose", "bh", "socken", "hose", "shirt"].forEach((name, i) => (an[i] = teile[name] ? 1 : 0));
+    this.kappeMesh.visible = an[2] > 0.5;
     this.formAnpassen();
   }
 
@@ -469,6 +479,95 @@ export class Kleidung {
     this.shirtNetz = { dabei, start, nachbar, vertreter };
   }
 
+  /** Einmalig: Punkte des Vorfußes je Seite und das Netz der Kappe (Ringe um die Fußrichtung, beide Füße). */
+  kappeVorbereiten(g) {
+    const n = g.attributes.position.count, pos = g.attributes.position.array, teil = g.attributes.teil.array;
+    let spitze = -1e9;
+    for (let i = 0; i < n; i++) if (teil[i] === TEIL.fuss) spitze = Math.max(spitze, pos[3 * i + 2]);
+    const seiten = [[], []];
+    for (let i = 0; i < n; i++) {
+      if (teil[i] === TEIL.fuss && pos[3 * i + 2] > spitze - 2 * KAPPE.spitze) seiten[pos[3 * i] > 0 ? 0 : 1].push(i);
+    }
+    const { ringe, teile } = KAPPE, jeFuss = (ringe + 1) * teile;
+    const index = [];
+    for (let f = 0; f < 2; f++) for (let r = 0; r < ringe; r++) for (let t = 0; t < teile; t++) {
+      const a = f * jeFuss + r * teile + t, b = f * jeFuss + r * teile + (t + 1) % teile;
+      index.push(a, a + teile, b, b, a + teile, b + teile);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(3 * 2 * jeFuss), 3));
+    // Am Rand eine etwas dunklere Naht, wie bei einer eingesetzten Spitze
+    const farbe = new Float32Array(3 * 2 * jeFuss), grund = new THREE.Color(FARBEN.socken);
+    for (let f = 0; f < 2; f++) for (let r = 0; r <= ringe; r++) for (let t = 0; t < teile; t++) {
+      const h = r >= ringe - 1 ? 0.78 : 0.95;
+      farbe.set([grund.r * h, grund.g * h, grund.b * h], 3 * (f * jeFuss + r * teile + t));
+    }
+    geo.setAttribute("color", new THREE.BufferAttribute(farbe, 3));
+    geo.setIndex(index);
+    this.kappeMesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0 }));
+    this.kappeMesh.frustumCulled = false;
+    this.kappeMesh.visible = false;
+    this.koerper.add(this.kappeMesh);
+    this.kappeNetz = { seiten };
+  }
+
+  /** Form der Zehenkappe für die aktuelle Figur. p = verformte Figur, nrm = Oberflächenrichtungen. */
+  kappeRechnen(p, nrm) {
+    const { ringe, teile, winkel, luft } = KAPPE, jeFuss = (ringe + 1) * teile;
+    const grenze = (winkel * Math.PI) / 180;
+    const q = this.kappeMesh.geometry.attributes.position.array;
+    this.kappeNetz.seiten.forEach((punkte, f) => {
+      // Sockenfläche (4 mm über der Haut) der Punkte im Vorfuß
+      const s = punkte.map((i) => [0, 1, 2].map((c) => p[3 * i + c] + nrm[3 * this.shirtNetz.vertreter[i] + c] * ABSTAND));
+      let cx = 0, unten = 1e9, oben = -1e9, vorn = -1e9;
+      for (const [x, y, z] of s) { cx += x; vorn = Math.max(vorn, z); }
+      cx /= s.length;
+      for (const [x, y, z] of s) if (z > vorn - 2 * KAPPE.spitze + 0.01) { unten = Math.min(unten, y); oben = Math.max(oben, y); }
+      const c = [cx, (unten + oben) / 2, vorn - KAPPE.spitze];
+      // je Richtung (Ring = Winkel ab vorne, Teil = rund herum) der weiteste Punkt
+      const weit = new Float32Array(jeFuss);
+      const zelle = (dx, dy, dz) => {
+        const r = Math.hypot(dx, dy, dz), al = Math.acos(Math.max(-1, Math.min(1, dz / r)));
+        const be = Math.atan2(dy, dx);
+        return [Math.round((al / grenze) * ringe), ((Math.round((be / (2 * Math.PI)) * teile) % teile) + teile) % teile, r];
+      };
+      for (const [x, y, z] of s) {
+        const [ri, ti, r] = zelle(x - c[0], y - c[1], z - c[2]);
+        if (ri > ringe + 1) continue;
+        for (let dr = -1; dr <= 1; dr++) for (let dt = -1; dt <= 1; dt++) {    // auch die Nachbarzellen, damit nichts durchsticht
+          const rr = ri + dr, tt = (ti + dt + teile) % teile;
+          if (rr < 0 || rr > ringe) continue;
+          weit[rr * teile + tt] = Math.max(weit[rr * teile + tt], r);
+        }
+      }
+      // Lücken füllen und weich machen, nie kleiner werden
+      let h = weit;
+      for (let it = 0; it < 12; it++) {
+        const neu = Float32Array.from(h);
+        for (let r = 0; r <= ringe; r++) for (let t = 0; t < teile; t++) {
+          let sum = 0, m = 0;
+          for (let dr = -1; dr <= 1; dr++) for (let dt = -1; dt <= 1; dt++) {
+            const rr = r + dr, tt = (t + dt + teile) % teile;
+            if (rr < 0 || rr > ringe || !h[rr * teile + tt]) continue;
+            sum += h[rr * teile + tt]; m++;
+          }
+          if (m) neu[r * teile + t] = Math.max(weit[r * teile + t], sum / m);
+        }
+        h = neu;
+      }
+      for (let r = 0; r <= ringe; r++) for (let t = 0; t < teile; t++) {
+        const al = (r / ringe) * grenze, be = (t / teile) * 2 * Math.PI;
+        const d = [Math.sin(al) * Math.cos(be), Math.sin(al) * Math.sin(be), Math.cos(al)];
+        const rad = (h[r * teile + t] || 0) + luft[0] + (luft[1] - luft[0]) * (r / ringe);
+        const k = 3 * (f * jeFuss + r * teile + t);
+        for (let a = 0; a < 3; a++) q[k + a] = c[a] + d[a] * rad;
+      }
+    });
+    const geo = this.kappeMesh.geometry;
+    geo.attributes.position.needsUpdate = true;
+    geo.computeVertexNormals();
+  }
+
   /**
    * BH-Form für die aktuelle Figur (siehe BH_FORM). p = verformte Figur, nrm = Oberflächenrichtungen (je Vertreter).
    * Gibt die Verschiebung gegenüber Haut + Lagenkette zurück und setzt nrm im Körbchen auf die Richtung der
@@ -542,7 +641,8 @@ export class Kleidung {
     this.geplant = true;
     requestAnimationFrame(() => {
       this.geplant = false;
-      if (this.werte.kAn.value[4] > 0.5) this.formRechnen();
+      const an = this.werte.kAn.value;
+      if (an[2] > 0.5 || an[4] > 0.5) this.formRechnen();
     });
   }
 
@@ -577,6 +677,7 @@ export class Kleidung {
     }
     const teil = g.attributes.teil.array;
     const basis = g.attributes.position.array;
+    if (this.werte.kAn.value[2] > 0.5) this.kappeRechnen(p, nrm);
     const extra = this.werte.kAn.value[1] > 0.5 && this.bhDa ? this.bhFormRechnen(p, nrm) : null;
     // 3. Abstand: Boden ist die äußerste Lage darunter (Lagenkette oben), darauf Rumpf 1 cm, Ärmel 0,5 cm;
     //    je mehr die Fläche nach oben zeigt (Schultern), desto näher liegt der Stoff, bis 0,5 cm.

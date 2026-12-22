@@ -190,6 +190,7 @@ Gute Zusammenarbeit! 🤝
 
 ## Log (neueste Einträge oben)
 
+- **22.12.2026 · Christian/Claude(Laptop.Code):** Socken: Zehen stechen nicht mehr heraus (Wunsch Christian). Eigene glatte Zehenkappe über dem Vorfuß, je Figur berechnet, mit Naht am Rand. Prüfskript 60/60.
 - **22.12.2026 · Christian/Claude(Laptop.Code):** Hose nach Vorlage verfeinert (Wunsch Christian): Beinbündchen (7 cm, gerafft, Stoff bauscht darüber auf) und Seitentaschen. Avatar-Ansicht lässt sich jetzt mit rechter Maustaste / Strg+Ziehen / zwei Fingern senkrecht verschieben (Füße bis Kopf), Nahzoom bis 0,7 m. Prüfskript 60/60.
 - **22.12.2026 · Manuel/Claude(Laptop.Code):** Nachtrag zu `e362214`: Mit Manuels OK die **schon gespeicherten Fotos auf Railway bereinigt** (`python -m app.bilder_bereinigen`, Werte nur für diesen Lauf gesetzt, lokale `.env` unverändert). Erst gezählt: 34 Fotos (Kleidung und Profilbilder), 11 mit Metadaten, 1 Eintrag in der Datenbank ohne Datei im Speicher (alt, nicht von dieser Änderung). Dann 11 bereinigt; Kontrolle danach: 0 mit Metadaten, nichts gelöscht. Anschließend hat Manuel vorsorglich das Atlas-Passwort und die Bucket-Schlüssel neu gesetzt; die Live-Seite zeigt die Fotos weiter. **Falls jemand denselben Atlas-Zugang in seiner lokalen `.env` nutzt:** neue Adresse bei Manuel holen (nicht über Repo oder `BRAIN.md`).
 
