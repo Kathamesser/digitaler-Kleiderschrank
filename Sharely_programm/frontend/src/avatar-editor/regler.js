@@ -212,6 +212,13 @@ const KOERPERFORM = [
  */
 export const BRUST_MAX_WEIBLICH = 1.7;
 
+/**
+ * Brusthöhe (Christian, 22.12.2026): Die Standardfigur hat die Brust zu tief. Der Regler deckt deshalb
+ * 0 … 2 × max_breast_trans-down-up ab: −100 = Form der Standardfigur, 0 = 1 × (Brust ca. 1,8 cm höher),
+ * +100 = 2 ×. min_breast_trans-down-up (noch tiefer) wird nicht benutzt.
+ */
+export const BRUSTHOEHE_VERSATZ = 100;
+
 const ARME_BEINE = [
   ["fussgroesse", "Fußgröße", "armslegs_foot-scale-decr-incr", "kleiner", "größer", "fusslaenge"],
   ["oberarme", "Oberarme", "armslegs_upperarm-fat-decr-incr", "schlanker", "kräftiger", "upperarm-circ"],
@@ -359,6 +366,9 @@ function rohWerte(regler, figurtyp) {
   werte.min_height = cm < 0 ? cm / GROESSE_CM.min_height : 0;
   werte.max_height = cm > 0 ? cm / GROESSE_CM.max_height : 0;
   if (geschlechtStufe(regler.geschlecht || 0) === -100) werte.max_breast_breastsize *= BRUST_MAX_WEIBLICH;
+  const hoehe = Math.max(-100, Math.min(100, regler.brusthoehe || 0)) + BRUSTHOEHE_VERSATZ;
+  werte["min_breast_trans-down-up"] = 0;
+  werte["max_breast_trans-down-up"] = hoehe / 100;
   for (const t of STILLGELEGT) { werte[`min_${t}`] = 0; werte[`max_${t}`] = 0; }
   for (const f of FIGURTYPEN) werte[f.target] = 0;
   // Figurtypen wirken seit 01.12.2026 nicht mehr als eigene Form, sondern über Reglerwerte (figurtypAnwenden)
