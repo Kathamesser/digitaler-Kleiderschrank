@@ -219,8 +219,8 @@ async def loeschen(kleidungsstueck_id: str, nutzer_id: str) -> None:
     # Zuerst der Eintrag: Klappt das nicht, bleibt das Foto erhalten und nichts ist halb gelöscht
     if not await repository.loeschen(kleidungsstueck_id, nutzer_id):
         raise NichtGefunden()  # in der Zwischenzeit schon gelöscht
-    # Aus allen Outfits nehmen; ein Outfit, das nur noch aus diesem Teil bestand, verschwindet mit
-    await outfits_repository.teil_entfernen(kleidungsstueck_id, nutzer_id)
+    # Aus allen Outfits nehmen, auch aus denen von Freunden (Teile von Freunden in Outfits, 22.12.2026); ein Outfit, das nur noch aus diesem Teil bestand, verschwindet mit
+    await outfits_repository.teil_entfernen(kleidungsstueck_id)
     await bildspeicher.loeschen(teil["bild_pfad"])
 
 
@@ -262,22 +262,29 @@ async def bild(kleidungsstueck_id: str, nutzer_id: str) -> tuple[bytes, str, str
 FUER_FREUNDE_STATUS = ["im_schrank", "verliehen"]
 
 
-def _fuer_freunde(kleidungsstueck: dict) -> bool:
+def fuer_freunde_sichtbar(kleidungsstueck: dict) -> bool:
+    """Darf ein Freund des Besitzers dieses Teil sehen? (privat = false, im Schrank oder verliehen)"""
     return kleidungsstueck.get("privat") is False and kleidungsstueck.get("status") in FUER_FREUNDE_STATUS
 
 
 async def fuer_freunde(besitzer_id: str) -> list[dict]:
     """Für das Modul freunde: die geteilten Teile eines Nutzers (Datenbank-Einträge). Ob der Fragende
     wirklich befreundet ist, prüft freunde/service.py vorher. Doppelt gesichert: die Datenbank-Abfrage
-    filtert schon, _fuer_freunde prüft jeden Eintrag noch einmal."""
-    return [k for k in await repository.geteilte_des_nutzers(besitzer_id, FUER_FREUNDE_STATUS) if _fuer_freunde(k)]
+    filtert schon, fuer_freunde_sichtbar prüft jeden Eintrag noch einmal."""
+    return [k for k in await repository.geteilte_des_nutzers(besitzer_id, FUER_FREUNDE_STATUS) if fuer_freunde_sichtbar(k)]
+
+
+async def nach_ids(ids: list[str]) -> list[dict]:
+    """Für das Modul outfits: Kleidungsstücke über ihre IDs, egal wem sie gehören (Datenbank-Einträge).
+    Nicht an den Browser geben: Was der Nutzer davon sehen darf, prüft outfits/service.py."""
+    return await repository.nach_ids(ids)
 
 
 async def bild_fuer_freunde(besitzer_id: str, kleidungsstueck_id: str) -> tuple[bytes, str]:
     """Bild eines geteilten Teils (Inhalt, Medientyp). NichtGefunden, wenn das Teil privat ist,
     nicht dem Besitzer gehört, nicht geteilt wird oder kein Bild hat."""
     kleidungsstueck = await repository.finden(kleidungsstueck_id, besitzer_id)
-    if kleidungsstueck is None or not _fuer_freunde(kleidungsstueck):
+    if kleidungsstueck is None or not fuer_freunde_sichtbar(kleidungsstueck):
         raise NichtGefunden()
     try:
         schluessel = kleidungsstueck["bild_pfad"]

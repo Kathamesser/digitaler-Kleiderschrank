@@ -1,7 +1,7 @@
 """HTTP-Endpunkte des Moduls outfits.
 
 Aufgabe: Outfits aus Kleidungsstücken zusammenstellen, anzeigen, als Favorit markieren, bearbeiten,
-löschen (umgesetzt 01.12.2026, Wunsch Katha). „Heute getragen“ kommt später.
+löschen (umgesetzt 01.12.2026, Wunsch Katha). Seit 22.12.2026 auch mit geteilten Teilen von Freunden. „Heute getragen“ kommt später.
 Grundlage: User Story 3 und 4, Konzeption 1.3, Wireframes 9–12.
 
 Hier nur Anfragen entgegennehmen, prüfen lassen (schemas.py) und an service.py
@@ -35,13 +35,14 @@ Nutzer = Annotated[str, Depends(aktueller_nutzer)]
 @router.post("", status_code=status.HTTP_201_CREATED)
 async def outfit_anlegen(angaben: OutfitNeu, nutzer_id: Nutzer) -> OutfitAntwort:
     """Outfit speichern. JSON, z. B. `{"name": "Büro", "teile": ["<id1>", "<id2>"]}`.
-    Mindestens zwei eigene Kleidungsstücke; 422, wenn ein Teil fehlt oder jemand anderem gehört."""
+    Mindestens zwei Kleidungsstücke, eigene oder geteilte von Freunden (seit 22.12.2026); 422, wenn ein
+    Teil fehlt, privat ist oder jemandem gehört, mit dem man nicht befreundet ist."""
     try:
         return await service.anlegen(nutzer_id, angaben)
     except service.FremdesTeil:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
-            "Mindestens ein Kleidungsstück gibt es nicht (mehr) in deinem Schrank.",
+            "Mindestens ein Kleidungsstück gibt es nicht (mehr) in deinem Schrank oder dem deiner Freunde.",
         )
 
 
@@ -72,7 +73,7 @@ async def outfit_aendern(outfit_id: str, angaben: OutfitNeu, nutzer_id: Nutzer) 
     except service.FremdesTeil:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
-            "Mindestens ein Kleidungsstück gibt es nicht (mehr) in deinem Schrank.",
+            "Mindestens ein Kleidungsstück gibt es nicht (mehr) in deinem Schrank oder dem deiner Freunde.",
         )
 
 

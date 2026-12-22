@@ -1,7 +1,9 @@
 <!doctype html>
 <!-- Mockups „Desktop · Outfit erstellen – Teile im Kleiderschrank auswählen“ und „Outfit speichern (Fenster)“.
      Kleidungsstücke live aus GET /api/kleidung; Speichern über POST /api/outfits (seit 01.12.2026).
-     Mit ?id=<Outfit-ID> wird ein vorhandenes Outfit bearbeitet (PUT /api/outfits/{id}, Wunsch Katha, 01.12.2026). -->
+     Mit ?id=<Outfit-ID> wird ein vorhandenes Outfit bearbeitet (PUT /api/outfits/{id}, Wunsch Katha, 01.12.2026).
+     Seit 22.12.2026 (Wunsch Katha) auch mit Teilen aus dem Schrank eines Freundes: Freunde aus GET /api/freunde,
+     ihre geteilten Teile aus GET /api/freunde/{id}/kleidung. -->
 <html lang="de">
 <head>
   <meta charset="utf-8">
@@ -20,6 +22,8 @@
     </label>
     <span class="auswahl-anzeige" role="status"><span data-symbol="ok"></span> <span id="anzahl">0 Teile ausgewählt</span></span>
   </div>
+  <!-- Aus welchem Schrank gerade ausgewählt wird; nur sichtbar, wenn man Freunde hat -->
+  <div class="chips" id="quellen" hidden aria-label="Schrank auswählen"></div>
   <p class="leise zentriert" id="hinweis" style="margin: 0 0 26px; font-size: 1.05rem">Tippe die Kleidungsstücke an, die zu deinem neuen Outfit gehören.</p>
 
   <div class="inhalt-wachsen">
@@ -62,6 +66,8 @@
   // führt danach in die Garderobe. Kategorien sind noch gesperrt (kommen mit dem Modul Kategorien).
   // Bearbeiten (?id=…, aus dem Detailfenster der Garderobe): Teile, Name und Privat des Outfits sind
   // schon gewählt bzw. ausgefüllt; Speichern ersetzt das Outfit (PUT), Herz (Favorit) und Kategorien bleiben.
+  // Teile von Freunden (22.12.2026): Über die Knöpfe oben wechselt man in den Schrank eines Freundes
+  // (nur seine geteilten Teile) und wählt dort ebenso aus. Die Auswahl bleibt beim Wechseln erhalten.
   const bearbeitenId = new URLSearchParams(location.search).get("id");
   let vorhanden = null; // das Outfit, das bearbeitet wird (null = neues Outfit)
   seitenkopf(bearbeitenId ? "Outfit bearbeiten" : "Outfit zusammenstellen");
@@ -80,19 +86,64 @@
   // gewaehlt = die ids der angeklickten Teile (Set = Menge ohne Doppelte); alle = alle eigenen Teile
   const gewaehlt = new Set();
   let alle = [];
+  // Teile von Freunden: bekannt = id → Teil (aus dem Schrank des Freundes oder aus dem bearbeiteten Outfit),
+  // schraenke = Freund-ID → seine geteilten Teile (erst geladen, wenn man seinen Schrank öffnet)
+  const bekannt = new Map();
+  const schraenke = new Map();
+  let freunde = [];
+  let quelle = null; // null = eigener Schrank, sonst die ID des Freundes
+  const teilVon = (id) => alle.find((k) => k.id === id) || bekannt.get(id);
 
-  // Die gewählten Teile in der Reihenfolge fürs Outfit. Neues Outfit: wie sie im Schrank stehen.
-  // Beim Bearbeiten: die bisherige Reihenfolge des Outfits, neu angetippte Teile hinten dran
-  // (ein Set merkt sich, in welcher Reihenfolge etwas hinzugefügt wurde).
+  // Die gewählten Teile in der Reihenfolge fürs Outfit. Neues Outfit: eigene wie sie im Schrank stehen,
+  // danach die von Freunden in der Reihenfolge des Antippens. Beim Bearbeiten: die bisherige Reihenfolge
+  // des Outfits, neu angetippte Teile hinten dran (ein Set merkt sich, in welcher Reihenfolge etwas hinzukam).
   const auswahl = () => vorhanden
-    ? [...gewaehlt].map((id) => alle.find((k) => k.id === id)).filter(Boolean)
-    : alle.filter((k) => gewaehlt.has(k.id));
+    ? [...gewaehlt].map(teilVon).filter(Boolean)
+    : [...alle.filter((k) => gewaehlt.has(k.id)), ...[...gewaehlt].filter((id) => bekannt.has(id)).map((id) => bekannt.get(id))];
+
+  // Knöpfe „Mein Schrank“ und je Freund einer; die Zahl zeigt, wie viele Teile von dort gewählt sind
+  function quellenZeichnen() {
+    const leiste = document.getElementById("quellen");
+    leiste.hidden = !freunde.length;
+    const knopf = (id, text) => {
+      const k = Object.assign(document.createElement("button"), { type: "button", className: "chip", textContent: text });
+      k.classList.toggle("aktiv", quelle === id);
+      k.setAttribute("aria-pressed", quelle === id);
+      const zahl = [...gewaehlt].filter((t) => (id === null ? alle.some((k) => k.id === t) : bekannt.get(t)?.freund?.id === id)).length;
+      if (zahl) k.insertAdjacentHTML("beforeend", ` <span class="zahl">${zahl}</span>`);
+      k.onclick = () => quelleWaehlen(id);
+      return k;
+    };
+    leiste.replaceChildren(knopf(null, "Mein Schrank"), ...freunde.map((f) => knopf(f.person.id, f.person.nutzername)));
+  }
+
+  // In einen anderen Schrank wechseln; den eines Freundes beim ersten Mal laden
+  async function quelleWaehlen(id) {
+    quelle = id;
+    suche.value = "";
+    suche.placeholder = id ? `Bei ${freunde.find((f) => f.person.id === id).person.nutzername} suchen` : "Im Schrank suchen";
+    if (id && !schraenke.has(id)) {
+      raster.innerHTML = '<p class="leise">Lädt …</p>';
+      quellenZeichnen();
+      try {
+        const daten = await holeJson(`/freunde/${encodeURIComponent(id)}/kleidung`);
+        for (const t of daten.teile) bekannt.set(t.id, { ...t, freund: daten.freund });
+        schraenke.set(id, daten.teile.map((t) => bekannt.get(t.id)));
+      } catch (fehler) {
+        zeigeMeldung(meldung, fehler.message, "fehler");
+        schraenke.set(id, []);
+      }
+      if (quelle !== id) return; // inzwischen woanders hin gewechselt
+    }
+    zeichne();
+  }
 
   // Kacheln zeichnen; gewählte bekommen ein Häkchen. Ein Klick nimmt das Teil in die Auswahl
   // auf oder wieder heraus und zeichnet neu.
   function zeichne() {
     const wort = suche.value.trim().toLowerCase();
-    const treffer = alle.filter((k) => !wort || titelVon(k).toLowerCase().includes(wort));
+    const liste = quelle ? schraenke.get(quelle) || [] : alle;
+    const treffer = liste.filter((k) => !wort || titelVon(k).toLowerCase().includes(wort));
     raster.replaceChildren(...treffer.map((k) => {
       const karte = kleidungsKarte(k, { link: false });
       const an = gewaehlt.has(k.id);
@@ -102,7 +153,11 @@
       karte.onclick = () => { an ? gewaehlt.delete(k.id) : gewaehlt.add(k.id); zeichne(); };
       return karte;
     }));
-    if (!alle.length) raster.innerHTML = '<p class="leise">Dein Schrank ist noch leer.</p>';
+    if (!liste.length) {
+      raster.replaceChildren(Object.assign(document.createElement("p"), { className: "leise",
+        textContent: quelle ? `${freunde.find((f) => f.person.id === quelle).person.nutzername} teilt gerade keine Kleidungsstücke.` : "Dein Schrank ist noch leer." }));
+    }
+    quellenZeichnen();
     document.getElementById("anzahl").textContent = gewaehlt.size === 1 ? "1 Teil ausgewählt" : `${gewaehlt.size} Teile ausgewählt`;
   }
   suche.oninput = zeichne;
@@ -115,6 +170,7 @@
     vorschau.replaceChildren(...auswahl().map((k) => {
       const teil = document.createElement("div");
       teil.className = tonVon(k.id);
+      if (k.freund) teil.title = `von ${k.freund.nutzername}`;
       const img = Object.assign(document.createElement("img"), { src: bildUrl(k), alt: titelVon(k) });
       img.onerror = () => { teil.innerHTML = SYMBOL.buegel; teil.append(titelVon(k)); };
       teil.append(img);
@@ -165,12 +221,25 @@
     speichernKnopf.disabled = true;
   }
 
-  // Start: eigene Kleidungsstücke laden (beim Bearbeiten gleichzeitig das Outfit) und anzeigen
-  Promise.all([holeJson("/kleidung"), bearbeitenId ? holeJson(`/outfits/${encodeURIComponent(bearbeitenId)}`) : null])
-    .then(([liste, outfit]) => {
+  // Start: eigene Kleidungsstücke und Freunde laden (beim Bearbeiten gleichzeitig das Outfit) und anzeigen.
+  // Klappt die Freundesliste nicht, geht es ohne Freunde weiter.
+  Promise.all([
+    holeJson("/kleidung"),
+    bearbeitenId ? holeJson(`/outfits/${encodeURIComponent(bearbeitenId)}`) : null,
+    holeJson("/freunde").catch(() => ({ freunde: [] })),
+  ])
+    .then(([liste, outfit, freundesdaten]) => {
       alle = liste;
+      freunde = freundesdaten.freunde;
       if (outfit) {
         vorhanden = outfit;
+        // Teile von Freunden bringt das Outfit selbst mit (Bild, Name, Besitzer)
+        for (const t of outfit.teile) if (t.teil) bekannt.set(t.kleidungsstueck_id, { ...t.teil, freund: t.freund });
+        if (outfit.verborgen) {
+          document.getElementById("hinweis").textContent += outfit.verborgen === 1
+            ? " Ein Teil eines Freundes ist gerade nicht sichtbar; es bleibt im Outfit."
+            : ` ${outfit.verborgen} Teile von Freunden sind gerade nicht sichtbar; sie bleiben im Outfit.`;
+        }
         // Teile in der gespeicherten Reihenfolge vorauswählen, Name und Privat ausfüllen
         for (const t of [...outfit.teile].sort((x, y) => x.position - y.position)) gewaehlt.add(t.kleidungsstueck_id);
         const formular = document.getElementById("formular");

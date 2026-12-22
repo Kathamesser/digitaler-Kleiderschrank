@@ -66,7 +66,7 @@ def client(monkeypatch, tmp_path, als_test_nutzer):
     # Beim Löschen eines Teils räumt kleidung die Outfits auf; hier nur mitschreiben, welches Teil
     entfernt_aus_outfits: list[str] = []
 
-    async def teil_entfernen(kleidungsstueck_id, nutzer_id):
+    async def teil_entfernen(kleidungsstueck_id):
         entfernt_aus_outfits.append(kleidungsstueck_id)
 
     monkeypatch.setattr(outfits_repository, "teil_entfernen", teil_entfernen)
