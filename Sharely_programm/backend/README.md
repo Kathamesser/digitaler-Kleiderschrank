@@ -84,6 +84,8 @@ Einstellungen (in `backend/.env` bzw. als Railway-Variablen):
 | `BUCKET_SECRET_ACCESS_KEY` | Wert `SECRET_ACCESS_KEY` |
 | `BUCKET_PFAD_STIL` | nur `true`, wenn der Reiter „Credentials“ Path-Style verlangt |
 
+**Schlüssel neu erzeugt („Regenerate“ beim Bucket)?** Dann gelten die alten sofort nicht mehr. Danach beim Backend-Dienst unter „Variables“ prüfen, ob `BUCKET_ACCESS_KEY_ID` und `BUCKET_SECRET_ACCESS_KEY` Verweise (`${{…}}`) sind oder noch die alten Werte enthalten (dann die neuen aus „Credentials“ eintragen), und das Backend neu deployen (Deployments → Redeploy). Sonst kann das Backend keine Bilder mehr laden, und die Seite zeigt statt der Fotos nur Kleiderbügel. Vorsicht beim Prüfen: Der Browser zeigt schon geladene Fotos aus seinem Zwischenspeicher weiter an, darum in einem privaten Fenster oder auf einem anderen Gerät nachsehen (Erfahrung Manuel, 22.12.2026). Lokale `.env`-Dateien mit Bucket-Werten brauchen die neuen Werte ebenfalls.
+
 Zugangsdaten nie ins Repo oder in Chats. Auf Railway setzt man sie als Verweise auf den Bucket (z. B. `BUCKET_NAME=${{Bucket.BUCKET}}`, „Bucket“ = Name des Buckets im Projekt); lokal kopiert jeder die Werte aus Railway in seine `.env`. Fehlen sie, meldet das Backend beim Start eine WARNUNG; die App läuft, nur Hochladen und Bilder gehen dann nicht.
 
 **Speicherlimit:** Jeder Nutzer darf für seine Bilder zusammen höchstens `MAX_SPEICHER_MB_PRO_NUTZER` belegen (Vorgabe 1024 = 1 GB, Vorschlag Christian 24.11.2026). Gezählt wird alles in seinem Ordner `<nutzer_id>/`; ein ersetztes Profilbild zählt dabei nicht doppelt. Wird es überschritten, antwortet die API mit 507 und „Dein Speicher für Bilder ist voll (höchstens 1 GB).“
