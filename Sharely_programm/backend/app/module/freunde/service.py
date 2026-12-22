@@ -196,6 +196,20 @@ async def schrank(nutzer_id: str, freund_id: str) -> FreundSchrank:
     )
 
 
+async def teile_fuer_outfit(nutzer_id: str, teile: list[dict]) -> dict[str, tuple[Person, FreundTeil]]:
+    """Für das Modul outfits (22.12.2026, Wunsch Katha): Welche dieser fremden Kleidungsstücke darf
+    nutzer_id gerade sehen? Nur Teile angenommener Freunde, die der Freund auch im Schrank-Einblick
+    zeigt (privat = false, im Schrank oder verliehen). Ergebnis: Teil-ID → (Besitzer, Teil wie im
+    Schrank des Freundes). Was fehlt, ist für den Nutzer gerade verborgen."""
+    freunde = {f["angefragter_id"] if f["anfragender_id"] == nutzer_id else f["anfragender_id"]
+               for f in await repository.alle_von(nutzer_id, ["angenommen"])}
+    erlaubt = [k for k in teile
+               if k["nutzer_id"] in freunde and k["nutzer_id"] != nutzer_id and kleidung_service.fuer_freunde_sichtbar(k)]
+    namen = await nutzer_service.nutzernamen(list({k["nutzer_id"] for k in erlaubt}))
+    return {k["id"]: (Person(id=k["nutzer_id"], nutzername=namen[k["nutzer_id"]]), _teil(k["nutzer_id"], k))
+            for k in erlaubt if k["nutzer_id"] in namen}
+
+
 async def bild(nutzer_id: str, freund_id: str, kleidungsstueck_id: str) -> tuple[bytes, str]:
     """Bild eines geteilten Teils, nur für Freunde. Wird bei jedem Abruf neu geprüft."""
     await _freundschaft(nutzer_id, freund_id)

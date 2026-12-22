@@ -19,12 +19,16 @@ from fastapi.testclient import TestClient
 
 from app.core.sicherheit import TEST_NUTZER_ID
 from app.main import app
+from app.module.freunde import repository as freunde_repository
 from app.module.kleidung import repository as kleidung_repository
+from app.module.nutzer import repository as nutzer_repository
 from app.module.outfits import repository
 
 # Die ID eines anderen Nutzers, um zu prüfen, dass man nicht an fremde Sachen kommt.
 # ObjectId() erzeugt eine neue, zufällige ID im Format von MongoDB.
 FREMDER_NUTZER = str(ObjectId())
+# Ein Freund des Test-Nutzers (Teile von Freunden im Outfit, 22.12.2026)
+FREUND = str(ObjectId())
 
 
 @pytest.fixture
@@ -36,7 +40,19 @@ def schrank():
     # Nachschlagetabelle ID → Kleidungsstück (mehr als ID und Besitzer brauchen die Tests nicht)
     teile = {i: {"id": i, "nutzer_id": TEST_NUTZER_ID} for i in eigene}
     teile[fremd] = {"id": fremd, "nutzer_id": FREMDER_NUTZER}
-    return {"eigene": eigene, "fremd": fremd, "teile": teile}
+    # Teile des Freundes: geteilt, privat, Wunschartikel; dazu ein geteiltes Teil des Fremden
+    def teil(besitzer, name, privat=False, status="im_schrank"):
+        i = str(ObjectId())
+        teile[i] = {"id": i, "nutzer_id": besitzer, "name": name, "kleidungsart": "pullover", "privat": privat,
+                    "status": status, "bild_pfad": f"{besitzer}/{i}.jpg", "saison": []}
+        return i
+    vom_freund = {"geteilt": teil(FREUND, "Geteilter Pulli"), "zweites": teil(FREUND, "Geteilte Jacke"),
+                  "privat": teil(FREUND, "Privater Pulli", privat=True),
+                  "wunsch": teil(FREUND, "Wunsch-Pulli", status="wunsch")}
+    fremd_geteilt = teil(FREMDER_NUTZER, "Pulli eines Fremden")
+    # freunde: mit wem der Test-Nutzer gerade (angenommen) befreundet ist; Tests können das ändern
+    return {"eigene": eigene, "fremd": fremd, "teile": teile, "vom_freund": vom_freund,
+            "fremd_geteilt": fremd_geteilt, "freunde": {FREUND}}
 
 
 @pytest.fixture
@@ -50,10 +66,16 @@ def client(monkeypatch, schrank, als_test_nutzer):
     vom Test-Nutzer."""
     speicher: dict[str, dict] = {}  # Outfit-ID → Outfit, ersetzt die Collection „outfits“
 
-    async def kleidung_finden(kleidungsstueck_id, nutzer_id):
-        """Ersatz für kleidung_repository.finden: das Teil nur, wenn es dem Nutzer gehört."""
-        teil = schrank["teile"].get(kleidungsstueck_id)
-        return teil if teil and teil["nutzer_id"] == nutzer_id else None
+    async def nach_ids(ids):
+        """Ersatz für kleidung_repository.nach_ids: alle Teile zu den IDs, egal wem sie gehören."""
+        return [dict(schrank["teile"][i]) for i in ids if i in schrank["teile"]]
+
+    async def freundschaften(nutzer_id, status):
+        """Ersatz für freunde_repository.alle_von: die angenommenen Freundschaften aus schrank["freunde"]."""
+        return [{"anfragender_id": nutzer_id, "angefragter_id": f, "status": "angenommen"} for f in schrank["freunde"]]
+
+    async def nutzernamen(ids):
+        return {i: "freundin" if i == FREUND else "fremde" for i in ids}
 
     async def anlegen(daten):
         """Ersatz fürs Speichern: neue ID vergeben und ablegen."""
@@ -88,7 +110,9 @@ def client(monkeypatch, schrank, als_test_nutzer):
 
     # monkeypatch tauscht die echten Funktionen nur für diesen einen Test aus
     # und stellt danach automatisch alles wieder her.
-    monkeypatch.setattr(kleidung_repository, "finden", kleidung_finden)
+    monkeypatch.setattr(kleidung_repository, "nach_ids", nach_ids)
+    monkeypatch.setattr(freunde_repository, "alle_von", freundschaften)
+    monkeypatch.setattr(nutzer_repository, "nutzernamen", nutzernamen)
     monkeypatch.setattr(repository, "anlegen", anlegen)
     monkeypatch.setattr(repository, "finden", finden)
     monkeypatch.setattr(repository, "alle_des_nutzers", alle_des_nutzers)
@@ -247,3 +271,105 @@ def test_ohne_anmeldung_401():
     with TestClient(app) as c:
         assert c.get("/api/outfits").status_code == 401
         assert c.post("/api/outfits", json={"name": "x", "teile": []}).status_code == 401
+
+
+# ---------- Teile von Freunden im Outfit (22.12.2026, Entscheidungen Katha) ----------
+
+def test_outfit_mit_teilen_eines_freundes(client, schrank):
+    """Eigene und geteilte Teile eines Freundes lassen sich mischen; die Antwort bringt Besitzer und
+    Bild-Adresse des Freundes-Teils mit (das Bild läuft über die Freundes-Adresse mit ihrer Prüfung)."""
+    a = schrank["eigene"][0]
+    x = schrank["vom_freund"]["geteilt"]
+    antwort = anlegen(client, [x, a])
+    assert antwort.status_code == 201
+    teile = antwort.json()["teile"]
+    assert [t["kleidungsstueck_id"] for t in teile] == [x, a]
+    assert teile[0]["freund"] == {"id": FREUND, "nutzername": "freundin"}
+    assert teile[0]["teil"]["name"] == "Geteilter Pulli"
+    assert teile[0]["teil"]["bild_url"].startswith(f"/api/freunde/{FREUND}/kleidung/{x}/bild")
+    assert "privat" not in teile[0]["teil"] and "nutzer_id" not in teile[0]["teil"]
+    assert teile[1]["freund"] is None and teile[1]["teil"] is None
+    assert antwort.json()["verborgen"] == 0
+
+
+def test_nur_teile_von_freunden_reicht(client, schrank):
+    """Entscheidung Katha: Ein Outfit darf nur aus Teilen von Freunden bestehen (mindestens zwei)."""
+    v = schrank["vom_freund"]
+    assert anlegen(client, [v["geteilt"], v["zweites"]]).status_code == 201
+    assert anlegen(client, [v["geteilt"]]).status_code == 422
+
+
+@pytest.mark.parametrize("was", ["privat", "wunsch", "fremd_geteilt", "kein_freund_mehr"])
+def test_nicht_sichtbare_teile_gehen_nicht(client, schrank, was):
+    """Private Teile und Wunschartikel des Freundes, Teile von Nicht-Freunden: 422, nichts gespeichert."""
+    a = schrank["eigene"][0]
+    if was == "fremd_geteilt":
+        teil = schrank["fremd_geteilt"]
+    elif was == "kein_freund_mehr":
+        schrank["freunde"].clear()
+        teil = schrank["vom_freund"]["geteilt"]
+    else:
+        teil = schrank["vom_freund"][was]
+    assert anlegen(client, [a, teil]).status_code == 422
+    assert client.speicher == {}
+
+
+@pytest.mark.parametrize("wie", ["privat", "freundschaft_endet"])
+def test_teil_wird_verborgen_und_kommt_zurueck(client, schrank, wie):
+    """Entscheidung Katha: Wird das Teil privat oder endet die Freundschaft, ist es im Outfit verborgen,
+    der Verweis bleibt. Ist es wieder sichtbar, ist es wieder da."""
+    a, b, _ = schrank["eigene"]
+    x = schrank["vom_freund"]["geteilt"]
+    outfit_id = anlegen(client, [a, x, b]).json()["id"]
+    if wie == "privat":
+        schrank["teile"][x]["privat"] = True
+    else:
+        schrank["freunde"].clear()
+    daten = client.get(f"/api/outfits/{outfit_id}").json()
+    assert [t["kleidungsstueck_id"] for t in daten["teile"]] == [a, b] and daten["verborgen"] == 1
+    assert client.get("/api/outfits").json()[0]["verborgen"] == 1
+    assert x in [t["kleidungsstueck_id"] for t in client.speicher[outfit_id]["teile"]]  # Verweis bleibt
+    # wieder sichtbar
+    schrank["teile"][x]["privat"] = False
+    schrank["freunde"].add(FREUND)
+    daten = client.get(f"/api/outfits/{outfit_id}").json()
+    assert [t["kleidungsstueck_id"] for t in daten["teile"]] == [a, x, b] and daten["verborgen"] == 0
+
+
+def test_bearbeiten_behaelt_verborgene_teile(client, schrank):
+    """Der Browser kennt verborgene Teile nicht. Speichert man das Outfit, bleiben sie trotzdem
+    (hinten) erhalten; ein Teil, das es gar nicht mehr gibt, fällt dabei weg."""
+    a, b, c = schrank["eigene"]
+    x, y = schrank["vom_freund"]["geteilt"], schrank["vom_freund"]["zweites"]
+    outfit_id = anlegen(client, [x, a, y]).json()["id"]
+    schrank["teile"][x]["privat"] = True   # verborgen
+    del schrank["teile"][y]                 # vom Freund gelöscht
+    antwort = client.put(f"/api/outfits/{outfit_id}", json={"name": "Neu", "teile": [a, b]})
+    assert antwort.status_code == 200
+    assert [t["kleidungsstueck_id"] for t in client.speicher[outfit_id]["teile"]] == [a, b, x]
+    assert antwort.json()["verborgen"] == 1
+    # Sichtbare Teile eines Freundes lassen sich ganz normal herausnehmen
+    schrank["teile"][x]["privat"] = False
+    client.put(f"/api/outfits/{outfit_id}", json={"name": "Neu", "teile": [a, c]})
+    assert [t["kleidungsstueck_id"] for t in client.speicher[outfit_id]["teile"]] == [a, c]
+
+
+@pytest.mark.anyio
+async def test_geloeschtes_teil_verschwindet_aus_allen_outfits(monkeypatch):
+    """Löscht der Besitzer ein Teil, verschwindet es aus allen Outfits, auch aus denen seiner
+    Freunde: Die Abfragen dürfen deshalb nicht auf den Besitzer beschränkt sein."""
+    abfragen = []
+
+    class Sammlung:
+        async def delete_many(self, filter):
+            abfragen.append(filter)
+
+        async def update_many(self, filter, aenderung):
+            abfragen.append(filter)
+
+    monkeypatch.setattr(repository, "_collection", lambda: Sammlung())
+    teil = str(ObjectId())
+    await repository.teil_entfernen(teil)
+    assert len(abfragen) == 2
+    for f in abfragen:
+        assert "nutzer_id" not in f and f["teile.kleidungsstueck_id"] == ObjectId(teil)

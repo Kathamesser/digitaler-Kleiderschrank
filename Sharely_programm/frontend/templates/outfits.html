@@ -2,7 +2,8 @@
 <!-- Mockups „Desktop · Outfits“, „Outfit – Detailansicht (Overlay)“ und „Outfits filtern (Overlay)“.
      Seit 01.12.2026 live am Backend: GET /api/outfits (Outfits) und GET /api/kleidung (Fotos und Namen der Teile),
      Herz über PATCH /api/outfits/{id}/favorit, Löschen über DELETE /api/outfits/{id},
-     „Bearbeiten“ führt zu outfit-erstellen.html?id=… (PUT /api/outfits/{id}). -->
+     „Bearbeiten“ führt zu outfit-erstellen.html?id=… (PUT /api/outfits/{id}).
+     Seit 22.12.2026 auch Teile von Freunden: Foto, Name und Besitzer kommen mit dem Outfit (teile[].teil/.freund). -->
 <html lang="de">
 <head>
   <meta charset="utf-8">
@@ -366,14 +367,21 @@
     schalter.className = "schalter";
     schalter.innerHTML = `<input type="checkbox" disabled aria-label="Privat" ${o.privat ? "checked" : ""}><span class="bahn"></span>`;
     zeile(dl, "Privat", [schalter, o.privat ? "Nur für dich sichtbar" : "Für Freunde sichtbar"], "schloss");
+    // Teile von Freunden, die gerade privat sind oder deren Besitzer kein Freund mehr ist, bleiben im Outfit
+    if (o.verborgen) zeile(dl, "Verborgen", [o.verborgen === 1
+      ? "1 Teil eines Freundes ist gerade nicht sichtbar"
+      : `${o.verborgen} Teile von Freunden sind gerade nicht sichtbar`]);
 
     // Jedes Teil führt zu seiner Detailansicht im Kleiderschrank
     document.getElementById("d-teile").replaceChildren(...liste.map((k) => {
       const li = document.createElement("li");
       li.innerHTML = `<a><span class="mini-kachel ${tonVon(k.id)}">${SYMBOL.buegel}</span><span><strong></strong><small></small></span><span class="rechts">${SYMBOL.weiter}</span></a>`;
-      li.querySelector("a").href = `kleidungsstueck.html?id=${encodeURIComponent(k.id)}`;
+      // Teil eines Freundes (22.12.2026): führt in seinen Kleiderschrank, mit „von …“ dahinter
+      li.querySelector("a").href = k.freund
+        ? `freund-schrank.html?freund=${encodeURIComponent(k.freund.id)}`
+        : `kleidungsstueck.html?id=${encodeURIComponent(k.id)}`;
       li.querySelector("strong").textContent = titelVon(k);
-      li.querySelector("small").textContent = KLEIDUNGSARTEN[k.kleidungsart] || "";
+      li.querySelector("small").textContent = [KLEIDUNGSARTEN[k.kleidungsart], k.freund && `von ${k.freund.nutzername}`].filter(Boolean).join(" · ");
       return li;
     }));
     detail.showModal();
@@ -407,6 +415,8 @@
   Promise.all([holeJson("/outfits"), holeJson("/kleidung")])
     .then(([geladeneOutfits, kleidung]) => {
       for (const k of kleidung) schrank.set(k.id, k);
+      // Teile von Freunden bringen die Outfits selbst mit (Bild über die Freundes-Adresse, Besitzer)
+      for (const o of geladeneOutfits) for (const t of o.teile) if (t.teil) schrank.set(t.kleidungsstueck_id, { ...t.teil, freund: t.freund });
       outfits = geladeneOutfits;
       teileFilterFuellen();
       zeichne();

@@ -98,20 +98,20 @@ async def loeschen(outfit_id: str, nutzer_id: str) -> bool:
     return ergebnis.deleted_count == 1
 
 
-async def teil_entfernen(kleidungsstueck_id: str, nutzer_id: str) -> None:
-    """Ein gelöschtes Kleidungsstück aus allen Outfits des Nutzers nehmen.
+async def teil_entfernen(kleidungsstueck_id: str) -> None:
+    """Ein gelöschtes Kleidungsstück aus allen Outfits nehmen, auch aus denen von Freunden
+    (seit 22.12.2026 dürfen Outfits Teile von Freunden enthalten). Bewusst ohne nutzer_id:
+    kleidung/service.py ruft das erst auf, nachdem der Besitzer sein Teil gelöscht hat.
 
     Reihenfolge ist wichtig: Die Prüfregel verlangt mindestens ein Teil pro Outfit. Deshalb
     zuerst die Outfits löschen, die nur noch aus diesem Teil bestehen, dann das Teil aus den
     übrigen herausnehmen ($pull = „aus der Liste entfernen“)."""
     teil = ObjectId(kleidungsstueck_id)
-    nutzer = ObjectId(nutzer_id)
     await _collection().delete_many({
-        "nutzer_id": nutzer,
         "teile": {"$size": 1},
         "teile.kleidungsstueck_id": teil,
     })
     await _collection().update_many(
-        {"nutzer_id": nutzer, "teile.kleidungsstueck_id": teil},
+        {"teile.kleidungsstueck_id": teil},
         {"$pull": {"teile": {"kleidungsstueck_id": teil}}},
     )

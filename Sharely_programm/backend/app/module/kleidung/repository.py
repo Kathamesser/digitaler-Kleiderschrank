@@ -58,6 +58,15 @@ async def finden(kleidungsstueck_id: str, nutzer_id: str) -> dict | None:
     return _als_dict(dokument) if dokument else None
 
 
+async def nach_ids(ids: list[str]) -> list[dict]:
+    """Kleidungsstücke über ihre IDs, egal wem sie gehören (für Outfits mit Teilen von Freunden).
+    Wer was sehen darf, entscheidet outfits/service.py; ungültige IDs werden übergangen."""
+    oids = [ObjectId(i) for i in ids if ObjectId.is_valid(i)]
+    if not oids:
+        return []
+    return [_als_dict(d) async for d in _collection().find({"_id": {"$in": oids}})]
+
+
 async def aendern(kleidungsstueck_id: str, nutzer_id: str, daten: dict) -> dict | None:
     """Die übergebenen Felder eines Kleidungsstücks des Nutzers überschreiben (andere
     bleiben, wie sie sind); das geänderte Kleidungsstück zurück, oder None, wenn es
