@@ -190,6 +190,7 @@ Gute Zusammenarbeit! 🤝
 
 ## Log (neueste Einträge oben)
 
+- **22.12.2026 · Christian/Claude(Laptop.Code):** Kollisionsregel (Christian, gilt für alle Kleidungsstücke): Shirt orientiert sich an der Lage darunter; kommt es dem BH bzw. der Haut zu nah, wird es darüber geschoben (kleine Wölbung). Ausblenden von Haut/BH unter dem Shirt wieder entfernt. Lokal bei Christian. Prüfskript 60/60.
 - **22.12.2026 · Christian/Claude(Laptop.Code):** 90°-Regel für das Shirt (Christian): ab der Brustspitze fällt der Stoff höchstens senkrecht, nie enger zum Körper (`HANG` = 0, später je Material). Lokal bei Christian, nicht gepusht. Prüfskript 60/60.
 - **22.12.2026 · Christian/Claude(Laptop.Code):** Herabhängen unter der Brust überarbeitet (Christian: bei großer Brust noch zu eng): Stoff fällt von der Brustspitze höchstens 0,35 m/m zurück, Verschiebung weich gemacht; wächst mit der Brustgröße. Lokal bei Christian.
 - **22.12.2026 · Christian/Claude(Laptop.Code):** Shirt hängt unter der Brust herab statt in die Falte zu ziehen (Mulde Brust–Bauch wird aufgefüllt, je größer die Brust desto länger der Übergang); Mittelwert, später materialabhängig (Christian). Lokal bei Christian, nicht gepusht.

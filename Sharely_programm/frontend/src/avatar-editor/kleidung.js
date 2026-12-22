@@ -88,11 +88,6 @@ vec4 bildAuf(sampler2D bild, vec4 rahmen, float x) {
   return vec4(pow(t.rgb, vec3(2.2)), t.a); // Bild ist sRGB, gerechnet wird linear
 }
 
-// Bereich, in dem das Shirt unter der Brust herabhängen kann (vorne, Rumpf, Brust bis knapp über dem Saum)
-bool kHaengt() {
-  return kTeil < 0.5 && kPos.z > 0.0 && kPos.y < kBrustY + 0.03 && kPos.y > kTaille - 0.05;
-}
-
 float kleidung(out vec3 farbe, bool mitShirt) {
   vec3 p = kPos;
   bool rumpf = kTeil < 0.5;                       // Rumpf, Hals und Beine
@@ -306,11 +301,8 @@ export class Kleidung {
         ${istShirt ? "kPos = kOrt; kNorm = kOrtNormale;" : "kPos = position; kNorm = normal;"}
         ${art === "huelle" ? `transformed += normalize(objectNormal) * (${ABSTAND.toFixed(4)} + kAn[1] * polster);` : ""}`);
     const regel = {
-      // Wo das Shirt unter der Brust herabhängt (vorne zwischen Brust und Saum), werden Haut und untere Lagen
-      // darunter nicht gezeichnet, sonst könnte z. B. die Seite des BH durch den Stoff stechen. Sonst bleiben sie,
-      // damit man an Ärmel, Saum und Ausschnitt nicht ins Leere schaut.
-      haut: "if (kleidung(kFarbe, false) > 0.5 || (kHaengt() && kleidung(kFarbe, true) > 2.5)) discard;",
-      huelle: "if (kleidung(kFarbe, false) < 0.5 || (kHaengt() && kleidung(kFarbe, true) > 2.5)) discard; diffuseColor.rgb = kFarbe;",
+      haut: "if (kleidung(kFarbe, false) > 0.5) discard;",
+      huelle: "if (kleidung(kFarbe, false) < 0.5) discard; diffuseColor.rgb = kFarbe;",
       shirt: "if (kleidung(kFarbe, true) < 2.5) discard; diffuseColor.rgb = kFarbe;",
     }[art];
     shader.fragmentShader = shader.fragmentShader
@@ -557,6 +549,46 @@ export class Kleidung {
       }
       // d) nur nach vorne schieben
       for (const i of zone) q[3 * i + 2] += imRand[i] ? 0 : schub[i];
+      // e) BH vor Shirt (Christian, 22.12.2026): Der BH liegt über der Haut, das Shirt über dem BH. Kommt ein
+      //    Punkt des Shirts der Oberfläche darunter (BH, sonst Haut) zu nah oder liegt er dahinter, wird er
+      //    darüber geschoben, im Zweifel mit einer kleinen Wölbung. Gesucht wird in einem Raster aus 2-cm-Würfeln.
+      {
+        const ZELLE = 0.035, LUFT = 0.006;
+        const zelle = (x, y, z) => `${Math.floor(x / ZELLE)},${Math.floor(y / ZELLE)},${Math.floor(z / ZELLE)}`;
+        const raster = new Map();
+        for (let j = 0; j < n; j++) {
+          if (teil[j] !== TEIL.rumpf || vertreter[j] !== j) continue;
+          const yb = basis[3 * j + 1];
+          if (yb > brust.y + 0.12 || yb < taille - 0.17) continue;
+          const k = 3 * j, d = this.unterlage(j, basis, teil);
+          const b = [p[k] + nrm[k] * d, p[k + 1] + nrm[k + 1] * d, p[k + 2] + nrm[k + 2] * d];
+          const key = zelle(...b);
+          if (!raster.has(key)) raster.set(key, []);
+          raster.get(key).push(j, b);
+        }
+        for (let i = 0; i < n; i++) {
+          if (!dabei[i] || vertreter[i] !== i || teil[i] !== TEIL.rumpf) continue;
+          const yb = basis[3 * i + 1];
+          if (yb > brust.y + 0.1 || yb < taille - 0.15) continue;
+          const k = 3 * i;
+          const cx = Math.floor(q[k] / ZELLE), cy = Math.floor(q[k + 1] / ZELLE), cz = Math.floor(q[k + 2] / ZELLE);
+          for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) {
+            const liste = raster.get(`${cx + dx},${cy + dy},${cz + dz}`);
+            if (!liste) continue;
+            for (let m = 0; m < liste.length; m += 2) {
+              const j = 3 * liste[m], b = liste[m + 1];
+              const ex = q[k] - b[0], ey = q[k + 1] - b[1], ez = q[k + 2] - b[2];
+              const hoehe = ex * nrm[j] + ey * nrm[j + 1] + ez * nrm[j + 2];           // über dem BH-Punkt
+              const quer = Math.hypot(ex - hoehe * nrm[j], ey - hoehe * nrm[j + 1], ez - hoehe * nrm[j + 2]);
+              // auch etwas entfernte Hautpunkte zählen, weil ein gedehntes Dreieck sonst zwischen seinen Ecken durchsticht
+              if (quer < 0.035 && hoehe < LUFT && hoehe > -0.04) {
+                const t = (LUFT - hoehe) * (1 - quer / 0.035);
+                q[k] += nrm[j] * t; q[k + 1] += nrm[j + 1] * t; q[k + 2] += nrm[j + 2] * t;
+              }
+            }
+          }
+        }
+      }
     }
     // 4. Schutzregel für enge Mulden: Liegt der Mittelpunkt der Nachbarn weiter außen, rückt der Punkt entlang
     //    seiner Oberflächenrichtung nach außen (nie seitlich, damit Saum und Aufdruck nicht verrutschen). Mit
