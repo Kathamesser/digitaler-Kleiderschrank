@@ -56,6 +56,11 @@ const POLSTER = 0.006, POLSTER_RAND = 0.01;
 // nicht mehr enger zum Körper als 90°, es fällt also höchstens senkrecht. HANG = wie viel Meter es je Meter nach
 // unten trotzdem zurück dürfte; 0 = genau diese Regel. Später je Material einstellbar (weicher Stoff etwas mehr).
 const HANG = 0;
+// BH-Form (Christian, 22.12.2026): Ein gepolsterter BH formt die Brust. Die Nippel verschwinden größtenteils im
+// Polster (Mulden um sie herum werden aufgefüllt), und die Brüste werden etwas zur Mitte geschoben, um
+// zusammen × wie weit die Brust vorsteht (höchstens 1,5 cm, an der Spitze am meisten, zum Brustkorb und Körbchenrand hin auslaufend). Das Shirt richtet sich
+// dort nach dieser BH-Form, nicht nach der Haut.
+const BH_FORM = { auffuellen: 40, zusammen: 0.2, maxZusammen: 0.015, auslaufen: 12 };
 
 // Körperteile je Eckpunkt (Attribut „teil“), damit z. B. Ärmel und Rumpf getrennt geschnitten werden können
 const TEIL = { rumpf: 0, arm: 1, hand: 2, kopf: 3, fuss: 4 };
@@ -207,6 +212,10 @@ export class Kleidung {
     g.setAttribute("teil", new THREE.BufferAttribute(koerperteile(g, marke), 1));
     // Polster der BH-Körbchen je Eckpunkt (Meter über die 4 mm hinaus), berechnet sobald die Maske geladen ist
     g.setAttribute("polster", new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1));
+    // zusätzliche Verschiebung der BH-Körbchen (Form, siehe BH_FORM), je Figur neu berechnet
+    g.setAttribute("bhVersatz", new THREE.BufferAttribute(new Float32Array(3 * g.attributes.position.count), 3));
+    // Licht-Richtung der geformten Körbchen (0 = Richtung des Körpers verwenden)
+    g.setAttribute("bhNormale", new THREE.BufferAttribute(new Float32Array(3 * g.attributes.position.count), 3));
 
     const laden = (name, fertig) => {
       const t = new THREE.TextureLoader().load(BILD(name), fertig);
@@ -295,11 +304,13 @@ export class Kleidung {
     Object.assign(shader.uniforms, this.werte);
     const istShirt = art === "shirt";
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", `#include <common>\n${VERT_KOPF}${istShirt ? "attribute vec3 kOrt, kOrtNormale;" : "attribute float polster;\nuniform float kAn[5];"}`)
+      .replace("#include <common>", `#include <common>\n${VERT_KOPF}${istShirt ? "attribute vec3 kOrt, kOrtNormale;" : "attribute float polster;\nattribute vec3 bhVersatz, bhNormale;\nuniform float kAn[5];"}`)
+      .replace("#include <beginnormal_vertex>", `#include <beginnormal_vertex>
+        ${art === "huelle" ? "if (kAn[1] > 0.5 && dot(bhNormale, bhNormale) > 0.5) objectNormal = bhNormale;" : ""}`)
       .replace("#include <morphtarget_vertex>", `#include <morphtarget_vertex>
         kTeil = teil;
         ${istShirt ? "kPos = kOrt; kNorm = kOrtNormale;" : "kPos = position; kNorm = normal;"}
-        ${art === "huelle" ? `transformed += normalize(objectNormal) * (${ABSTAND.toFixed(4)} + kAn[1] * polster);` : ""}`);
+        ${art === "huelle" ? `transformed += normalize(normal) * (${ABSTAND.toFixed(4)} + kAn[1] * polster) + kAn[1] * bhVersatz;` : ""}`);
     const regel = {
       haut: "if (kleidung(kFarbe, false) > 0.5) discard;",
       huelle: "if (kleidung(kFarbe, false) < 0.5) discard; diffuseColor.rgb = kFarbe;",
@@ -427,6 +438,107 @@ export class Kleidung {
   }
 
   /**
+   * BH-Form für die aktuelle Figur (siehe BH_FORM). p = verformte Figur, nrm = Oberflächenrichtungen (je Vertreter).
+   * Schreibt das Attribut bhVersatz (für den Shader, bezogen auf dessen Fläche) und gibt die Verschiebung
+   * gegenüber Haut + Lagenkette zurück (für das Shirt). Nur Körbchen bewegen sich; Band, Mittelsteg und Träger
+   * bleiben, die Verschiebung läuft zum Körbchenrand hin auf 0 aus, damit der BH nirgends abreißt.
+   */
+  bhFormRechnen(p, nrm) {
+    const g = this.koerper.geometry, n = g.attributes.position.count;
+    const { start, nachbar, vertreter } = this.shirtNetz;
+    const polster = g.attributes.polster.array, basisN = g.attributes.normal.array;
+    const korb = [];
+    for (let i = 0; i < n; i++) if (vertreter[i] === i && polster[i] > 0) korb.push(i);
+    const imKorb = new Uint8Array(n);
+    for (const i of korb) imKorb[i] = 1;
+    // Fläche des Körbchens (Haut + 4 mm + Polster)
+    const a = new Float32Array(3 * n);
+    for (const i of korb) {
+      const k = 3 * i, d = ABSTAND + polster[i];
+      a[k] = p[k] + nrm[k] * d; a[k + 1] = p[k + 1] + nrm[k + 1] * d; a[k + 2] = p[k + 2] + nrm[k + 2] * d;
+    }
+    // a) Nippel auspolstern: Das Körbchen wird zu einer glatten Kuppel. Glätten in Paaren aus einem Schritt zur
+    //    Mitte der Nachbarn und einem etwas größeren zurück (Taubin), so verschwinden kleine Buckel wie der
+    //    Nippel, die Brust als Ganzes schrumpft aber nicht. Zum Körbchenrand hin wirkt es immer schwächer.
+    const b = new Float32Array(3 * n);
+    for (let s = 0; s < 2 * BH_FORM.auffuellen; s++) {
+      const f = s % 2 ? -0.53 : 0.5;
+      for (const i of korb) {
+        let mx = 0, my = 0, mz = 0, m = 0;
+        for (let k = start[i]; k < start[i + 1]; k++) {
+          const j = nachbar[k];
+          if (!imKorb[j]) continue;
+          mx += a[3 * j]; my += a[3 * j + 1]; mz += a[3 * j + 2]; m++;
+        }
+        const k = 3 * i, w = m ? f * (polster[i] / POLSTER) : 0;
+        b[k] = a[k] + w * (mx / (m || 1) - a[k]); b[k + 1] = a[k + 1] + w * (my / (m || 1) - a[k + 1]); b[k + 2] = a[k + 2] + w * (mz / (m || 1) - a[k + 2]);
+      }
+      for (const i of korb) { const k = 3 * i; a[k] = b[k]; a[k + 1] = b[k + 1]; a[k + 2] = b[k + 2]; }
+    }
+    // b) zusammenschieben: Gewicht 1 innen, über einige Nachbarschritte zum Rand auf 0 auslaufend
+    let gew = new Float32Array(n);
+    for (const i of korb) gew[i] = polster[i] >= POLSTER * 0.999 ? 1 : 0;
+    for (let s = 0; s < BH_FORM.auslaufen; s++) {
+      const neu = Float32Array.from(gew);
+      for (const i of korb) {
+        let summe = gew[i], m = 1;
+        for (let k = start[i]; k < start[i + 1]; k++) { summe += imKorb[nachbar[k]] ? gew[nachbar[k]] : 0; m++; }
+        neu[i] = summe / m;
+      }
+      gew = neu;
+    }
+    // wie weit die Brust vorsteht: je Seite Spitze (größtes z) gegen den Körbchenrand (kleinstes z)
+    const seite = [{ vor: -1e9, rand: 1e9 }, { vor: -1e9, rand: 1e9 }];
+    for (const i of korb) {
+      const s = seite[p[3 * i] > 0 ? 1 : 0], z = a[3 * i + 2];
+      s.vor = Math.max(s.vor, z); s.rand = Math.min(s.rand, z);
+    }
+    for (const i of korb) {
+      const k = 3 * i, s = seite[p[k] > 0 ? 1 : 0];
+      // wie eine Drehung zur Mitte: die Spitze wandert am weitesten, am Brustkorb bleibt alles, wo es ist
+      const hoch = s.vor > s.rand ? Math.max(0, (a[k + 2] - s.rand) / (s.vor - s.rand)) : 0;
+      const weg = Math.min(BH_FORM.maxZusammen, BH_FORM.zusammen * Math.max(0, s.vor - s.rand)) * gew[i] * hoch;
+      a[k] -= Math.sign(p[k]) * weg;
+    }
+    // Ergebnis: für das Shirt gegenüber Haut + Lagenkette, für den Shader gegenüber seiner eigenen Fläche
+    const extra = new Float32Array(3 * n);
+    const versatz = g.attributes.bhVersatz.array;
+    versatz.fill(0);
+    for (const i of korb) {
+      const k = 3 * i, d = ABSTAND + polster[i];
+      for (let c = 0; c < 3; c++) extra[k + c] = a[k + c] - (p[k + c] + nrm[k + c] * d);
+    }
+    for (let i = 0; i < n; i++) {
+      const v = 3 * vertreter[i], k = 3 * i;
+      if (!imKorb[vertreter[i]]) continue;
+      const d = ABSTAND + polster[i];
+      for (let c = 0; c < 3; c++) versatz[k + c] = a[v + c] - (p[k + c] + basisN[k + c] * d);
+    }
+    g.attributes.bhVersatz.needsUpdate = true;
+    // Licht-Richtung der neuen Form, sonst schimmerte der Nippel über die Schattierung weiter durch
+    const fn = new Float32Array(3 * n), idx = g.index.array;
+    for (let t = 0; t < idx.length; t += 3) {
+      const [i0, i1, i2] = [vertreter[idx[t]], vertreter[idx[t + 1]], vertreter[idx[t + 2]]];
+      if (!imKorb[i0] || !imKorb[i1] || !imKorb[i2]) continue;
+      const A = 3 * i0, B = 3 * i1, C = 3 * i2;
+      const ux = a[B] - a[A], uy = a[B + 1] - a[A + 1], uz = a[B + 2] - a[A + 2];
+      const vx = a[C] - a[A], vy = a[C + 1] - a[A + 1], vz = a[C + 2] - a[A + 2];
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      for (const e of [A, B, C]) { fn[e] += nx; fn[e + 1] += ny; fn[e + 2] += nz; }
+    }
+    const bn = g.attributes.bhNormale.array;
+    bn.fill(0);
+    for (let i = 0; i < n; i++) {
+      const v = 3 * vertreter[i];
+      if (!imKorb[vertreter[i]]) continue;
+      const l = Math.hypot(fn[v], fn[v + 1], fn[v + 2]);
+      if (l > 0) { bn[3 * i] = fn[v] / l; bn[3 * i + 1] = fn[v + 1] / l; bn[3 * i + 2] = fn[v + 2] / l; }
+    }
+    g.attributes.bhNormale.needsUpdate = true;
+    return extra;
+  }
+
+  /**
    * Shirt-Hülle an die aktuelle Figur anpassen. Nach jeder Änderung der Morph-Werte aufrufen. Gerechnet wird
    * höchstens einmal je Bild (beim Ziehen eines Reglers kommen viele Änderungen kurz hintereinander) und nur,
    * wenn das Shirt angezogen ist.
@@ -436,11 +548,12 @@ export class Kleidung {
     this.geplant = true;
     requestAnimationFrame(() => {
       this.geplant = false;
-      if (this.werte.kAn.value[4] > 0.5) this.formRechnen();
+      const an = this.werte.kAn.value;
+      if (an[1] > 0.5 || an[4] > 0.5) this.formRechnen();
     });
   }
 
-  /** Die eigentliche Rechnung (ca. 10–40 ms), sofort. */
+  /** Die eigentliche Rechnung (ca. 10–40 ms), sofort: erst die BH-Form (wenn angezogen), dann das Shirt. */
   formRechnen() {
     const g = this.koerper.geometry;
     const n = g.attributes.position.count;
@@ -464,12 +577,20 @@ export class Kleidung {
       const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
       for (const e of [a, b, c]) { const v = 3 * vertreter[e / 3]; nrm[v] += nx; nrm[v + 1] += ny; nrm[v + 2] += nz; }
     }
+    for (let i = 0; i < n; i++) {
+      if (vertreter[i] !== i) continue;
+      const k = 3 * i, l = Math.hypot(nrm[k], nrm[k + 1], nrm[k + 2]) || 1;
+      nrm[k] /= l; nrm[k + 1] /= l; nrm[k + 2] /= l;
+    }
+    const teil = g.attributes.teil.array;
+    const basis = g.attributes.position.array;
+    this.bhExtra = this.werte.kAn.value[1] > 0.5 && this.bhDa ? this.bhFormRechnen(p, nrm) : null;
+    const extra = this.bhExtra;
+    if (this.werte.kAn.value[4] < 0.5) return;
     // 3. Abstand: Boden ist die äußerste Lage darunter (Lagenkette oben), darauf Rumpf 1 cm, Ärmel 0,5 cm;
     //    je mehr die Fläche nach oben zeigt (Schultern), desto näher liegt der Stoff, bis 0,5 cm.
     //    Der Boden wird über die Nachbarn weich gemacht, damit BH- und Bundkanten als sanfte Kontur
     //    durchscheinen statt als Stufe.
-    const teil = g.attributes.teil.array;
-    const basis = g.attributes.position.array;
     let boden = new Float32Array(n);
     for (let i = 0; i < n; i++) if (dabei[i] && vertreter[i] === i) boden[i] = this.unterlage(i, basis, teil);
     for (let i = 0; i < n; i++) if (vertreter[i] !== i) boden[vertreter[i]] = Math.max(boden[vertreter[i]], this.unterlage(i, basis, teil));
@@ -486,12 +607,12 @@ export class Kleidung {
     const q = this.shirtGeo.attributes.position.array;
     for (let i = 0; i < n; i++) {
       const k = 3 * i, v = 3 * vertreter[i];
-      const l = Math.hypot(nrm[v], nrm[v + 1], nrm[v + 2]) || 1;
-      const nx = nrm[v] / l, ny = nrm[v + 1] / l, nz = nrm[v + 2] / l;
+      const nx = nrm[v], ny = nrm[v + 1], nz = nrm[v + 2];
       let d = ABSTAND;
       if (dabei[i]) d = boden[vertreter[i]] + (teil[i] === TEIL.arm ? SHIRT.aermel : SHIRT.rumpf - (SHIRT.rumpf - SHIRT.aermel) * Math.max(0, ny));
       q[k] = p[k] + nx * d; q[k + 1] = p[k + 1] + ny * d; q[k + 2] = p[k + 2] + nz * d;
-      if (vertreter[i] === i) { nrm[k] = nx; nrm[k + 1] = ny; nrm[k + 2] = nz; }
+      // über dem BH folgt das Shirt dessen Form (ausgepolstert, zusammengeschoben), nicht der Haut
+      if (extra && dabei[i]) { q[k] += extra[v]; q[k + 1] += extra[v + 1]; q[k + 2] += extra[v + 2]; }
     }
     // 3b. Unter der Brust herabhängen (Christian, 22.12.2026): Vorne fällt der Stoff von der Brust nach unten nur
     //     langsam zurück, höchstens HANG Meter nach hinten je Meter nach unten, statt in die Unterbrustfalte zu
@@ -562,6 +683,7 @@ export class Kleidung {
           if (yb > brust.y + 0.12 || yb < taille - 0.17) continue;
           const k = 3 * j, d = this.unterlage(j, basis, teil);
           const b = [p[k] + nrm[k] * d, p[k + 1] + nrm[k + 1] * d, p[k + 2] + nrm[k + 2] * d];
+          if (extra && d > 0) { b[0] += extra[k]; b[1] += extra[k + 1]; b[2] += extra[k + 2]; }
           const key = zelle(...b);
           if (!raster.has(key)) raster.set(key, []);
           raster.get(key).push(j, b);
