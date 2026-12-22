@@ -52,10 +52,10 @@ const SHIRT = { rumpf: 0.01, aermel: 0.005, schritte: 16 };
 //   Hüfte:   Haut →4 mm→ Unterhose = Hose (gleiche Höhe, kein Unterhosenrand)
 // POLSTER = was das Körbchen in der Mitte über die 4 mm hinaus aufträgt; RAND = Breite, auf der es ausläuft.
 const POLSTER = 0.006, POLSTER_RAND = 0.01;
-// Unter der Brust: so viel Meter fällt der Stoff vorne höchstens zurück je Meter nach unten. Das hängt vom Stoff ab
-// (Christian, 22.12.2026): steif (z. B. Denim) kleiner, weich und anschmiegsam (Jersey, Seide) größer. Für die
-// Grundkleidung gilt ein Mittelwert; später je Material einstellbar.
-const HANG = 0.35;
+// Unter der Brust (Regel Christian, 22.12.2026): Mit y als Senkrechte nach unten geht das Shirt ab der Brustspitze
+// nicht mehr enger zum Körper als 90°, es fällt also höchstens senkrecht. HANG = wie viel Meter es je Meter nach
+// unten trotzdem zurück dürfte; 0 = genau diese Regel. Später je Material einstellbar (weicher Stoff etwas mehr).
+const HANG = 0;
 
 // Körperteile je Eckpunkt (Attribut „teil“), damit z. B. Ärmel und Rumpf getrennt geschnitten werden können
 const TEIL = { rumpf: 0, arm: 1, hand: 2, kopf: 3, fuss: 4 };
@@ -86,6 +86,11 @@ vec4 bildAuf(sampler2D bild, vec4 rahmen, float x) {
   if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return vec4(0.0);
   vec4 t = texture2D(bild, uv);
   return vec4(pow(t.rgb, vec3(2.2)), t.a); // Bild ist sRGB, gerechnet wird linear
+}
+
+// Bereich, in dem das Shirt unter der Brust herabhängen kann (vorne, Rumpf, Brust bis knapp über dem Saum)
+bool kHaengt() {
+  return kTeil < 0.5 && kPos.z > 0.0 && kPos.y < kBrustY + 0.03 && kPos.y > kTaille - 0.05;
 }
 
 float kleidung(out vec3 farbe, bool mitShirt) {
@@ -301,8 +306,11 @@ export class Kleidung {
         ${istShirt ? "kPos = kOrt; kNorm = kOrtNormale;" : "kPos = position; kNorm = normal;"}
         ${art === "huelle" ? `transformed += normalize(objectNormal) * (${ABSTAND.toFixed(4)} + kAn[1] * polster);` : ""}`);
     const regel = {
-      haut: "if (kleidung(kFarbe, false) > 0.5) discard;",
-      huelle: "if (kleidung(kFarbe, false) < 0.5) discard; diffuseColor.rgb = kFarbe;",
+      // Wo das Shirt unter der Brust herabhängt (vorne zwischen Brust und Saum), werden Haut und untere Lagen
+      // darunter nicht gezeichnet, sonst könnte z. B. die Seite des BH durch den Stoff stechen. Sonst bleiben sie,
+      // damit man an Ärmel, Saum und Ausschnitt nicht ins Leere schaut.
+      haut: "if (kleidung(kFarbe, false) > 0.5 || (kHaengt() && kleidung(kFarbe, true) > 2.5)) discard;",
+      huelle: "if (kleidung(kFarbe, false) < 0.5 || (kHaengt() && kleidung(kFarbe, true) > 2.5)) discard; diffuseColor.rgb = kFarbe;",
       shirt: "if (kleidung(kFarbe, true) < 2.5) discard; diffuseColor.rgb = kFarbe;",
     }[art];
     shader.fragmentShader = shader.fragmentShader
@@ -498,7 +506,7 @@ export class Kleidung {
     //     ziehen. Je weiter die Brust vorsteht, desto länger hängt der Stoff, ganz von selbst.
     //     a) je senkrechtem Streifen (1 cm) den Punkt suchen, von dem der Stoff herabhängt (größtes z − HANG·y),
     //     b) daraus je Punkt ausrechnen, wie weit er nach vorne muss,
-    //     c) diese Verschiebung über die Nachbarn weich machen (sonst reißt es an den Seiten der Brust auf),
+    //     c) quer zu den Seiten hin abfallen lassen und leicht weich machen (sonst reißt es an der Brustseite auf),
     //     d) den Stoff nur nach vorne schieben.
     {
       const { brust, taille } = this.marke;
@@ -506,25 +514,37 @@ export class Kleidung {
       for (let i = 0; i < n; i++) {
         if (!dabei[i] || vertreter[i] !== i || teil[i] !== TEIL.rumpf || start[i] === start[i + 1]) continue;
         const yb = basis[3 * i + 1];
-        if (yb < brust.y + 0.03 && yb > taille - 0.1 && basis[3 * i + 2] > 0) zone.push(i);
+        if (yb < brust.y + 0.03 && yb > taille - 0.15 && basis[3 * i + 2] > 0) zone.push(i);
       }
-      const streifen = new Map();
+      // a) je Streifen der vorderste Punkt (bei HANG = 0 die Brustspitze dieses Streifens) und seine Höhe
+      const roh = new Map();
       const nr = (k) => Math.round(q[k] / 0.01);
       for (const i of zone) {
-        const k = 3 * i, wert = q[k + 2] - HANG * q[k + 1], alt = streifen.get(nr(k));
-        if (!alt || wert > alt.m) streifen.set(nr(k), { m: wert, y: q[k + 1] });
+        const k = 3 * i, wert = q[k + 2] - HANG * q[k + 1], alt = roh.get(nr(k));
+        if (!alt || wert > alt.m) roh.set(nr(k), { m: wert, y: q[k + 1] });
+      }
+      // b) quer weich machen: Der Vorhang fällt zur Seite hin höchstens 45° ab (1 cm je cm), so legt sich der Stoff
+      //    um die Seite der Brust herum, statt dort eine offene Kante zu bilden
+      const streifen = new Map();
+      for (const s of roh.keys()) {
+        let best = null;
+        for (const [t, v] of roh) {
+          const m = v.m - 0.01 * Math.abs(s - t);
+          if (!best || m > best.m) best = { m, y: v.y };
+        }
+        streifen.set(s, best);
       }
       let schub = new Float32Array(n);
       for (const i of zone) {
         const k = 3 * i, st = streifen.get(nr(k));
-        // an den Flanken (Haut zeigt zur Seite) läuft die Regel aus
+        // an den Flanken (Haut zeigt zur Seite) läuft die Regel aus, dort hängt nichts herab
         const vorne = Math.min(1, Math.max(0, (Math.max(nrm[k + 2], -nrm[k + 1]) - 0.2) / 0.4));
         if (st && q[k + 1] < st.y) schub[i] = Math.max(0, st.m + HANG * q[k + 1] - q[k + 2]) * vorne;
       }
-      // Saum und Seiten nicht bewegen: am Rand der Zone läuft die Verschiebung beim Weichmachen auf 0 aus
+      // c) leicht weich machen; unter dem Saum läuft die Verschiebung auf 0 aus
       const imRand = new Uint8Array(n), zoneDa = new Uint8Array(n);
       for (const i of zone) zoneDa[i] = 1;
-      for (const i of zone) if (basis[3 * i + 1] < taille - 0.08) imRand[i] = 1;
+      for (const i of zone) if (basis[3 * i + 1] < taille - 0.13) imRand[i] = 1;
       for (let s = 0; s < 6; s++) {
         const neu = Float32Array.from(schub);
         for (const i of zone) {
@@ -535,7 +555,8 @@ export class Kleidung {
         }
         schub = neu;
       }
-      for (const i of zone) q[3 * i + 2] += schub[i];
+      // d) nur nach vorne schieben
+      for (const i of zone) q[3 * i + 2] += imRand[i] ? 0 : schub[i];
     }
     // 4. Schutzregel für enge Mulden: Liegt der Mittelpunkt der Nachbarn weiter außen, rückt der Punkt entlang
     //    seiner Oberflächenrichtung nach außen (nie seitlich, damit Saum und Aufdruck nicht verrutschen). Mit
