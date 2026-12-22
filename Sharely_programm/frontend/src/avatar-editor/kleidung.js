@@ -37,13 +37,13 @@ const FARBEN = {
 // sichtbar ist, entscheidet die Lage im Shader.
 const ABSTAND = 0.004;
 
-// Lockerer Sitz des Shirts (Christian, 22.12.2026: „zu sehr körperbetont“). Das Shirt hat eine eigene Hülle,
-// die auf dem Prozessor aus der verformten Figur berechnet wird: erst ein Abstand zur Haut (Rumpf mehr,
-// Ärmel weniger, auf Schultern fast keiner, weil der Stoff dort aufliegt), dann werden Mulden aufgefüllt,
-// sodass sich der Stoff über Vertiefungen spannt (zwischen den Brüsten, unter der Brust, am Rücken), statt
-// hineinzufallen. Konvexe Stellen bleiben, wie sie sind. Ergebnis: eine geschlossene, glatte Fläche.
-// Unterhalb der Brust fällt der Stoff fast gerade nach unten (höchstens „fall“ Meter nach innen je Meter).
-const SHIRT = { rumpf: 0.012, aermel: 0.008, schritte: 60, fall: 0.25, winkel: 96 };
+// Sitz des Shirts (Christian, 22.12.2026). Das Shirt hat eine eigene Hülle, die auf dem Prozessor aus der
+// verformten Figur berechnet wird. Boden sind die Dreiecke der Haut darunter: Jeder Punkt liegt über seinem
+// Hautpunkt, entlang der Oberflächenrichtung, am Rumpf 1 cm, auf Schultern und Ärmeln 0,5 cm. So bleiben
+// Brust, Zwischenraum und Abfall unter der Brust sichtbar. Nur in engen Mulden (Achsel, Unterbrustfalte,
+// zwischen großen Brüsten) würden sich die Stoffflächen sonst durchdringen; dort wird der Stoff ein wenig
+// nach außen gespannt („im Zweifel lieber etwas weiter weg oder gestreckt“, Christian).
+const SHIRT = { rumpf: 0.01, aermel: 0.005, schritte: 16 };
 
 // Körperteile je Eckpunkt (Attribut „teil“), damit z. B. Ärmel und Rumpf getrennt geschnitten werden können
 const TEIL = { rumpf: 0, arm: 1, hand: 2, kopf: 3, fuss: 4 };
@@ -296,14 +296,6 @@ export class Kleidung {
         ${regel}`);
   }
 
-  /** Wie amArm im Shader: Punkt i (Standardfigur) liegt am Oberarm hinter dem Ärmelsaum (14 cm). */
-  amArm(basis, i) {
-    const { armPunkt: J, armRichtung: D } = this.marke;
-    const x = Math.abs(basis[3 * i]) - J.x, y = basis[3 * i + 1] - J.y, z = basis[3 * i + 2] - J.z;
-    const s = x * D.x + y * D.y + z * D.z;
-    return s > 0.14 && Math.hypot(x - s * D.x, y - s * D.y, z - s * D.z) < 0.085;
-  }
-
   /** Einmalig: Geometrie der Shirt-Hülle und Nachbarschaften der Punkte, die zum Shirt gehören können. */
   shirtVorbereiten(g, index) {
     const n = g.attributes.position.count;
@@ -384,7 +376,8 @@ export class Kleidung {
       const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
       for (const e of [a, b, c]) { const v = 3 * vertreter[e / 3]; nrm[v] += nx; nrm[v + 1] += ny; nrm[v + 2] += nz; }
     }
-    // 3. Abstand zur Haut: Rumpf mehr als Ärmel; wo die Fläche nach oben zeigt (Schultern), liegt der Stoff auf
+    // 3. Abstand zur Haut: Rumpf 1 cm, Ärmel 0,5 cm; je mehr die Fläche nach oben zeigt (Schultern), desto
+    //    näher liegt der Stoff, bis 0,5 cm
     const teil = g.attributes.teil.array;
     const q = this.shirtGeo.attributes.position.array;
     for (let i = 0; i < n; i++) {
@@ -392,13 +385,14 @@ export class Kleidung {
       const l = Math.hypot(nrm[v], nrm[v + 1], nrm[v + 2]) || 1;
       const nx = nrm[v] / l, ny = nrm[v + 1] / l, nz = nrm[v + 2] / l;
       let d = ABSTAND;
-      if (dabei[i]) d = (teil[i] === TEIL.arm ? SHIRT.aermel : SHIRT.rumpf) * (1 - 0.7 * Math.max(0, ny));
+      if (dabei[i]) d = teil[i] === TEIL.arm ? SHIRT.aermel : SHIRT.rumpf - (SHIRT.rumpf - SHIRT.aermel) * Math.max(0, ny);
       q[k] = p[k] + nx * d; q[k + 1] = p[k + 1] + ny * d; q[k + 2] = p[k + 2] + nz * d;
       if (vertreter[i] === i) { nrm[k] = nx; nrm[k + 1] = ny; nrm[k + 2] = nz; }
     }
-    // 4. Mulden auffüllen: Liegt der Mittelpunkt der Nachbarn weiter außen, rückt der Punkt entlang seiner
-    //    Oberflächenrichtung nach außen (nie seitlich, damit Saum und Aufdruck nicht verrutschen).
-    //    Nach außen gewölbte Stellen bleiben unverändert, die Fläche bleibt geschlossen.
+    // 4. Schutzregel für enge Mulden: Liegt der Mittelpunkt der Nachbarn weiter außen, rückt der Punkt entlang
+    //    seiner Oberflächenrichtung nach außen (nie seitlich, damit Saum und Aufdruck nicht verrutschen). Mit
+    //    wenigen Schritten wirkt das nur in engen Falten; breite Formen wie die Brust bleiben erhalten. Dabei
+    //    gleicht sich auch der Übergang Rumpf 1 cm → Ärmel 0,5 cm an der Achsel fließend aus.
     for (let s = 0; s < SHIRT.schritte; s++) {
       for (let i = 0; i < n; i++) {
         if (!dabei[i] || vertreter[i] !== i || start[i] === start[i + 1]) continue;
@@ -408,112 +402,6 @@ export class Kleidung {
         mx = mx / m - q[k]; my = my / m - q[k + 1]; mz = mz / m - q[k + 2];
         const raus = mx * nrm[k] + my * nrm[k + 1] + mz * nrm[k + 2];
         if (raus > 0) { q[k] += nrm[k] * raus; q[k + 1] += nrm[k + 1] * raus; q[k + 2] += nrm[k + 2] * raus; }
-      }
-    }
-    // 5. Unterhalb der Achseln: Querschnitte wie ein Maßband. Je Höhe (1 cm) wird die konvexe Hülle des
-    //    Körperquerschnitts gebildet: Der Stoff spannt sich über Mulden (zwischen den Brüsten, Wirbelsäule).
-    //    Nach unten darf die Hülle nur langsam enger werden: Der Stoff fällt von der Brust und den
-    //    Schulterblättern fast gerade herab, statt sich in die Taille zu legen. Zum Schluss leicht weichzeichnen.
-    const basis = g.attributes.position.array;
-    const armY = this.marke.armPunkt.y;
-    const gewicht = (yb) => Math.min(1, Math.max(0, (armY - 0.02 - yb) / 0.05)); // 1 = Querschnitt-Regel
-    const W = SHIRT.winkel, SCHICHT = 0.01;
-    const reihe = [];
-    let yMin = Infinity, yMax = -Infinity;
-    for (let i = 0; i < n; i++) {
-      if (!dabei[i] || vertreter[i] !== i || teil[i] !== TEIL.rumpf || gewicht(basis[3 * i + 1]) <= 0) continue;
-      if (this.amArm(basis, i)) continue; // Rumpf-Punkte am Oberarm würden den Querschnitt zur Seite ziehen
-      reihe.push(i);
-      yMin = Math.min(yMin, p[3 * i + 1]); yMax = Math.max(yMax, p[3 * i + 1]);
-    }
-    if (reihe.length) {
-      const H = Math.floor((yMax - yMin) / SCHICHT) + 1;
-      const schicht = (y) => Math.min(H - 1, Math.max(0, Math.floor((y - yMin) / SCHICHT)));
-      // Mitte je Schicht (x = 0, z = Mitte zwischen vorne und hinten), über alle Schichten geglättet
-      const zVorn = new Float32Array(H).fill(-Infinity), zHint = new Float32Array(H).fill(Infinity);
-      const punkte = Array.from({ length: H }, () => []);
-      // Jede Schicht sammelt die Punkte aus ±2,5 cm, sonst wären es zu wenige für einen runden Querschnitt
-      for (const i of reihe) {
-        const y = p[3 * i + 1];
-        for (let h = schicht(y - 0.025); h <= schicht(y + 0.025); h++) {
-          punkte[h].push(p[3 * i], p[3 * i + 2]);
-          zVorn[h] = Math.max(zVorn[h], p[3 * i + 2]); zHint[h] = Math.min(zHint[h], p[3 * i + 2]);
-        }
-      }
-      const zMitte = new Float32Array(H);
-      for (let h = 0; h < H; h++) zMitte[h] = isFinite(zVorn[h]) ? (zVorn[h] + zHint[h]) / 2 : NaN;
-      for (let h = 1; h < H; h++) if (isNaN(zMitte[h])) zMitte[h] = zMitte[h - 1];
-      for (let h = H - 2; h >= 0; h--) if (isNaN(zMitte[h])) zMitte[h] = zMitte[h + 1];
-      // Radius der Hülle je Schicht und Richtung
-      const R = new Float32Array(H * W);
-      for (let h = 0; h < H; h++) {
-        const hull = konvexeHuelle(punkte[h].length ? punkte[h] : punkte[Math.max(0, h - 1)], zMitte[h]);
-        for (let w = 0; w < W; w++) R[h * W + w] = strahlBisHuelle(hull, (2 * Math.PI * w) / W);
-      }
-      // nach unten nur langsam enger
-      for (let h = H - 2; h >= 0; h--) {
-        for (let w = 0; w < W; w++) R[h * W + w] = Math.max(R[h * W + w], R[(h + 1) * W + w] - SHIRT.fall * SCHICHT);
-      }
-      // weichzeichnen (rundum in der Richtung, begrenzt in der Höhe)
-      const tmp = new Float32Array(H * W);
-      for (let s = 0; s < 6; s++) {
-        for (let h = 0; h < H; h++) {
-          for (let w = 0; w < W; w++) {
-            let sum = 0, cnt = 0;
-            for (let dh = -1; dh <= 1; dh++) {
-              const hh = h + dh;
-              if (hh < 0 || hh >= H) continue;
-              for (let dw = -1; dw <= 1; dw++) { sum += R[hh * W + (w + dw + W) % W]; cnt++; }
-            }
-            tmp[h * W + w] = sum / cnt;
-          }
-        }
-        R.set(tmp);
-      }
-      // Radius der Hülle (+ Abstand) an Höhe y und Richtung (x, z) ablesen; Ergebnis: Mitte zm und Radius
-      const ablesen = (x, y, zRoh) => {
-        const f = (y - yMin) / SCHICHT - 0.5;
-        const h0 = Math.min(H - 1, Math.max(0, Math.floor(f))), h1 = Math.min(H - 1, h0 + 1), th = Math.min(1, Math.max(0, f - h0));
-        const zm = zMitte[h0] * (1 - th) + zMitte[h1] * th;
-        const z = zRoh - zm;
-        const a = ((Math.atan2(z, x) + 2 * Math.PI) % (2 * Math.PI)) / (2 * Math.PI) * W;
-        const w0 = Math.floor(a) % W, w1 = (w0 + 1) % W, tw = a - Math.floor(a);
-        const r = (R[h0 * W + w0] * (1 - tw) + R[h0 * W + w1] * tw) * (1 - th) + (R[h1 * W + w0] * (1 - tw) + R[h1 * W + w1] * tw) * th;
-        return { zm, x, z, r };
-      };
-      // Punkte auf die Hülle setzen (Höhe bleibt, nur der Abstand zur Achse ändert sich)
-      const huelleQ = new Float32Array(3 * n);
-      const koerperR = new Float32Array(n);
-      for (const i of reihe) {
-        const k = 3 * i;
-        const { zm, x, z, r } = ablesen(p[k], p[k + 1], p[k + 2]);
-        const rz = Math.hypot(x, z) || 1, ziel = Math.max(r, rz) + SHIRT.rumpf;
-        koerperR[i] = rz;
-        huelleQ[k] = (x / rz) * ziel; huelleQ[k + 1] = p[k + 1]; huelleQ[k + 2] = (z / rz) * ziel + zm;
-      }
-      // Unter der Brust landen viele Punkte fast an derselben Stelle der Hülle, die Dreiecke falten sich und
-      // man sähe eine Kante. Deshalb dort entspannen: Punkt zur Mitte seiner Nachbarn, dann zurück auf die Hülle.
-      const oben = this.marke.brust.y, unten = this.marke.taille - 0.04;
-      for (let s = 0; s < 15; s++) {
-        for (const i of reihe) {
-          const yb = basis[3 * i + 1];
-          if (yb > oben || yb < unten || start[i] === start[i + 1]) continue;
-          let mx = 0, my = 0, mz = 0, m = 0;
-          for (let k = start[i]; k < start[i + 1]; k++) {
-            const j = nachbar[k];
-            if (!koerperR[j]) continue;
-            mx += huelleQ[3 * j]; my += huelleQ[3 * j + 1]; mz += huelleQ[3 * j + 2]; m++;
-          }
-          if (!m) continue;
-          const { zm, x, z, r } = ablesen(mx / m, my / m, mz / m);
-          const rz = Math.hypot(x, z) || 1, ziel = r + SHIRT.rumpf;
-          const k = 3 * i;
-          huelleQ[k] = (x / rz) * ziel; huelleQ[k + 1] = my / m; huelleQ[k + 2] = (z / rz) * ziel + zm;
-        }
-      }
-      for (const i of reihe) {
-        const k = 3 * i, g1 = gewicht(basis[k + 1]);
-        for (let c = 0; c < 3; c++) q[k + c] = q[k + c] * (1 - g1) + huelleQ[k + c] * g1;
       }
     }
     for (let i = 0; i < n; i++) {
@@ -660,34 +548,6 @@ function koerperteile(g, marke) {
     }
   }
   return teil;
-}
-
-/** Konvexe Hülle von Punkten (x, z) als Liste [x0, z0, x1, z1, …] relativ zur Mitte (0, zMitte), gegen den Uhrzeigersinn. */
-function konvexeHuelle(xz, zMitte) {
-  const pts = [];
-  for (let i = 0; i < xz.length; i += 2) pts.push([xz[i], xz[i + 1] - zMitte]);
-  pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  if (pts.length < 3) return pts;
-  const kreuz = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
-  const unten = [], oben = [];
-  for (const q of pts) { while (unten.length >= 2 && kreuz(unten[unten.length - 2], unten[unten.length - 1], q) <= 0) unten.pop(); unten.push(q); }
-  for (const q of pts.reverse()) { while (oben.length >= 2 && kreuz(oben[oben.length - 2], oben[oben.length - 1], q) <= 0) oben.pop(); oben.push(q); }
-  return unten.slice(0, -1).concat(oben.slice(0, -1));
-}
-
-/** Abstand von der Mitte bis zum Rand der Hülle in Richtung winkel (Bogenmaß, 0 = +x, π/2 = +z). */
-function strahlBisHuelle(hull, winkel) {
-  const dx = Math.cos(winkel), dz = Math.sin(winkel);
-  let best = 0;
-  for (let i = 0; i < hull.length; i++) {
-    const [ax, az] = hull[i], [bx, bz] = hull[(i + 1) % hull.length];
-    const ex = bx - ax, ez = bz - az;
-    const nenner = dx * ez - dz * ex;
-    if (Math.abs(nenner) < 1e-12) continue;
-    const t = (ax * ez - az * ex) / nenner, u = (ax * dz - az * dx) / nenner;
-    if (t > 0 && u >= 0 && u <= 1) best = Math.max(best, t);
-  }
-  return best;
 }
 
 /** Dreiecksliste ohne die Dreiecke der genannten Körperteile. */

@@ -26,12 +26,11 @@ Welche weiteren Schnittformen das Projekt braucht und welche schon fertig sind: 
 2. **4 mm nach außen.** Im Vertex-Shader wird jeder Punkt der Hülle um 4 mm entlang der Oberflächenrichtung nach außen geschoben, damit die Kleidung über der Haut liegt.
 3. **Wer liegt wo, entscheidet der Shader.** Für jeden Bildpunkt prüft der Fragment-Shader anhand der Position auf der **Standardfigur** (vor allen Reglern), welches Kleidungsstück dort liegt, z. B. „unter der Taille und über dem Knöchel = Hose“. Es gewinnt das angezogene Teil mit der höchsten Lage. Liegt dort nichts, wird die Hülle nicht gezeichnet. Weil die Grenzen auf der Standardfigur festgelegt sind, wandern sie bei jeder Figur mit (der Saum bleibt am Knöchel, auch bei 220 cm).
 4. **Haut darunter ausblenden.** Derselbe Shader-Teil steckt auch im Material der Haut: Wo Kleidung liegt, wird die Haut nicht gezeichnet. So kann sie bei extremen Reglern nicht durch die Kleidung stechen.
-5. **Lockeres Shirt mit eigener Hülle** (Christian, 22.12.2026: „zu sehr körperbetont“). Das Shirt liegt nicht auf der 4-mm-Hülle, sondern auf einer zweiten Hülle, die `formAnpassen()` nach jeder Regleränderung aus der verformten Figur berechnet (auf dem Prozessor, höchstens einmal je Bild, nur wenn das Shirt an ist):
-   - Abstand zur Haut: Rumpf 1,6 cm, Ärmel 0,8 cm; wo die Fläche nach oben zeigt (Schultern), liegt der Stoff fast auf.
-   - Mulden auffüllen: Ein Punkt rückt nach außen, wenn seine Nachbarn im Mittel weiter außen liegen. Nur nach außen und nur entlang der Oberflächenrichtung, damit Saum und Aufdruck nicht verrutschen.
-   - Unterhalb der Achseln Querschnitte wie ein Maßband: je Zentimeter Höhe die konvexe Hülle des Körperquerschnitts (Stoff spannt über Brust-Zwischenraum und Wirbelsäule), nach unten höchstens 2,5 cm je 10 cm enger (Stoff fällt von der Brust gerade herab), weichgezeichnet, plus 1,2 cm Abstand.
-   - Unter der Brust werden die Punkte entspannt (zur Mitte der Nachbarn, zurück auf die Hülle), sonst falten sich dort die Dreiecke.
-   - Doppelte Punkte an Textur-Nähten der GLB zählen als einer, damit die Fläche nicht aufreißt.
+5. **Shirt mit eigener Hülle** (Christian, 22.12.2026). Das Shirt liegt nicht auf der 4-mm-Hülle, sondern auf einer zweiten Hülle, die `formAnpassen()` nach jeder Regleränderung aus der verformten Figur berechnet (auf dem Prozessor, höchstens einmal je Bild, nur wenn das Shirt an ist):
+   - Boden sind die Dreiecke der Haut darunter: Jeder Punkt liegt über seinem Hautpunkt, entlang der Oberflächenrichtung. Abstand am Rumpf 1 cm, auf Schultern (Fläche zeigt nach oben) und Ärmeln 0,5 cm, fließend dazwischen. So bleiben Brust, Zwischenraum und Abfall unter der Brust sichtbar.
+   - Schutzregel für enge Mulden (Achsel, Unterbrustfalte, zwischen großen Brüsten): In 16 Schritten rückt ein Punkt nach außen, wenn seine Nachbarn im Mittel weiter außen liegen, nur entlang der Oberflächenrichtung. Breite Formen bleiben, enge Falten werden leicht überspannt („im Zweifel lieber etwas weiter weg oder gestreckt“, Christian).
+   - Doppelte Punkte an Textur-Nähten der GLB zählen als einer, damit die Fläche nicht aufreißt; die Lichtrichtungen werden über die Nachbarn weich gemacht.
+   - Verworfen (Christian, 22.12.2026: „viel zu aufgebläht“): ein erster Versuch mit 1,2–1,6 cm Abstand, Querschnitten als konvexer Hülle und geradem Fall unter der Brust.
    Die Haut wird nur noch unter Unterwäsche und Hose ausgeblendet; unter dem Shirt bleibt sie, weil der Stoff Abstand hat.
 6. **Säume als Linien.** Weil die Grenzen pro Bildpunkt berechnet werden, sind Säume gerade Linien und nicht an die Dreiecke gebunden. An jeder Kante liegt eine dünne dunklere Nahtlinie, unter dem Shirt-Saum ein leichter Schatten auf der Hose.
 
@@ -101,5 +100,5 @@ Aufruf bei laufendem Seitenserver (`start.py`): `node docs/avatar/skripte/grundk
 
 - Die Kanten sind nicht geglättet (Treppchen bei schräger Sicht), weil ein Bildpunkt entweder Kleidung ist oder nicht. Bei hoher Bildschirmauflösung fällt das kaum auf.
 - Die Schnittmaske ist ein flaches Foto: Über stark gewölbte Körbchen wird es etwas gestreckt; Kanten der Maske zeigen bei Nahsicht kleine Treppchen.
-- Unterwäsche, Socken und Hose sind bedruckte Haut mit 4 mm Abstand. Das Shirt sitzt locker, hat aber keine Falten und schwingt nicht (keine Stoffsimulation).
+- Unterwäsche, Socken und Hose sind bedruckte Haut mit 4 mm Abstand. Das Shirt liegt 0,5–1 cm über der Haut, hat aber keine Falten und schwingt nicht (keine Stoffsimulation).
 - Logo und Schriftzug werden von vorne bzw. hinten flach aufgelegt und ziehen sich über starke Rundungen (z. B. große Brust) etwas in die Länge.
