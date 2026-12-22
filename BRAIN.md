@@ -152,7 +152,7 @@ Gute Zusammenarbeit! 🤝
 |---|---|---|
 | Christian | 3D-Avatar: Sharely-Grundkleidung im Konfigurator (Unterwäsche, Knopf „Standardoutfit“), danach weitere Schnittformen (`docs/avatar/SCHNITTFORMEN.md`) und Speichern über `/api/figuren` | 21.12.2026 |
 | Katha | Freunde: Nutzersuche, Freundschaftsanfragen senden/annehmen/ablehnen, Freundesliste, Schrank eines Freundes, Freund entfernen, Outfits mit Teilen von Freunden (Module `freunde`, `outfits` + Seiten); vorher Material-Liste und Outfits | 22.12.2026 |
-| Manuel | „Foto aufnehmen“ beim Hochladen von Kleidung öffnet jetzt auch am Laptop/PC die Kamera (eigenes Kamera-Fenster); als Nächstes mit echter Webcam auf der Live-Seite prüfen. Vorher: Detailansicht fürs iPhone, „Verleihen / Verschenken“ ausgegraut, Passwort zurücksetzen (#7), Mail-Dienst Brevo | 22.12.2026 |
+| Manuel | „Foto aufnehmen“ beim Hochladen von Kleidung öffnet jetzt auch am Laptop/PC die Kamera (eigenes Kamera-Fenster), mit echter Webcam auf der Live-Seite erfolgreich getestet. Vorher: Detailansicht fürs iPhone, „Verleihen / Verschenken“ ausgegraut, Passwort zurücksetzen (#7), Mail-Dienst Brevo | 22.12.2026 |
 
 ## Nächste Schritte (teamweit)
 
@@ -189,6 +189,8 @@ Gute Zusammenarbeit! 🤝
 ---
 
 ## Log (neueste Einträge oben)
+
+- **22.12.2026 · Manuel/Claude(Laptop.Code):** Nachtrag zu `32558c6`: Manuel hat „Foto aufnehmen“ beim Hochladen von Kleidung auf der Live-Seite mit seiner echten Laptop-Webcam getestet, es hat geklappt. Damit ist der offene Punkt „mit echter Webcam noch nicht geprüft“ erledigt.
 
 - **22.12.2026 · Manuel/Claude(Laptop.Code):** Fehler aus dem Team behoben: **„Foto aufnehmen“ öffnete am Desktop keine Kamera** (`kleidung-hochladen.html`). Ursache: Das Datei-Feld mit `capture="environment"` öffnet nur auf Handys die Kamera, Desktop-Browser ignorieren `capture` und zeigen bloß die Dateiauswahl; am Desktop ging es also noch nie. Lösung (Code von `Manuel/Claude(Laptop.Cowork)`, geprüft und lokal getestet von dieser Sitzung): neue Funktion `kameraFoto({ titel })` in `gemeinsam.js`, aufgebaut wie `bestaetigen()`. Sie öffnet ein Kamera-Fenster über `getUserMedia` (Rückkamera bevorzugt, sonst Webcam, bis 1920 × 1080) mit Auslösen, Nochmal und Übernehmen und liefert eine JPEG-Datei. Die Vorschau einer Webcam ist gespiegelt, das gespeicherte Foto nicht, damit Schrift auf Kleidung lesbar bleibt. Ohne Kamera oder ohne Erlaubnis erklärt das Fenster das und bietet „Bild aus Datei wählen“. Nur wenn die Seite nicht per Finger bedient wird (`matchMedia("(pointer: coarse)")` nicht erfüllt), nutzt „Foto aufnehmen“ das neue Fenster; Handy und Tablet behalten die Kamera-App des Geräts. Stil `.kamera-buehne.breit` in `stil.css`, `stil.css?v=40` und `gemeinsam.js?v=10` in allen 17 Seiten. `profil.html` unverändert (eigenes Kamera-Fenster, könnte später auf `kameraFoto` umgestellt werden). `pytest` 230 grün. Lokal im Browser mit Wegwerf-Konto (danach Konto, Sitzungen, Teil und Foto gelöscht): Hinweis „Zugriff nicht erlaubt“ erscheint, wenn die Kamera gesperrt ist; mit simulierter Kamera Auslösen, Nochmal, Übernehmen, Foto 1280 × 720 nicht gespiegelt im Formular, Speichern legt das Teil mit Foto an; in der Handy-Ansicht öffnet der Knopf wie bisher das Datei-Feld. Mit echter Webcam noch nicht geprüft (die Browser-Vorschau der Claude-App sperrt Kameras). `Sharely_programm/frontend/templates/README.md`, `docs/PROJEKTDOKUMENTATION.md` 6.3.
 
