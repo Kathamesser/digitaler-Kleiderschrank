@@ -52,12 +52,7 @@ const FREUND_OUTFITS_BEISPIEL = [
   { name: "Städtetrip", kategorien: ["Urlaub"], teile: ["Blazer", "Sommerkleid", "Ballerinas", "Clutch"] },
 ];
 
-// Leih- und Geschenkanfragen an mich (Leihvorgänge mit Status angefragt, ERM Entscheidung 8)
-const LEIHANFRAGEN_BEISPIEL = [
-  { von: "Mia Schulz", ton: "rosa", typ: "leihen", teil: "Lederjacke", teilTon: "ton-gelb", bis: "30.10.2026", wann: "vor 2 Stunden" },
-  { von: "Jonas Weber", ton: "", typ: "verschenken", teil: "Handtasche", teilTon: "ton-minze", wann: "gestern" },
-  { von: "Sara Yilmaz", ton: "beige", typ: "leihen", teil: "Jeans", teilTon: "ton-beige", bis: null, wann: "vor 3 Tagen" },
-];
+// Leih- und Geschenkanfragen kommen seit 22.12.2026 live aus GET /api/verleihen/anfragen (gemeinsam.js: offeneAnfragen).
 
 // Neuigkeiten des Entwicklerteams (Typ Update/Hinweis/Info, ERM Entscheidung 9)
 const NEUIGKEITEN_BEISPIEL = [

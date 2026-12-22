@@ -1,7 +1,8 @@
 <!doctype html>
 <!-- Mockup „Desktop · Kleidungsstück – Detailansicht (Overlay)“. Daten live aus GET /api/kleidung/{id}.
-     Verleihen/Verschenken ist ausgegraut, bis das Modul Verleihen ein Backend hat (Wunsch Manuel, 08.12.2026); das Fenster aus dem
-     Mockup „Anfrage stellen – Leihen / Verschenken (Overlay)“ mit Beispiel-Freunden ist unten schon fertig.
+     Verleihen/Verschenken öffnet das Fenster aus dem Mockup „Anfrage stellen – Leihen / Verschenken (Overlay)“:
+     seit 22.12.2026 Verschenken an echte Freunde (POST /api/verleihen/anfragen), Leihen noch gesperrt.
+     Offene Geschenk-Anfragen zum Teil (GET /api/verleihen/anfragen) stehen über den Knöpfen.
      „Bearbeiten“ führt zu kleidung-hochladen.html?id=… (PUT /api/kleidung/{id}, 24.11.2026).
      „Löschen“ nutzt DELETE /api/kleidung/{id} (24.11.2026).
      Favorit umschalten, Verleihen und Anprobieren haben hier noch kein Backend. -->
@@ -10,9 +11,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sharely – Kleidungsstück</title>
-  <link rel="stylesheet" href="../static/css/stil.css?v=40">
-  <script src="../static/js/gemeinsam.js?v=10"></script>
-  <script src="../static/js/beispieldaten.js?v=4"></script>
+  <link rel="stylesheet" href="../static/css/stil.css?v=41">
+  <script src="../static/js/gemeinsam.js?v=11"></script>
+  <script src="../static/js/beispieldaten.js?v=5"></script>
 </head>
 <body>
 <main class="seite">
@@ -44,9 +45,11 @@
 
         <!-- Noch ohne Backend: Avatar, Verleihen, Ändern, Löschen -->
         <button class="knopf-dunkel breit" style="margin-top: 30px" disabled title="Kommt mit dem 3D-Avatar"><span data-symbol="anprobieren"></span> Kleidung anprobieren</button>
+        <!-- Offenes Geschenk-Angebot oder -Wunsch zu diesem Teil (seit 22.12.2026) -->
+        <div class="geschenk-hinweis" id="geschenk" hidden></div>
         <!-- Bearbeiten neben Verleihen, Löschen darunter über die ganze Breite (Wunsch Katha, 24.11.2026) -->
         <div class="zeile" style="margin-top: 18px">
-          <button type="button" class="knopf-rand gruen" id="verleihen" disabled title="Kommt mit dem Modul Verleihen"><span data-symbol="senden"></span> Verleihen / Verschenken</button>
+          <button type="button" class="knopf-rand gruen" id="verleihen"><span data-symbol="senden"></span> Verleihen / Verschenken</button>
           <a class="knopf" id="bearbeiten"><span data-symbol="stift"></span> Bearbeiten</a>
         </div>
         <button type="button" class="knopf-gefahr breit" id="loeschen" style="margin-top: 18px"><span data-symbol="muell"></span> Löschen</button>
@@ -69,7 +72,7 @@
         <div>
           <div class="teil-kopf"><span class="vorschau" id="a-vorschau" data-symbol="buegel"></span><span><strong id="a-teil"></strong><small id="a-herkunft"></small></span></div>
           <div class="umschalter dunkel" role="radiogroup" style="margin-top: 22px">
-            <button type="button" role="radio" data-typ="leihen"><span data-symbol="rechts"></span> Leihen</button>
+            <button type="button" role="radio" data-typ="leihen" disabled title="Leihen kommt noch"><span data-symbol="rechts"></span> Leihen</button>
             <button type="button" role="radio" data-typ="verschenken"><span data-symbol="geschenk"></span> Verschenken</button>
           </div>
           <div class="titel-zeile">
@@ -102,8 +105,9 @@
   // So funktioniert diese Seite (Detailansicht eines Kleidungsstücks):
   // Die Adresse enthält ?id=…; damit wird das Teil vom Backend geladen (ganz unten), und zeige()
   // füllt Foto, Status und die Tabelle der Eigenschaften. Nur ausgefüllte Angaben erscheinen.
-  // „Bearbeiten“ führt zur Hinzufügen-Seite im Bearbeiten-Modus; „Verleihen / Verschenken“ ist ausgegraut,
-  // bis das Modul Verleihen ein Backend hat (das Anfrage-Fenster unten ist schon vorbereitet).
+  // „Bearbeiten“ führt zur Hinzufügen-Seite im Bearbeiten-Modus. „Verleihen / Verschenken“ öffnet das
+  // Anfrage-Fenster; seit 22.12.2026 geht Verschenken an einen Freund (POST /api/verleihen/anfragen),
+  // Leihen kommt noch. Läuft zu dem Teil schon eine Anfrage, steht sie über den Knöpfen.
   seitenkopf("Mein Kleiderschrank");
 
   const meldung = document.getElementById("meldung");
@@ -194,11 +198,12 @@
     }
     document.getElementById("masse").hidden = !masse.length;
 
-    // Verleihen und Verschenken bleiben gesperrt (disabled im HTML), bis das Modul Verleihen ein Backend hat
-    // (Wunsch Manuel, 08.12.2026). Zum Freischalten später „disabled“ im HTML entfernen und hier sperren, was nicht geht:
-    // nur eigene Teile, die gerade im Schrank liegen (verleihen.disabled = k.status !== "im_schrank").
+    // Verschenken geht nur mit Teilen im Schrank, die nicht privat sind (ERM Regeln 5 und 6)
     const verleihen = document.getElementById("verleihen");
+    verleihen.disabled = k.status !== "im_schrank" || k.privat;
+    verleihen.title = k.privat ? "Private Teile kannst du nicht verschenken" : k.status !== "im_schrank" ? "Geht nur mit Teilen aus deinem Schrank" : "";
     verleihen.onclick = () => anfrageOeffnen(k);
+    geschenkZeigen(k);
     document.getElementById("bearbeiten").href = `kleidung-hochladen.html?id=${encodeURIComponent(k.id)}`;
 
     // Löschen (Wunsch Katha, 24.11.2026): verliehene Teile nicht (das Backend lehnt es ebenfalls ab)
@@ -229,44 +234,88 @@
     }
   }
 
-  // ---------- Fenster „Anfrage senden“ (noch ohne Backend: Modul verleihen fehlt) ----------
+  // ---------- Offene Geschenk-Anfrage zu diesem Teil (seit 22.12.2026) ----------
+  // Angebot an einen Freund: „Geschenk an ben angeboten“ + Zurückziehen.
+  // Wunsch eines Freundes: „ben möchte das geschenkt bekommen“ + Annehmen/Ablehnen.
+  async function geschenkZeigen(k) {
+    const box = document.getElementById("geschenk");
+    let offen;
+    try {
+      const { erhalten, gesendet } = await holeJson("/verleihen/anfragen");
+      offen = [...erhalten, ...gesendet].find((a) => a.teil.id === k.id);
+    } catch { offen = null; }
+    box.hidden = !offen;
+    document.getElementById("verleihen").disabled ||= Boolean(offen);
+    if (!offen) return;
+    const knopf = (text, klasse, aktion) => Object.assign(document.createElement("button"), { type: "button", className: `${klasse} klein`, textContent: text, onclick: aktion });
+    const text = document.createElement("p");
+    text.innerHTML = SYMBOL.geschenk;
+    if (offen.selbst_angefragt) {
+      text.append(` Du hast das Teil ${offen.empfaenger.nutzername} geschenkt. Wartet auf die Antwort.`);
+      box.replaceChildren(text, knopf("Zurückziehen", "knopf-rand", () => geschenkAktion(k, `/verleihen/anfragen/${offen.id}`, "DELETE", "Angebot zurückgezogen.")));
+    } else {
+      text.append(` ${offen.empfaenger.nutzername} möchte das Teil geschenkt bekommen.`);
+      if (offen.notiz) text.append(Object.assign(document.createElement("small"), { textContent: `„${offen.notiz}“` }));
+      box.replaceChildren(text,
+        knopf("Verschenken", "knopf", () => geschenkAktion(k, `/verleihen/anfragen/${offen.id}/annehmen`, "POST", null, offen)),
+        knopf("Ablehnen", "knopf-rand", () => geschenkAktion(k, `/verleihen/anfragen/${offen.id}/ablehnen`, "POST", "Wunsch abgelehnt.")));
+    }
+  }
+
+  async function geschenkAktion(k, pfad, method, erfolg, angenommen) {
+    if (angenommen && !(await bestaetigen({ titel: "Wirklich verschenken?", symbol: "geschenk", ja: "Verschenken",
+      text: `„${titelVon(k)}“ gehört danach ${angenommen.empfaenger.nutzername} und verschwindet aus deinem Schrank und deinen Outfits.` }))) return;
+    for (const b of document.querySelectorAll("#geschenk button")) b.disabled = true;
+    try {
+      const antwort = await api(pfad, { method });
+      if (!antwort.ok) throw new Error(fehlerText(await antwort.json()));
+      if (angenommen) return (location.href = `schrank.html?verschenkt=${encodeURIComponent(titelVon(k))}`);
+      zeigeMeldung(meldung, erfolg, "ok");
+    } catch (fehler) {
+      zeigeMeldung(meldung, fehler.message, "fehler");
+    }
+    zeige(await holeJson(`/kleidung/${encodeURIComponent(k.id)}`));
+  }
+
+  // ---------- Fenster „Anfrage senden“: Verschenken an einen Freund (Leihen kommt noch) ----------
 
   const anfrage = document.getElementById("anfrage");
   const aFormular = document.getElementById("a-formular");
   const aMeldung = document.getElementById("a-meldung");
   fensterVerdrahten(anfrage);
   let teil = null;
-  let typ = "leihen";
+  let typ = "verschenken";
+  let freunde = []; // [{id, nutzername}] aus GET /api/freunde
   aFormular.bis.min = new Date().toISOString().slice(0, 10);
 
   // Liste der Freunde zum Auswählen (gefiltert nach dem Suchwort); eine schon getroffene Wahl bleibt erhalten
   function zeigeFreundeZurWahl() {
     const wort = document.getElementById("a-suche").value.trim().toLowerCase();
     const gewaehlt = aFormular.querySelector("[name=empfaenger]:checked")?.value;
-    document.getElementById("a-freunde").replaceChildren(...FREUNDE_BEISPIEL
-      .filter((p) => p.name.toLowerCase().includes(wort))
-      .map((p) => {
+    const liste = freunde.filter((p) => p.nutzername.toLowerCase().includes(wort));
+    document.getElementById("a-freunde").replaceChildren(...liste.map((p) => {
         const label = document.createElement("label");
-        label.innerHTML = `<span class="initiale klein ${p.ton}"></span><span></span><input type="radio" name="empfaenger">`;
-        label.querySelector(".initiale").textContent = p.name[0];
-        label.querySelector("span + span").textContent = p.name;
+        label.innerHTML = `<span class="initiale klein ${tonVon(p.id)}"></span><span></span><input type="radio" name="empfaenger">`;
+        label.querySelector(".initiale").textContent = p.nutzername[0].toUpperCase();
+        label.querySelector("span + span").textContent = p.nutzername;
         const radio = label.querySelector("input");
         radio.value = p.id;
         radio.checked = p.id === gewaehlt;
-        radio.setAttribute("aria-label", p.name);
+        radio.setAttribute("aria-label", p.nutzername);
         return label;
       }));
+    if (!freunde.length) document.getElementById("a-freunde").innerHTML = '<p class="leise">Du hast noch keine Freunde. Freunde findest du unter „Freunde“.</p>';
   }
 
   /** „Leihanfrage an Lena: Wintermantel“ */
   function zusammenfassen() {
     const id = aFormular.querySelector("[name=empfaenger]:checked")?.value;
-    const empfaenger = FREUNDE_BEISPIEL.find((p) => p.id === id);
+    const empfaenger = freunde.find((p) => p.id === id);
     const box = document.getElementById("a-zusammenfassung");
     box.hidden = !empfaenger;
     if (!empfaenger) return;
     box.innerHTML = SYMBOL[typ === "leihen" ? "rechts" : "geschenk"];
-    box.append(`${typ === "leihen" ? "Leihanfrage" : "Geschenk"} an ${empfaenger.name.split(" ")[0]}: ${titelVon(teil)}`);
+    box.append(`${typ === "leihen" ? "Leihanfrage" : "Geschenk"} an ${empfaenger.nutzername}: ${titelVon(teil)}`);
   }
 
   // Umschalter „Leihen“ / „Verschenken“: Knopf hervorheben, Rückgabedatum nur beim Leihen zeigen
@@ -285,8 +334,13 @@
   aFormular.onchange = zusammenfassen;
 
   // Anfrage-Fenster für das Teil k öffnen: alles zurücksetzen und mit dem Teil füllen
-  function anfrageOeffnen(k) {
+  async function anfrageOeffnen(k) {
     teil = k;
+    try {
+      freunde = (await holeJson("/freunde")).freunde.map((f) => f.person);
+    } catch (fehler) {
+      return zeigeMeldung(meldung, fehler.message, "fehler");
+    }
     aFormular.reset();
     aFormular.bis.disabled = false;
     aMeldung.textContent = "";
@@ -295,18 +349,32 @@
     document.getElementById("a-teil").textContent = titelVon(k);
     document.getElementById("a-herkunft").textContent = `${KLEIDUNGSARTEN[k.kleidungsart]} · aus deinem Schrank`;
     zeigeFreundeZurWahl();
-    typSetzen("leihen");
+    typSetzen("verschenken");
     anfrage.showModal();
   }
 
-  // „Anfrage senden“: Empfänger und ggf. Rückgabedatum prüfen; gesendet wird noch nichts
-  aFormular.onsubmit = (e) => {
+  // „Anfrage senden“: Geschenk-Angebot an den gewählten Freund schicken (POST /api/verleihen/anfragen)
+  const aSenden = aFormular.querySelector("[type=submit]");
+  aFormular.onsubmit = async (e) => {
     e.preventDefault();
-    if (!aFormular.querySelector("[name=empfaenger]:checked")) return zeigeMeldung(aMeldung, "Bitte auswählen, an wen die Anfrage geht.", "fehler");
-    if (typ === "leihen" && !aFormular.bis.value && !aFormular.unbefristet.checked) {
-      return zeigeMeldung(aMeldung, "Bitte ein Rückgabedatum wählen oder „Ohne festes Rückgabedatum“ ankreuzen.", "fehler");
+    const empfaenger = freunde.find((p) => p.id === aFormular.querySelector("[name=empfaenger]:checked")?.value);
+    if (!empfaenger) return zeigeMeldung(aMeldung, "Bitte auswählen, an wen das Geschenk geht.", "fehler");
+    aSenden.disabled = true;
+    try {
+      const antwort = await api("/verleihen/anfragen", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kleidungsstueck_id: teil.id, typ, empfaenger_id: empfaenger.id, notiz: aFormular.notiz.value }),
+      });
+      if (!antwort.ok) throw new Error(fehlerText(await antwort.json()));
+      anfrage.close();
+      zeigeMeldung(meldung, `Geschenk an ${empfaenger.nutzername} geschickt. Sobald ${empfaenger.nutzername} annimmt, gehört das Teil ${empfaenger.nutzername}.`, "ok");
+      geschenkZeigen(teil);
+    } catch (fehler) {
+      zeigeMeldung(aMeldung, fehler.message, "fehler");
+    } finally {
+      aSenden.disabled = false;
     }
-    zeigeMeldung(aMeldung, "Die Anfrage wäre jetzt gesendet. Das Backend-Modul verleihen fehlt noch.", "ok");
   };
 
   // Start: Teil laden und anzeigen (oder Fehlermeldung, wenn die Adresse keine id enthält)

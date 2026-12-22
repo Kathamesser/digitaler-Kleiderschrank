@@ -19,6 +19,7 @@ from app.core.sicherheit import TEST_NUTZER_ID
 from app.main import app
 from app.module.kleidung import repository
 from app.module.outfits import repository as outfits_repository
+from app.module.verleihen import repository as verleihen_repository
 from app.module.kleidung.schemas import Messpunkt
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 100
@@ -70,6 +71,13 @@ def client(monkeypatch, tmp_path, als_test_nutzer):
         entfernt_aus_outfits.append(kleidungsstueck_id)
 
     monkeypatch.setattr(outfits_repository, "teil_entfernen", teil_entfernen)
+    # Leihvorgänge zum Teil werden mitgelöscht (ERM Abschnitt 8); hier nur mitschreiben
+    vorgaenge_geloescht: list[str] = []
+
+    async def loeschen_zum_teil(kleidungsstueck_id):
+        vorgaenge_geloescht.append(kleidungsstueck_id)
+
+    monkeypatch.setattr(verleihen_repository, "loeschen_zum_teil", loeschen_zum_teil)
     monkeypatch.setattr(repository, "loeschen", loeschen)
     monkeypatch.setattr(repository, "aendern", aendern)
     monkeypatch.setattr(repository, "anlegen", anlegen)

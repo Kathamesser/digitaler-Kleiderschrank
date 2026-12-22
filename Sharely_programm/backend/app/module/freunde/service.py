@@ -196,13 +196,18 @@ async def schrank(nutzer_id: str, freund_id: str) -> FreundSchrank:
     )
 
 
+async def freunde_ids(nutzer_id: str) -> set[str]:
+    """Für andere Module (outfits, verleihen): die IDs aller angenommenen Freunde."""
+    return {f["angefragter_id"] if f["anfragender_id"] == nutzer_id else f["anfragender_id"]
+            for f in await repository.alle_von(nutzer_id, ["angenommen"])}
+
+
 async def teile_fuer_outfit(nutzer_id: str, teile: list[dict]) -> dict[str, tuple[Person, FreundTeil]]:
     """Für das Modul outfits (22.12.2026, Wunsch Katha): Welche dieser fremden Kleidungsstücke darf
     nutzer_id gerade sehen? Nur Teile angenommener Freunde, die der Freund auch im Schrank-Einblick
     zeigt (privat = false, im Schrank oder verliehen). Ergebnis: Teil-ID → (Besitzer, Teil wie im
     Schrank des Freundes). Was fehlt, ist für den Nutzer gerade verborgen."""
-    freunde = {f["angefragter_id"] if f["anfragender_id"] == nutzer_id else f["anfragender_id"]
-               for f in await repository.alle_von(nutzer_id, ["angenommen"])}
+    freunde = await freunde_ids(nutzer_id)
     erlaubt = [k for k in teile
                if k["nutzer_id"] in freunde and k["nutzer_id"] != nutzer_id and kleidung_service.fuer_freunde_sichtbar(k)]
     namen = await nutzer_service.nutzernamen(list({k["nutzer_id"] for k in erlaubt}))

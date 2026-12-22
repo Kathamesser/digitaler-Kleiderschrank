@@ -11,8 +11,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sharely – Freunde</title>
-  <link rel="stylesheet" href="../static/css/stil.css?v=40">
-  <script src="../static/js/gemeinsam.js?v=10"></script>
+  <link rel="stylesheet" href="../static/css/stil.css?v=41">
+  <script src="../static/js/gemeinsam.js?v=11"></script>
 </head>
 <body>
 <main class="seite">
@@ -36,6 +36,11 @@
       <section class="weisse-karte" id="erhalten-karte" hidden>
         <div class="karte-kopf"><h2>Anfragen</h2><span class="neu-marke" id="erhalten-zahl"></span></div>
         <div id="erhalten"></div>
+      </section>
+      <!-- Nur auf dem Handy (dort gibt es keinen Tab „Nachrichten“): Geschenkanfragen zum Beantworten (22.12.2026) -->
+      <section class="weisse-karte nur-handy" id="geschenke-karte" hidden>
+        <div class="karte-kopf"><h2>Leihen &amp; Schenken</h2><span class="neu-marke" id="geschenke-zahl"></span></div>
+        <div id="geschenke"></div>
       </section>
       <section class="weisse-karte">
         <div class="karte-kopf"><h2>Freundesliste</h2><small id="freunde-zahl"></small></div>
@@ -164,6 +169,18 @@
     }
     zeichne();
   }
+
+  // Handy: Geschenkanfragen und -angebote zum Beantworten (live, GET /api/verleihen/anfragen; Karte aus gemeinsam.js)
+  async function geschenkeLaden(neu = false) {
+    const { erhalten } = await offeneAnfragen(neu);
+    document.getElementById("geschenke-karte").hidden = !erhalten.length;
+    document.getElementById("geschenke-zahl").textContent = `${erhalten.length} neu`;
+    document.getElementById("geschenke").replaceChildren(...erhalten.map((a) => leihanfrageKarte(a, (text, art) => {
+      zeigeMeldung(meldung, text, art);
+      geschenkeLaden(true);
+    })));
+  }
+  geschenkeLaden();
 
   // ---------- Suche ----------
   const karte = document.getElementById("treffer-karte");
