@@ -6,9 +6,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sharely – Hauptmenü</title>
-  <link rel="stylesheet" href="../static/css/stil.css?v=39">
-  <script src="../static/js/gemeinsam.js?v=9"></script>
-  <script src="../static/js/beispieldaten.js?v=4"></script>
+  <link rel="stylesheet" href="../static/css/stil.css?v=41">
+  <script src="../static/js/gemeinsam.js?v=11"></script>
+  <script src="../static/js/beispieldaten.js?v=5"></script>
 </head>
 <body>
 <main class="seite">
@@ -100,10 +100,12 @@
   begruessungEinpassen();
   document.fonts.ready.then(begruessungEinpassen); // Schriftart lädt nach und ist breiter als die Ersatzschrift
 
-  // Beispieldaten, bis Leihvorgänge und Neuigkeiten ein Backend haben: offene Anfragen + ungelesene Neuigkeiten
-  const neu = LEIHANFRAGEN_BEISPIEL.length + NEUIGKEITEN_BEISPIEL.filter((n) => !n.gelesen).length;
-  document.getElementById("nachrichten-neu").textContent = `${neu} neu`;
-  document.getElementById("nachrichten-neu").hidden = !neu;
+  // Offene Anfragen, auf die man antworten muss (live seit 22.12.2026) + ungelesene Neuigkeiten (noch Beispieldaten)
+  offeneAnfragen().then(({ erhalten }) => {
+    const neu = erhalten.length + NEUIGKEITEN_BEISPIEL.filter((n) => !n.gelesen).length;
+    document.getElementById("nachrichten-neu").textContent = `${neu} neu`;
+    document.getElementById("nachrichten-neu").hidden = !neu;
+  });
 
   // Alle eigenen Kleidungsstücke laden und je Status zählen
   // („.then“ = wenn die Antwort da ist, „.catch“ = falls es schiefgeht)

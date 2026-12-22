@@ -717,6 +717,13 @@ textarea { resize: vertical; min-height: 90px; }
 .kamera-buehne::after { content: ""; position: absolute; inset: 8%; border-radius: 50%; box-shadow: 0 0 0 999px rgba(44, 58, 94, .35); pointer-events: none; }
 .kamera-buehne.ohne-rahmen::after { display: none; }
 .kamera-buehne p { padding: 0 30px; color: var(--text-leise); }
+/* Kamera-Fenster für Kleidungsfotos (gemeinsam.js, kameraFoto): ganzes Bild im Querformat, ohne Kreis;
+   gespiegelt wird nur die Vorschau einer Webcam/Selfie-Kamera */
+.kamera-buehne.breit { width: min(640px, 100%); aspect-ratio: 4 / 3; }
+.kamera-buehne.breit::after { display: none; }
+.kamera-buehne.breit video, .kamera-buehne.breit img { object-fit: contain; background: var(--primaer); }
+.kamera-buehne.breit video { transform: none; }
+.kamera-buehne.breit video.gespiegelt { transform: scaleX(-1); }
 .profil-kopf p { margin: 4px 0 18px; color: var(--text-leise); font-size: 1.15rem; }
 .menue-zeile {
   display: flex; align-items: center; gap: 18px; width: 100%; padding: 22px 26px; margin-bottom: 16px; border-radius: var(--rund);
@@ -1224,6 +1231,14 @@ a.menue-zeile { text-decoration: none; }
 .typ-marke.leihen, .typ-marke.typ-update { background: var(--primaer-hell); color: var(--primaer); }
 .typ-marke.verschenken, .typ-marke.typ-hinweis { background: var(--rosa); color: var(--rot); }
 .typ-marke.typ-info { background: var(--feld); color: var(--text); }
+/* Geschenk (22.12.2026): Foto in der kleinen Kachel der Anfrage-Karte; Hinweis auf eine offene Anfrage im Kleidungsstück */
+.mini-kachel img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; display: block; }
+.mini-kachel:has(img) { overflow: hidden; padding: 0; }
+.geschenk-hinweis { margin-top: 18px; padding: 14px 16px; border-radius: var(--rund); background: var(--rosa); display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.geschenk-hinweis p { margin: 0; flex: 1 1 220px; }
+.geschenk-hinweis p svg { width: 20px; height: 20px; color: var(--rot); vertical-align: -4px; margin-right: 4px; }
+.geschenk-hinweis small { display: block; margin-top: 4px; color: var(--text-leise); }
+.geschenk-hinweis[hidden] { display: none; }
 .neuigkeit { border: 1.5px solid var(--linie); border-radius: var(--rund); padding: 16px 20px; background: #faf6ef; }
 .neuigkeit + .neuigkeit { margin-top: 12px; }
 .neuigkeit .typ-marke { align-self: center; }

@@ -67,6 +67,18 @@ async def nach_ids(ids: list[str]) -> list[dict]:
     return [_als_dict(d) async for d in _collection().find({"_id": {"$in": oids}})]
 
 
+async def uebergeben(kleidungsstueck_id: str, von: str, an: str, felder: dict, nur_wenn: dict) -> dict | None:
+    """Besitzwechsel beim Verschenken: `nutzer_id` von `von` auf `an`, dazu `felder` setzen und die
+    eigene Sortierung (`position`) des Schenkenden entfernen. Nur, wenn das Teil noch `von` gehört
+    und `nur_wenn` passt (z. B. Status, privat); sonst None."""
+    dokument = await _collection().find_one_and_update(
+        {"_id": ObjectId(kleidungsstueck_id), "nutzer_id": ObjectId(von), **nur_wenn},
+        {"$set": {**felder, "nutzer_id": ObjectId(an)}, "$unset": {"position": ""}},
+        return_document=ReturnDocument.AFTER,
+    )
+    return _als_dict(dokument) if dokument else None
+
+
 async def aendern(kleidungsstueck_id: str, nutzer_id: str, daten: dict) -> dict | None:
     """Die übergebenen Felder eines Kleidungsstücks des Nutzers überschreiben (andere
     bleiben, wie sie sind); das geänderte Kleidungsstück zurück, oder None, wenn es

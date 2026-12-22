@@ -14,11 +14,12 @@ from datetime import datetime, time, timezone
 
 from pydantic import ValidationError
 
-from app.core import bildspeicher
+from app.core import bilder, bildspeicher
 from app.core.config import get_settings
 from app.core import wertelisten as wl
 from app.module.kleidung import masse_berechnen, repository
 from app.module.outfits import repository as outfits_repository
+from app.module.verleihen import repository as verleihen_repository
 from app.module.kleidung.schemas import Eigenschaften, Groesse, KleidungsstueckAntwort, KleidungsstueckNeu
 
 
@@ -77,6 +78,15 @@ def bild_format(daten: bytes) -> str:
     raise BildUngueltig()
 
 
+def metadaten_entfernen(bild: bytes, endung: str) -> bytes:
+    """Foto ohne versteckte Angaben wie den GPS-Ort (app/core/bilder.py); auch fürs Profilbild.
+    Ein Bild, das sich trotz passendem Dateianfang nicht lesen lässt, gilt als ungültig (415)."""
+    try:
+        return bilder.ohne_metadaten(bild, endung)
+    except bilder.BildDefekt:
+        raise BildUngueltig()
+
+
 def _antwort(kleidungsstueck: dict) -> KleidungsstueckAntwort:
     """Datenbank-Eintrag → Antwort für den Browser. Statt des internen Bildpfads bekommt der
     Browser die Adresse, unter der er das Bild abrufen kann (bild_url)."""
@@ -96,6 +106,7 @@ async def _bild_speichern(nutzer_id: str, bild: bytes, frei_wird: int = 0) -> st
     if len(bild) > get_settings().max_bild_mb * 1024 * 1024:
         raise BildZuGross()
     endung = bild_format(bild)
+    bild = metadaten_entfernen(bild, endung)  # z. B. GPS-Ort des Fotos, siehe app/core/bilder.py
     await platz_pruefen(nutzer_id, len(bild), frei_wird)
     # Dateiname wird nie vom Nutzer übernommen, sondern zufällig erzeugt.
     bild_pfad = f"{nutzer_id}/{uuid.uuid4().hex}.{endung}"
@@ -221,6 +232,8 @@ async def loeschen(kleidungsstueck_id: str, nutzer_id: str) -> None:
         raise NichtGefunden()  # in der Zwischenzeit schon gelöscht
     # Aus allen Outfits nehmen, auch aus denen von Freunden (Teile von Freunden in Outfits, 22.12.2026); ein Outfit, das nur noch aus diesem Teil bestand, verschwindet mit
     await outfits_repository.teil_entfernen(kleidungsstueck_id)
+    # Anfragen und Verlauf zu dem Teil (Leihvorgänge) gehen mit (ERM Abschnitt 8)
+    await verleihen_repository.loeschen_zum_teil(kleidungsstueck_id)
     await bildspeicher.loeschen(teil["bild_pfad"])
 
 
@@ -278,6 +291,65 @@ async def nach_ids(ids: list[str]) -> list[dict]:
     """Für das Modul outfits: Kleidungsstücke über ihre IDs, egal wem sie gehören (Datenbank-Einträge).
     Nicht an den Browser geben: Was der Nutzer davon sehen darf, prüft outfits/service.py."""
     return await repository.nach_ids(ids)
+
+
+# ---------- Verschenken (22.12.2026, Wunsch Katha; ERM Entscheidung 4, Regeln 5 und 6) ----------
+
+class NichtMehrMoeglich(Exception):
+    """Das Teil gehört nicht mehr dem Schenkenden oder ist nicht mehr verschenkbar (privat, verliehen …)."""
+
+
+# Was verschenkt werden darf: nur eigene Teile im Schrank, die Freunde sehen dürfen (nicht privat).
+# Wunschartikel, geliehene und gerade verliehene Teile nicht (ERM Regeln 5 und 6).
+VERSCHENKBAR = {"status": "im_schrank", "privat": False}
+
+
+def verschenkbar(kleidungsstueck: dict) -> bool:
+    return all(kleidungsstueck.get(k) == v for k, v in VERSCHENKBAR.items())
+
+
+async def eins_roh(kleidungsstueck_id: str) -> dict | None:
+    """Für das Modul verleihen: ein Teil (Datenbank-Eintrag), egal wem es gehört. Nicht an den Browser geben."""
+    treffer = await repository.nach_ids([kleidungsstueck_id])
+    return treffer[0] if treffer else None
+
+
+async def verschenken(kleidungsstueck_id: str, von: str, an: str, heute: datetime) -> dict:
+    """Besitzwechsel: Das Teil gehört danach `an` (ERM Entscheidung 4, kein Archiv, keine Kopie).
+
+    - Foto wird in den Bereich des Empfängers kopiert (zählt dann zu seinem Speicherlimit;
+      SpeicherVoll, wenn sein Platz nicht reicht), danach das alte gelöscht.
+    - Kategorien des Schenkenden weg (ERM Regel 6), Herz weg, eigene Sortierung weg.
+    - Preis weg, Kaufdatum = Tag der Übergabe (Entscheidung Katha, 22.12.2026).
+    - Aus den Outfits des Schenkenden nimmt es outfits/service.teil_verschenkt (ruft verleihen auf)."""
+    teil = await repository.finden(kleidungsstueck_id, von)
+    if teil is None or not verschenkbar(teil):
+        raise NichtMehrMoeglich()
+    alt = teil["bild_pfad"]
+    try:
+        bild = await bildspeicher.laden(alt)
+    except bildspeicher.BildFehlt:
+        bild = None
+    neu_pfad = alt
+    if bild is not None:
+        await platz_pruefen(an, len(bild))
+        neu_pfad = f"{an}/{uuid.uuid4().hex}.{alt.rsplit('.', 1)[-1]}"
+        await bildspeicher.speichern(neu_pfad, bild)
+    neu = await repository.uebergeben(kleidungsstueck_id, von, an, {
+        "bild_pfad": neu_pfad,
+        "kategorie_ids": [],
+        "favorit": False,
+        "preis": None,
+        "kaufdatum": datetime.combine(heute.date(), time(), timezone.utc),
+        "geaendert_am": heute,
+    }, nur_wenn=VERSCHENKBAR)
+    if neu is None:  # in der Zwischenzeit geändert: neue Kopie wieder weg, nichts ist halb passiert
+        if neu_pfad != alt:
+            await bildspeicher.loeschen(neu_pfad)
+        raise NichtMehrMoeglich()
+    if neu_pfad != alt:
+        await bildspeicher.loeschen(alt)
+    return neu
 
 
 async def bild_fuer_freunde(besitzer_id: str, kleidungsstueck_id: str) -> tuple[bytes, str]:

@@ -3,14 +3,15 @@
      Aufruf: freund-schrank.html?freund=<Nutzer-ID>. Seit 22.12.2026 live (Wunsch Katha): GET /api/freunde/{id}/kleidung.
      Zu sehen sind nur geteilte Teile (privat = false, ERM Entscheidung 10); das prüft das Backend, die Seite bekommt
      private Teile gar nicht erst. Filter wie im eigenen Schrank (24.11.2026), ohne Kategorien (eigene Etiketten des
-     Freundes). Ausleihen/Verschenken anfragen und die Garderobe des Freundes kommen später (Module verleihen, outfits). -->
+     Freundes). „Geschenkt bekommen“ fragt ein Teil als Geschenk an (POST /api/verleihen/anfragen, seit 22.12.2026);
+     Ausleihen und die Garderobe des Freundes kommen später (Module verleihen, outfits). -->
 <html lang="de">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sharely – Kleiderschrank eines Freundes</title>
-  <link rel="stylesheet" href="../static/css/stil.css?v=39">
-  <script src="../static/js/gemeinsam.js?v=9"></script>
+  <link rel="stylesheet" href="../static/css/stil.css?v=41">
+  <script src="../static/js/gemeinsam.js?v=11"></script>
 </head>
 <body>
 <main class="seite">
@@ -106,8 +107,9 @@
         </details>
         <div class="zeile" style="margin-top: 30px">
           <button type="button" class="knopf-dunkel" disabled title="Kommt mit dem 3D-Avatar"><span data-symbol="anprobieren"></span> Kleidung anprobieren</button>
-          <button type="button" class="knopf" id="d-anfragen" disabled title="Kommt mit dem Modul Verleihen"><span data-symbol="links"></span> Ausleihen / Verschenken anfragen</button>
+          <button type="button" class="knopf" id="d-anfragen"><span data-symbol="geschenk"></span> <span>Geschenkt bekommen</span></button>
         </div>
+        <div class="meldung" id="d-meldung" role="status"></div>
       </div>
     </div>
   </div>
@@ -266,7 +268,70 @@
     return "";
   }
 
+  // ---------- Geschenkt bekommen (seit 22.12.2026) ----------
+  // offene = meine offenen Geschenk-Vorgänge zu Teilen dieses Freundes, nach Teil-ID
+  // (gesendet: mein Wunsch; erhalten: er bietet mir das Teil an)
+  let offene = new Map();
+  async function offeneLaden() {
+    try {
+      const { erhalten, gesendet } = await holeJson("/verleihen/anfragen");
+      offene = new Map([...erhalten, ...gesendet].filter((a) => a.besitzer.id === freundId).map((a) => [a.teil.id, a]));
+    } catch { offene = new Map(); }
+  }
+
+  function geschenkKnopf(t) {
+    const knopf = document.getElementById("d-anfragen");
+    const text = knopf.querySelector("span:last-child");
+    const a = offene.get(t.id);
+    knopf.disabled = false;
+    knopf.title = "";
+    knopf.className = "knopf";
+    if (a && a.selbst_angefragt) {
+      text.textContent = "Wunsch zurückziehen";
+      knopf.className = "knopf-rand";
+      knopf.onclick = () => geschenkAktion(t, `/verleihen/anfragen/${a.id}`, { method: "DELETE" }, "Dein Wunsch ist zurückgezogen.");
+    } else if (a) {
+      text.textContent = "Geschenk annehmen";
+      knopf.onclick = () => geschenkAktion(t, `/verleihen/anfragen/${a.id}/annehmen`, { method: "POST" },
+        `${titelVon(t)} gehört jetzt dir und ist in deinem Kleiderschrank.`);
+    } else {
+      text.textContent = "Geschenkt bekommen";
+      knopf.disabled = t.verfuegbarkeit !== "verfuegbar";
+      if (knopf.disabled) knopf.title = "Das Teil ist gerade verliehen";
+      knopf.onclick = async () => {
+        if (!(await bestaetigen({ titel: "Geschenkt bekommen?", symbol: "geschenk", ja: "Anfrage senden",
+          text: `${freund.nutzername} bekommt deine Anfrage für „${titelVon(t)}“. Nimmt ${freund.nutzername} an, gehört das Teil dir.` }))) return;
+        geschenkAktion(t, "/verleihen/anfragen", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ kleidungsstueck_id: t.id, typ: "verschenken" }),
+        }, `Anfrage an ${freund.nutzername} gesendet.`);
+      };
+    }
+  }
+
+  async function geschenkAktion(t, pfad, optionen, erfolg) {
+    const knopf = document.getElementById("d-anfragen");
+    const dMeldung = document.getElementById("d-meldung");
+    knopf.disabled = true;
+    try {
+      const antwort = await api(pfad, optionen);
+      if (!antwort.ok) throw new Error(fehlerText(await antwort.json()));
+      zeigeMeldung(dMeldung, erfolg, "ok");
+      if (pfad.endsWith("/annehmen")) {  // Teil ist jetzt meins: Schrank des Freundes neu laden
+        detail.close();
+        zeigeMeldung(document.getElementById("meldung"), erfolg, "ok");
+        return laden();
+      }
+    } catch (fehler) {
+      zeigeMeldung(dMeldung, fehler.message, "fehler");
+    }
+    await offeneLaden();
+    geschenkKnopf(t);
+  }
+
   function zeigeDetail(t) {
+    document.getElementById("d-meldung").textContent = "";
+    geschenkKnopf(t);
     document.getElementById("d-titel").textContent = titelVon(t);
     const kreis = document.getElementById("d-initiale");
     kreis.className = `initiale mini ${tonVon(freund.id)}`;
@@ -302,7 +367,7 @@
   async function laden() {
     const meldung = document.getElementById("meldung");
     try {
-      const daten = await holeJson(`/freunde/${encodeURIComponent(freundId)}/kleidung`);
+      const [daten] = await Promise.all([holeJson(`/freunde/${encodeURIComponent(freundId)}/kleidung`), offeneLaden()]);
       freund = daten.freund;
       TEILE = daten.teile;
       wessen = genitiv(freund.nutzername);

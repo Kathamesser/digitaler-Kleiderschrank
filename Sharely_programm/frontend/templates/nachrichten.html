@@ -1,24 +1,25 @@
 <!doctype html>
-<!-- Mockup „Desktop · Nachrichten“. Beispieldaten: Leihvorgänge (Status angefragt) und Neuigkeiten haben noch kein Backend. -->
+<!-- Mockup „Desktop · Nachrichten“. Geschenkanfragen live aus GET /api/verleihen/anfragen (seit 22.12.2026);
+     Leihen und Neuigkeiten haben noch kein Backend (Neuigkeiten aus beispieldaten.js). -->
 <html lang="de">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sharely – Nachrichten</title>
-  <link rel="stylesheet" href="../static/css/stil.css?v=39">
-  <script src="../static/js/gemeinsam.js?v=9"></script>
-  <script src="../static/js/beispieldaten.js?v=4"></script>
+  <link rel="stylesheet" href="../static/css/stil.css?v=41">
+  <script src="../static/js/gemeinsam.js?v=11"></script>
+  <script src="../static/js/beispieldaten.js?v=5"></script>
 </head>
 <body>
 <main class="seite">
-  <div class="hinweis">Beispieldaten: Anfragen und Neuigkeiten haben noch kein Backend. Die Knöpfe ändern nur die Anzeige.</div>
+  <div class="hinweis">Beispieldaten: Neuigkeiten haben noch kein Backend. Geschenkanfragen sind echt.</div>
   <div id="meldung" class="meldung" role="status"></div>
 
   <div class="zwei-karten inhalt-wachsen" id="karten">
     <section class="weisse-karte" id="anfragen-karte">
       <div class="karte-titel">
         <span class="symbol-kasten-klein" data-symbol="tausch"></span>
-        <div><h2>Leih- &amp; Geschenk&shy;anfragen</h2><p>Freunde, die etwas aus deinem Schrank möchten</p></div>
+        <div><h2>Leih- &amp; Geschenk&shy;anfragen</h2><p>Freunde, die etwas von dir möchten oder dir etwas schenken</p></div>
       </div>
       <div id="anfragen"></div>
     </section>
@@ -36,9 +37,9 @@
 
 <script>
   // So funktioniert diese Seite (Nachrichten): zwei Karten.
-  // Links die Leih- und Geschenkanfragen von Freunden mit „Annehmen“/„Ablehnen“,
-  // rechts Neuigkeiten des Sharely-Teams zum Aufklappen. Beides kommt noch aus Beispieldaten
-  // (beispieldaten.js); die Knöpfe ändern nur die Anzeige, gespeichert wird nichts.
+  // Links die Geschenkanfragen und -angebote von Freunden mit „Annehmen“/„Ablehnen“ (live seit 22.12.2026,
+  // GET /api/verleihen/anfragen; Leihen kommt noch), rechts Neuigkeiten des Sharely-Teams zum Aufklappen
+  // (noch Beispieldaten aus beispieldaten.js, die Knöpfe dort ändern nur die Anzeige).
   // Ansicht „News“ (Profil → News, nachrichten.html?ansicht=news): nur die Neuigkeiten,
   // ohne die Anfragen-Karte und mit dem Titel „News“
   const NUR_NEWS = new URLSearchParams(location.search).get("ansicht") === "news";
@@ -53,23 +54,20 @@
     { text: "Freunde", symbol: "freunde", href: "freunde.html", art: "knopf-gelb" },
   ]);
 
-  // Kopie der Beispiel-Anfragen ([...liste] = neue Liste mit denselben Einträgen), damit wir
-  // beantwortete Anfragen entfernen können, ohne die Beispieldaten selbst zu verändern
-  const anfragen = [...LEIHANFRAGEN_BEISPIEL];
   const meldung = document.getElementById("meldung");
 
-  // Alle offenen Anfragen als Karten anzeigen; nach jedem Annehmen/Ablehnen neu aufgerufen
-  function zeigeAnfragen() {
+  // Offene Anfragen, auf die du antworten musst, als Karten; nach jedem Annehmen/Ablehnen neu geladen
+  async function zeigeAnfragen(neu = false) {
     const box = document.getElementById("anfragen");
-    if (!anfragen.length) {
+    const { erhalten } = await offeneAnfragen(neu);
+    if (!erhalten.length) {
       box.innerHTML = '<p class="leise">Keine offenen Anfragen.</p>';
       return;
     }
     // Karte baut leihanfrageKarte() aus gemeinsam.js (auch von der Freunde-Seite genutzt)
-    box.replaceChildren(...anfragen.map((a) => leihanfrageKarte(a, (text) => {
-      anfragen.splice(anfragen.indexOf(a), 1);
-      zeigeAnfragen();
-      zeigeMeldung(meldung, text, "ok");
+    box.replaceChildren(...erhalten.map((a) => leihanfrageKarte(a, (text, art) => {
+      zeigeMeldung(meldung, text, art);
+      zeigeAnfragen(true);
     })));
   }
 

@@ -139,6 +139,13 @@ async def favorit_setzen(outfit_id: str, nutzer_id: str, favorit: bool) -> Outfi
     return await _antwort(nutzer_id, neu)
 
 
+async def teil_verschenkt(kleidungsstueck_id: str, alter_besitzer_id: str) -> None:
+    """Für das Modul verleihen: Ein verschenktes Teil verschwindet aus den Outfits des Schenkenden
+    (ERM Regel 6). Outfits anderer, die es als Teil eines Freundes enthalten, prüfen beim Anzeigen
+    selbst, ob sie es noch sehen dürfen."""
+    await repository.teil_entfernen(kleidungsstueck_id, alter_besitzer_id)
+
+
 async def loeschen(outfit_id: str, nutzer_id: str) -> None:
     """Outfit löschen. Die Kleidungsstücke bleiben im Schrank."""
     if not await repository.loeschen(outfit_id, nutzer_id):

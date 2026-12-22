@@ -9,9 +9,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sharely – Kleidungsstück hinzufügen</title>
-  <link rel="stylesheet" href="../static/css/stil.css?v=39">
-  <script src="../static/js/gemeinsam.js?v=9"></script>
-  <script src="../static/js/beispieldaten.js?v=4"></script>
+  <link rel="stylesheet" href="../static/css/stil.css?v=41">
+  <script src="../static/js/gemeinsam.js?v=11"></script>
+  <script src="../static/js/beispieldaten.js?v=5"></script>
 </head>
 <body>
 <main class="seite">
@@ -595,6 +595,16 @@
     const eingabe = document.getElementById(id);
     document.getElementById(id + "-knopf").onclick = () => eingabe.click();
     eingabe.onchange = () => { bildWaehlen(eingabe.files[0]); eingabe.value = ""; };
+  }
+  // Am Laptop/PC kann das Datei-Feld keine Kamera öffnen (capture wirkt nur auf dem Handy).
+  // „pointer: coarse“ = die Seite wird hauptsächlich mit dem Finger bedient (Handy, Tablet):
+  // dort bleibt die Kamera-App des Geräts; sonst öffnet sich das Kamera-Fenster aus gemeinsam.js.
+  if (!matchMedia("(pointer: coarse)").matches) {
+    document.getElementById("kamera-knopf").onclick = async () => {
+      const foto = await kameraFoto({ titel: "Kleidungsstück fotografieren" });
+      if (foto === "datei") document.getElementById("galerie").click();
+      else if (foto) bildWaehlen(foto);
+    };
   }
   // Foto per Ziehen und Ablegen (Mockup: „Hierher ziehen“)
   rahmen.ondragover = (e) => { e.preventDefault(); rahmen.classList.add("ziehen"); };

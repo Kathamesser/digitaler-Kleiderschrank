@@ -248,6 +248,124 @@ function bestaetigen({ titel, text, ja = "Löschen", symbol = "muell" }) {
   });
 }
 
+/** Foto mit der Kamera des Laptops oder PCs aufnehmen (Fehler gefunden 22.12.2026: am Desktop ging
+ *  „Foto aufnehmen“ nicht). Warum ein eigenes Fenster? Ein Datei-Feld mit capture öffnet nur auf dem
+ *  Handy die Kamera; Desktop-Browser ignorieren capture und zeigen bloß die Dateiauswahl. Darum holen
+ *  wir uns das Kamerabild hier selbst über getUserMedia (geht nur über https oder localhost; der Browser
+ *  fragt beim ersten Mal, ob die Seite die Kamera benutzen darf).
+ *  Gibt ein Promise zurück: eine JPEG-Datei, "datei" (lieber eine Datei wählen) oder null (abgebrochen).
+ *    const foto = await kameraFoto({ titel: "Kleidungsstück fotografieren" });
+ *  Das Foto wird nicht gespiegelt gespeichert, damit z. B. Schrift auf einem Shirt lesbar bleibt;
+ *  nur die Vorschau einer Selfie-Kamera ist gespiegelt, wie man es vom Spiegel kennt. */
+function kameraFoto({ titel = "Foto aufnehmen" } = {}) {
+  return new Promise((fertig) => {
+    const fenster = document.createElement("dialog");
+    fenster.className = "blatt schmal";
+    fenster.setAttribute("aria-labelledby", "kamerafoto-titel");
+    fenster.innerHTML = `
+      <header class="blatt-kopf">
+        <h2 id="kamerafoto-titel">${SYMBOL.kamera}<span></span></h2>
+        <button type="button" class="symbolknopf" data-schliessen aria-label="Kamera schließen">${SYMBOL.schliessen}</button>
+      </header>
+      <div class="blatt-inhalt">
+        <div class="kamera-buehne breit">
+          <video autoplay playsinline muted></video>
+          <img alt="Aufgenommenes Foto" hidden>
+          <p hidden></p>
+        </div>
+      </div>
+      <footer class="blatt-fuss">
+        <button type="button" class="knopf-rand" data-zweit>Abbrechen</button>
+        <button type="button" class="knopf" data-haupt><span>${SYMBOL.kamera}</span> <span>Auslösen</span></button>
+      </footer>`;
+    fenster.querySelector("h2 span").textContent = titel;
+    const buehne = fenster.querySelector(".kamera-buehne");
+    const video = fenster.querySelector("video");
+    const aufnahme = fenster.querySelector("img");
+    const hinweis = fenster.querySelector(".kamera-buehne p");
+    const haupt = fenster.querySelector("[data-haupt]");
+    const zweit = fenster.querySelector("[data-zweit]");
+    let strom = null;      // laufende Kamera
+    let foto = null;       // aufgenommenes Foto (Datei)
+    let ergebnis = null;   // was am Ende zurückgegeben wird
+
+    // Drei Zustände wie beim Profilbild: "live" (Auslösen), "foto" (Übernehmen/Nochmal),
+    // "hinweis" (keine Kamera möglich: Erklärung und „Bild aus Datei wählen“)
+    function zustand(art, text) {
+      video.hidden = art !== "live";
+      aufnahme.hidden = art !== "foto";
+      hinweis.hidden = art !== "hinweis";
+      buehne.classList.toggle("ohne-rahmen", art === "hinweis");
+      if (text) hinweis.textContent = text;
+      haupt.lastElementChild.textContent = { live: "Auslösen", foto: "Übernehmen", hinweis: "Bild aus Datei wählen" }[art];
+      haupt.firstElementChild.innerHTML = SYMBOL[{ live: "kamera", foto: "ok", hinweis: "hochladen" }[art]];
+      haupt.disabled = false;
+      zweit.textContent = art === "foto" ? "Nochmal" : "Abbrechen";
+    }
+
+    function kameraAus() {
+      if (strom) strom.getTracks().forEach((spur) => spur.stop()); // Kamera-Licht geht aus
+      strom = null;
+    }
+
+    async function kameraAn() {
+      foto = null;
+      if (!navigator.mediaDevices?.getUserMedia) {
+        return zustand("hinweis", "Dieser Browser erlaubt hier keinen Kamerazugriff. Du kannst stattdessen ein Bild aus einer Datei wählen.");
+      }
+      haupt.disabled = true;
+      try {
+        // "environment" = Rückkamera, falls es eine gibt; ein Laptop nimmt einfach seine Webcam
+        strom = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+          audio: false,
+        });
+        video.srcObject = strom;
+        // Nur eine Rückkamera wird nicht gespiegelt; Webcams zeigen ihr Bild wie ein Spiegel
+        const richtung = strom.getVideoTracks()[0]?.getSettings().facingMode;
+        video.classList.toggle("gespiegelt", richtung !== "environment");
+        zustand("live");
+      } catch (fehler) {
+        const text = fehler.name === "NotAllowedError"
+          ? "Der Zugriff auf die Kamera wurde nicht erlaubt. Du kannst ihn in den Browser-Einstellungen (Schloss-Symbol neben der Adresse) freigeben oder ein Bild aus einer Datei wählen."
+          : "Es wurde keine Kamera gefunden oder sie wird gerade von einem anderen Programm benutzt.";
+        zustand("hinweis", text);
+      }
+    }
+
+    // Das aktuelle Kamerabild in eine unsichtbare Zeichenfläche (canvas) malen und als JPEG speichern
+    function ausloesen() {
+      if (!video.videoWidth) return; // Kamera liefert noch kein Bild
+      const leinwand = Object.assign(document.createElement("canvas"), { width: video.videoWidth, height: video.videoHeight });
+      leinwand.getContext("2d").drawImage(video, 0, 0);
+      leinwand.toBlob((blob) => {
+        foto = new File([blob], "kamera.jpg", { type: "image/jpeg" });
+        aufnahme.src = URL.createObjectURL(foto);
+        kameraAus();
+        zustand("foto");
+      }, "image/jpeg", 0.9);
+    }
+
+    haupt.onclick = () => {
+      if (!video.hidden) return ausloesen();
+      ergebnis = foto || "datei"; // Übernehmen oder (im Hinweis-Zustand) lieber eine Datei
+      fenster.close();
+    };
+    zweit.onclick = () => (foto ? kameraAn() : fenster.close());
+    fensterVerdrahten(fenster); // ✕ und Klick neben das Fenster schließen
+    // „close“ kommt bei jedem Schließen (auch Esc): Kamera aus, Antwort geben, Fenster wegräumen
+    fenster.addEventListener("close", () => {
+      kameraAus();
+      if (aufnahme.src) URL.revokeObjectURL(aufnahme.src);
+      fenster.remove();
+      fertig(ergebnis);
+    });
+    document.body.append(fenster);
+    fenster.showModal();
+    kameraAn();
+  });
+}
+
 /** „Lenas“, „Jonas’“: Vorname im Genitiv für Titel wie „Lenas Kleiderschrank“. */
 // Endet der Vorname auf s, ß, x oder z, kommt nur ein Apostroph dran, sonst ein „s“.
 function genitiv(name) {
@@ -343,11 +461,16 @@ function tableiste() {
       text.classList.add("mit-lang");
       link.append(lang);
     }
-    // Zahl am Tab „Nachrichten“: offene Leihanfragen + ungelesene Neuigkeiten, wie im Hauptmenü.
-    // Bis Nachrichten ein Backend haben, aus beispieldaten.js (nur auf Seiten, die sie laden).
-    if (tab.href === "nachrichten.html" && typeof LEIHANFRAGEN_BEISPIEL !== "undefined") {
-      const neu = LEIHANFRAGEN_BEISPIEL.length + NEUIGKEITEN_BEISPIEL.filter((n) => !n.gelesen).length;
-      if (neu) link.insertAdjacentHTML("beforeend", `<span class="tab-zahl" aria-label="${neu} neu">${neu}</span>`);
+    // Zahl am Tab „Nachrichten“ (Tablet): offene Anfragen, auf die man antworten muss (live, 22.12.2026)
+    // + ungelesene Neuigkeiten (noch aus beispieldaten.js, nur auf Seiten, die sie laden).
+    // Am Tab „Freunde“ (Handy, dort stehen die Anfragen): nur die offenen Anfragen.
+    if (tab.href === "nachrichten.html" || tab.href === "freunde.html") {
+      const news = tab.href === "nachrichten.html" && typeof NEUIGKEITEN_BEISPIEL !== "undefined"
+        ? NEUIGKEITEN_BEISPIEL.filter((n) => !n.gelesen).length : 0;
+      offeneAnfragen().then(({ erhalten }) => {
+        const neu = erhalten.length + news;
+        if (neu) link.insertAdjacentHTML("beforeend", `<span class="tab-zahl" aria-label="${neu} neu">${neu}</span>`);
+      });
     }
     leiste.append(link);
   }
@@ -378,37 +501,66 @@ function fussleiste(knoepfe) {
   document.querySelector("main").append(leiste);
 }
 
-/** Karte für eine Leih- oder Geschenkanfrage eines Freundes (Nachrichten-Seite und, auf dem Handy,
- *  Freunde-Seite). a: Eintrag wie in LEIHANFRAGEN_BEISPIEL. fertig(text): wird nach „Annehmen“ oder
- *  „Ablehnen“ mit einem Bestätigungstext aufgerufen; die Seite entfernt dann die Anfrage und zeigt den Text. */
+/** Offene Leih- und Geschenkanfragen ({erhalten, gesendet}) aus GET /api/verleihen/anfragen, je Seite nur
+ *  einmal geladen (Tab-Zahl, Hauptmenü, Nachrichten, Freunde). Ohne Anmeldung oder bei Fehlern: leer. */
+let _offeneAnfragen = null;
+function offeneAnfragen(neu = false) {
+  if (neu || !_offeneAnfragen) {
+    _offeneAnfragen = api("/verleihen/anfragen", { weiterleiten: false })
+      .then((a) => (a.ok ? a.json() : { erhalten: [], gesendet: [] }))
+      .catch(() => ({ erhalten: [], gesendet: [] }));
+  }
+  return _offeneAnfragen;
+}
+
+/** Karte für eine Geschenkanfrage, auf die man antworten muss (Nachrichten-Seite und, auf dem Handy,
+ *  Freunde-Seite), live seit 22.12.2026. a: Eintrag aus GET /api/verleihen/anfragen („erhalten“).
+ *  Zwei Fälle: Ein Freund wünscht sich ein eigenes Teil (angefragt_von = empfaenger), oder ein Freund
+ *  möchte dir ein Teil schenken (angefragt_von = besitzer). „Annehmen“/„Ablehnen“ gehen ans Backend;
+ *  danach ruft die Karte fertig(text, art) auf (art „ok“ oder „fehler“), die Seite lädt neu und zeigt den Text. */
 function leihanfrageKarte(a, fertig) {
   const karte = document.createElement("article");
   karte.className = "anfrage-karte";
-  const leihen = a.typ === "leihen";
-  const frist = a.bis ? `bis ${a.bis}` : "unbefristet";
+  const wunsch = a.angefragt_von === "empfaenger";           // Freund möchte MEIN Teil
+  const person = wunsch ? a.empfaenger : a.besitzer;         // wer gefragt hat
+  const teil = titelVon(a.teil);
   karte.innerHTML = `
-    <span class="initiale ${a.ton}"></span>
+    <span class="initiale ${tonVon(person.id)}"></span>
     <div class="text"><strong></strong><span></span><small></small></div>
-    <span class="typ-marke ${a.typ}">${leihen ? SYMBOL.tausch : SYMBOL.geschenk} ${leihen ? "Leihen" : "Geschenk"}</span>
+    <span class="typ-marke ${a.typ}">${SYMBOL.geschenk} Geschenk</span>
     <div class="aktionen">
-      <span class="teil"><span class="mini-kachel ${a.teilTon}">${SYMBOL.buegel}</span><span class="teil-name"></span></span>
+      <span class="teil"><span class="mini-kachel ${tonVon(a.teil.id)}"><img alt=""></span><span class="teil-name"></span></span>
       <button type="button" class="knopf">Annehmen</button>
       <button type="button" class="knopf-rand">Ablehnen</button>
     </div>`;
   // Namen und Texte per textContent, damit sie nie als HTML gelesen werden
-  karte.querySelector(".initiale").textContent = a.von[0];
-  karte.querySelector("strong").textContent = a.von;
-  karte.querySelector(".text span").textContent = leihen
-    ? `möchte deine ${a.teil} leihen · ${frist}`
-    : `möchte deine ${a.teil} geschenkt bekommen`;
-  karte.querySelector("small").textContent = a.wann;
-  karte.querySelector(".teil-name").textContent = a.teil;
-  const vorname = a.von.split(" ")[0];
-  // Annehmen: leihen → Teil wird verliehen; verschenken → Besitzwechsel (ERM Entscheidung 4)
-  karte.querySelector(".knopf").onclick = () => fertig(leihen
-    ? `${a.teil} ist jetzt an ${vorname} verliehen.`
-    : `${a.teil} gehört jetzt ${vorname}.`);
-  karte.querySelector(".knopf-rand").onclick = () => fertig(`Anfrage von ${vorname} abgelehnt.`);
+  karte.querySelector(".initiale").textContent = person.nutzername[0].toUpperCase();
+  karte.querySelector("strong").textContent = person.nutzername;
+  karte.querySelector(".text span").textContent = wunsch
+    ? `möchte „${teil}“ von dir geschenkt bekommen${a.notiz ? ` · „${a.notiz}“` : ""}`
+    : `möchte dir „${teil}“ schenken${a.notiz ? ` · „${a.notiz}“` : ""}`;
+  karte.querySelector("small").textContent = new Date(a.angefragt_am).toLocaleDateString("de-DE");
+  karte.querySelector(".teil-name").textContent = teil;
+  const img = karte.querySelector(".mini-kachel img");
+  img.src = bildUrl(a.teil);
+  img.onerror = () => { img.parentElement.innerHTML = SYMBOL.buegel; };
+
+  async function antworten(annehmen) {
+    if (annehmen && wunsch && !(await bestaetigen({ titel: "Wirklich verschenken?", symbol: "geschenk", ja: "Verschenken",
+      text: `„${teil}“ gehört danach ${person.nutzername} und verschwindet aus deinem Schrank und deinen Outfits.` }))) return;
+    for (const k of karte.querySelectorAll("button")) k.disabled = true;
+    try {
+      const antwort = await api(`/verleihen/anfragen/${encodeURIComponent(a.id)}/${annehmen ? "annehmen" : "ablehnen"}`, { method: "POST" });
+      if (!antwort.ok) throw new Error(fehlerText(await antwort.json()));
+      fertig(!annehmen ? `Anfrage von ${person.nutzername} abgelehnt.`
+        : wunsch ? `„${teil}“ gehört jetzt ${person.nutzername}.`
+        : `„${teil}“ gehört jetzt dir und ist in deinem Kleiderschrank.`, "ok");
+    } catch (fehler) {
+      fertig(fehler.message, "fehler");
+    }
+  }
+  karte.querySelector(".knopf").onclick = () => antworten(true);
+  karte.querySelector(".knopf-rand").onclick = () => antworten(false);
   return karte;
 }
 

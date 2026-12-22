@@ -98,20 +98,25 @@ async def loeschen(outfit_id: str, nutzer_id: str) -> bool:
     return ergebnis.deleted_count == 1
 
 
-async def teil_entfernen(kleidungsstueck_id: str) -> None:
-    """Ein gelöschtes Kleidungsstück aus allen Outfits nehmen, auch aus denen von Freunden
-    (seit 22.12.2026 dürfen Outfits Teile von Freunden enthalten). Bewusst ohne nutzer_id:
-    kleidung/service.py ruft das erst auf, nachdem der Besitzer sein Teil gelöscht hat.
+async def teil_entfernen(kleidungsstueck_id: str, nur_nutzer_id: str | None = None) -> None:
+    """Ein Kleidungsstück aus Outfits nehmen.
+
+    Ohne `nur_nutzer_id` (Teil gelöscht): aus allen Outfits, auch aus denen von Freunden (seit
+    22.12.2026 dürfen Outfits Teile von Freunden enthalten); kleidung/service.py ruft das erst auf,
+    nachdem der Besitzer sein Teil gelöscht hat. Mit `nur_nutzer_id` (Teil verschenkt, ERM Regel 6):
+    nur aus den Outfits dieses Nutzers.
 
     Reihenfolge ist wichtig: Die Prüfregel verlangt mindestens ein Teil pro Outfit. Deshalb
     zuerst die Outfits löschen, die nur noch aus diesem Teil bestehen, dann das Teil aus den
     übrigen herausnehmen ($pull = „aus der Liste entfernen“)."""
     teil = ObjectId(kleidungsstueck_id)
+    wer = {"nutzer_id": ObjectId(nur_nutzer_id)} if nur_nutzer_id else {}
     await _collection().delete_many({
+        **wer,
         "teile": {"$size": 1},
         "teile.kleidungsstueck_id": teil,
     })
     await _collection().update_many(
-        {"teile.kleidungsstueck_id": teil},
+        {**wer, "teile.kleidungsstueck_id": teil},
         {"$pull": {"teile": {"kleidungsstueck_id": teil}}},
     )

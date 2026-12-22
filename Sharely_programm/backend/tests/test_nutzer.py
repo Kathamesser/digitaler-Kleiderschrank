@@ -12,8 +12,7 @@ from app.core.sicherheit import TEST_NUTZER_ID
 from app.main import app
 from app.module.nutzer import repository
 
-PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 100
-JPEG = b"\xff\xd8\xff\xe0" + b"\x00" * 100
+from tests.bilder_hilfe import JPEG, PNG  # echte kleine Bilder (Metadaten-Prüfung, app/core/bilder.py)
 
 
 @pytest.fixture
@@ -91,3 +90,15 @@ def test_keine_bilddatei(client):
 def test_bild_zu_gross(client, monkeypatch):
     monkeypatch.setattr(get_settings(), "max_bild_mb", 0)
     assert hochladen(client).status_code == 413
+
+
+def test_profilbild_wird_ohne_gps_gespeichert(client):
+    """Datenschutz (22.12.2026): Auch beim Profilbild fällt der Aufnahmeort weg."""
+    import io
+    from PIL import Image
+    from tests.bilder_hilfe import bild_mit_gps
+
+    url = hochladen(client, bild_mit_gps("JPEG"), "handy.jpg").json()["profilbild_url"]
+    gespeichert = client.get(url).content
+    assert len(Image.open(io.BytesIO(gespeichert)).getexif()) == 0
+    assert b"Testhandy" not in gespeichert

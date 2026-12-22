@@ -19,10 +19,10 @@ from app.core.sicherheit import TEST_NUTZER_ID
 from app.main import app
 from app.module.kleidung import repository
 from app.module.outfits import repository as outfits_repository
+from app.module.verleihen import repository as verleihen_repository
 from app.module.kleidung.schemas import Messpunkt
 
-PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 100
-JPEG = b"\xff\xd8\xff\xe0" + b"\x00" * 100
+from tests.bilder_hilfe import JPEG, PNG  # echte kleine Bilder (Metadaten-Prüfung, app/core/bilder.py)
 
 
 @pytest.fixture
@@ -70,6 +70,13 @@ def client(monkeypatch, tmp_path, als_test_nutzer):
         entfernt_aus_outfits.append(kleidungsstueck_id)
 
     monkeypatch.setattr(outfits_repository, "teil_entfernen", teil_entfernen)
+    # Leihvorgänge zum Teil werden mitgelöscht (ERM Abschnitt 8); hier nur mitschreiben
+    vorgaenge_geloescht: list[str] = []
+
+    async def loeschen_zum_teil(kleidungsstueck_id):
+        vorgaenge_geloescht.append(kleidungsstueck_id)
+
+    monkeypatch.setattr(verleihen_repository, "loeschen_zum_teil", loeschen_zum_teil)
     monkeypatch.setattr(repository, "loeschen", loeschen)
     monkeypatch.setattr(repository, "aendern", aendern)
     monkeypatch.setattr(repository, "anlegen", anlegen)
@@ -535,3 +542,15 @@ def test_material_als_liste_bleibt_lesbar(client):
         k = hochladen(client).json()
         client.speicher[k["id"]]["material"] = alt
         assert client.get(f"/api/kleidung/{k['id']}").json()["material"] == neu
+
+
+def test_foto_wird_ohne_gps_gespeichert(client):
+    """Datenschutz (22.12.2026): Der Aufnahmeort aus dem Handyfoto landet nicht im Bildspeicher."""
+    import io
+    from PIL import Image
+    from tests.bilder_hilfe import bild_mit_gps
+
+    k = hochladen(client, bild=bild_mit_gps("JPEG"), dateiname="handy.jpg").json()
+    gespeichert = client.get(k["bild_url"]).content
+    assert len(Image.open(io.BytesIO(gespeichert)).getexif()) == 0
+    assert b"Testhandy" not in gespeichert

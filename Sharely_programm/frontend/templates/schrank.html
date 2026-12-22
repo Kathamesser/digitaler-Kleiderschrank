@@ -6,9 +6,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sharely – Kleiderschrank</title>
-  <link rel="stylesheet" href="../static/css/stil.css?v=39">
-  <script src="../static/js/gemeinsam.js?v=9"></script>
-  <script src="../static/js/beispieldaten.js?v=4"></script>
+  <link rel="stylesheet" href="../static/css/stil.css?v=41">
+  <script src="../static/js/gemeinsam.js?v=11"></script>
+  <script src="../static/js/beispieldaten.js?v=5"></script>
 </head>
 <body>
 <main class="seite">
@@ -149,9 +149,11 @@
   const neu = new URLSearchParams(location.search).get("neu");
   const geaendert = new URLSearchParams(location.search).get("geaendert"); // nach dem Bearbeiten
   const geloescht = new URLSearchParams(location.search).get("geloescht"); // nach dem Löschen (Detailansicht)
-  if (neu || geaendert || geloescht) {
+  const verschenkt = new URLSearchParams(location.search).get("verschenkt"); // nach dem Verschenken (22.12.2026)
+  if (neu || geaendert || geloescht || verschenkt) {
     const text = neu ? `${neu} wurde deinem Kleiderschrank hinzugefügt.`
       : geaendert ? `Deine Änderungen an ${geaendert} sind gespeichert.`
+      : verschenkt ? `${verschenkt} ist verschenkt und gehört jetzt deinem Freund.`
       : `${geloescht} wurde aus deinem Kleiderschrank gelöscht.`;
     zeigeMeldung(meldung, text, "ok");
     history.replaceState(null, "", "schrank.html");

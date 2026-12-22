@@ -17,8 +17,7 @@ from app.main import app
 from app.module.kleidung import repository as kleidung_repository
 from app.module.nutzer import repository as nutzer_repository
 
-PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 100
-JPEG = b"\xff\xd8\xff\xe0" + b"\x00" * 100
+from tests.bilder_hilfe import JPEG, PNG  # echte kleine Bilder (Metadaten-Prüfung, app/core/bilder.py)
 BUCKET = "sharely-test"
 
 

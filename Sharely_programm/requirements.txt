@@ -13,3 +13,5 @@ pwdlib[argon2]>=0.2
 email-validator>=2.2
 # Bilder im Railway Storage Bucket (S3-kompatibel), siehe app/core/bildspeicher.py
 boto3>=1.35
+# Fotos lesen und ohne Metadaten (z. B. GPS-Ort) neu speichern, siehe app/core/bilder.py
+pillow>=10.4

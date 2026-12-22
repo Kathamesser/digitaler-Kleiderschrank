@@ -277,7 +277,7 @@ def test_modul_kleidung_speichert_passend(monkeypatch, tmp_path, als_test_nutzer
 
     monkeypatch.setattr(repository, "_collection", lambda: FakeCollection())
     monkeypatch.setattr(get_settings(), "upload_ordner", str(tmp_path))
-    png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 100
+    from tests.bilder_hilfe import PNG as png  # echtes kleines Bild
     with TestClient(app) as client:
         antwort = client.post("/api/kleidung", data={"kleidungsart": "jacken"}, files={"bild": ("teil.png", png)})
     assert antwort.status_code == 201, antwort.text
