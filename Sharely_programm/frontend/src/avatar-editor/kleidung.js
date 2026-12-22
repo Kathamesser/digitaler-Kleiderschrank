@@ -61,6 +61,9 @@ const HANG = 0;
 // Nippel größtenteils verschwinden (auffuellen = Glättungsschritte). Das Shirt richtet sich dort nach dieser Form,
 // nicht nach der Haut. Der BH selbst wird unverändert gezeichnet (4 mm über der Haut, Aussehen wie online). (Zusammenschieben der Brüste wurde ausprobiert und auf Wunsch von Christian wieder entfernt.)
 const BH_FORM = { auffuellen: 40 };
+// Hosenbündchen am Bein (Vorlage Christian, 22.12.2026): Höhe des Bündchens und Länge, auf der sich der Stoff
+// darüber aufbauscht (bis „dicke“ weiter außen), in Metern
+const BUENDCHEN = { hoehe: 0.07, bausch: 0.14, dicke: 0.012 };
 
 // Körperteile je Eckpunkt (Attribut „teil“), damit z. B. Ärmel und Rumpf getrennt geschnitten werden können
 const TEIL = { rumpf: 0, arm: 1, hand: 2, kopf: 3, fuss: 4 };
@@ -134,7 +137,37 @@ float kleidung(out vec3 farbe, bool mitShirt) {
     if ((rumpf || fuss) && p.y < bund && p.y > saum) {
       farbe = kFarbeHose;
       if (bund - p.y < 0.035) farbe *= 1.12;                      // Bund
-      if (p.y - saum < 0.04) farbe *= 0.86 + 0.06 * step(0.5, fract(atan(p.z, p.x - sign(p.x) * 0.1) * 40.0)); // Bündchen
+      // Beinbündchen nach Vorlage (Christian, 22.12.2026): 7 cm elastischer Strick, eng anliegend, mit
+      // waagerechten Raffungen (leicht gewellt) und feinen senkrechten Rippen, oben eine Naht. Darüber bauscht
+      // sich der Stoff etwas auf (Form im Vertex-Shader, BUENDCHEN), mit weichen senkrechten Falten.
+      float winkel = atan(kNorm.z, kNorm.x);                      // rund ums Bein, aus der Flächenrichtung
+      float hb = p.y - saum;
+      if (hb < ${BUENDCHEN.hoehe.toFixed(3)}) {
+        float welle = p.y + 0.0012 * sin(winkel * 9.0);
+        farbe *= 0.92 * (0.72 + 0.28 * smoothstep(-0.7, 0.8, sin(welle * 6.2832 / 0.008)));
+        farbe *= 0.9 + 0.1 * smoothstep(-0.4, 0.4, sin(winkel * 60.0));
+        farbe *= mix(0.55, 1.0, smoothstep(0.002, 0.006, ${BUENDCHEN.hoehe.toFixed(3)} - hb));   // Naht und Schatten oben
+        farbe *= mix(0.8, 1.0, smoothstep(0.0, 0.006, hb));       // Kante unten
+      } else if (hb < ${(BUENDCHEN.hoehe + BUENDCHEN.bausch).toFixed(3)}) {
+        float t = (hb - ${BUENDCHEN.hoehe.toFixed(3)}) / ${BUENDCHEN.bausch.toFixed(3)};
+        farbe *= 1.0 - 0.14 * (1.0 - t) * (0.5 + 0.5 * sin(winkel * 7.0 + hb * 25.0));
+      }
+      // Seitentaschen nach Vorlage: schräger Eingriff knapp vor der Seitennaht, 3 cm unter dem Bund beginnend,
+      // 15 cm lang. Gemessen wird rund um die Hüfte über die Flächenrichtung (0 = vorne, 90° = Seite).
+      if (rumpf && kNorm.z > -0.2) {
+        float seite = atan(abs(kNorm.x), kNorm.z);
+        float oben = bund - 0.03, unten = bund - 0.18;
+        if (p.y < oben + 0.004 && p.y > unten - 0.004) {
+          float t = clamp((oben - p.y) / (oben - unten), 0.0, 1.0);
+          float linie = 0.98 + 0.22 * t;                           // Eingriff läuft nach unten zur Seite
+          float d = (seite - linie) * 0.16;                       // ungefähr in Metern (Hüftradius 16 cm)
+          float ende = max(p.y - oben, unten - p.y);              // über/unter dem Eingriff
+          float dist = max(abs(d), ende);
+          farbe *= mix(0.45, 1.0, smoothstep(0.001, 0.003, dist));                  // Eingriff
+          if (d > 0.0 && d < 0.015 && ende < 0.0) farbe *= 0.8 + 0.2 * smoothstep(0.0, 0.015, d); // Schatten dahinter
+          if (d < 0.0 && d > -0.005 && ende < 0.0) farbe *= 1.12;                      // Kante der Tasche
+        }
+      }
       farbe *= naht(bund - p.y) * naht(p.y - saum);
       if (kAn[4] > 0.5) farbe *= mix(0.6, 1.0, smoothstep(0.0, 0.015, kTaille - 0.07 - p.y)); // Schatten unter dem Shirt
       return 2.0;
@@ -300,11 +333,16 @@ export class Kleidung {
     Object.assign(shader.uniforms, this.werte);
     const istShirt = art === "shirt";
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", `#include <common>\n${VERT_KOPF}${istShirt ? "attribute vec3 kOrt, kOrtNormale;" : "uniform float kAn[5];"}`)
+      .replace("#include <common>", `#include <common>\n${VERT_KOPF}${istShirt ? "attribute vec3 kOrt, kOrtNormale;" : "uniform float kAn[5];\nuniform float kKnoechel;"}`)
       .replace("#include <morphtarget_vertex>", `#include <morphtarget_vertex>
         kTeil = teil;
         ${istShirt ? "kPos = kOrt; kNorm = kOrtNormale;" : "kPos = position; kNorm = normal;"}
-        ${art === "huelle" ? `transformed += normalize(objectNormal) * ${ABSTAND.toFixed(4)};` : ""}`);
+        ${art === "huelle" ? `float kBausch = 0.0;
+        if (kAn[3] > 0.5) {   // Hose: über dem Beinbündchen bauscht sich der Stoff auf (BUENDCHEN)
+          float hb = position.y - kKnoechel - 0.012 - ${BUENDCHEN.hoehe.toFixed(3)};
+          kBausch = ${BUENDCHEN.dicke.toFixed(4)} * smoothstep(-0.004, 0.008, hb) * (1.0 - smoothstep(0.0, ${BUENDCHEN.bausch.toFixed(3)}, hb));
+        }
+        transformed += normalize(objectNormal) * (${ABSTAND.toFixed(4)} + kBausch);` : ""}`);
     const regel = {
       haut: "if (kleidung(kFarbe, false) > 0.5) discard;",
       huelle: "if (kleidung(kFarbe, false) < 0.5) discard; diffuseColor.rgb = kFarbe;",

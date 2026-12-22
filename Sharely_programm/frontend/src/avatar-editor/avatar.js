@@ -24,6 +24,8 @@ export const MESSPUNKTE_URL = new URL("../../../assets/avatar/messpunkte.json", 
 
 // Punkt, auf den die Kamera schaut (etwa Hüfthöhe; x, y, z in Metern, y = Höhe)
 const KAMERA_ZIEL = new THREE.Vector3(0, 0.88, 0);
+// So weit lässt sich der Blickpunkt nach unten (Füße) und oben (Kopf) schieben, in Metern
+const HOEHE_GRENZEN = [0.08, 1.75];
 // Blickwinkel der drei festen Ansichten (Math.PI = halbe Drehung, also von hinten)
 const ANSICHTEN = { vorne: 0, seite: Math.PI / 2, hinten: Math.PI };
 
@@ -66,9 +68,12 @@ export class AvatarAnsicht {
     // herumdrehen und zoomen; die Grenzen unten verhindern zu nah, zu weit und Blick von unten.
     this.kamera = new THREE.PerspectiveCamera(30, 1, 0.05, 50);
     this.steuerung = new OrbitControls(this.kamera, this.renderer.domElement);
-    this.steuerung.enablePan = false;
+    // Hoch- und Runterschieben (Christian, 22.12.2026: Hose und Socken in Nahaufnahme ansehen): rechte Maustaste,
+    // Strg/Umschalt + Ziehen oder zwei Finger. Nur senkrecht, siehe hoeheBegrenzen().
+    this.steuerung.enablePan = true;
+    this.steuerung.screenSpacePanning = true;
     this.steuerung.enableDamping = true;
-    this.steuerung.minDistance = 1.2;
+    this.steuerung.minDistance = 0.7;
     this.steuerung.maxDistance = 6;
     this.steuerung.minPolarAngle = 0.2;
     this.steuerung.maxPolarAngle = Math.PI / 2 + 0.15;
@@ -80,6 +85,7 @@ export class AvatarAnsicht {
     // Die Zeichenschleife: vor jedem Bild die Steuerung aktualisieren und die Szene neu zeichnen
     this.renderer.setAnimationLoop(() => {
       this.steuerung.update();
+      this.hoeheBegrenzen();
       this.renderer.render(this.szene, this.kamera);
     });
   }
@@ -116,6 +122,18 @@ export class AvatarAnsicht {
       }
     }
     this.kleidung?.formAnpassen(); // lockere Shirt-Hülle folgt der Figur (kleidung.js)
+  }
+
+  /**
+   * Der Blickpunkt bleibt auf der Mittelachse der Figur und zwischen Füßen und Kopf. Schiebt der Nutzer seitlich,
+   * wird das zurückgenommen; Kamera und Blickpunkt bewegen sich immer gemeinsam, der Blickwinkel bleibt gleich.
+   */
+  hoeheBegrenzen() {
+    const ziel = this.steuerung.target;
+    const neu = new THREE.Vector3(0, Math.min(HOEHE_GRENZEN[1], Math.max(HOEHE_GRENZEN[0], ziel.y)), 0);
+    if (neu.distanceToSquared(ziel) < 1e-12) return;
+    this.kamera.position.add(neu.clone().sub(ziel));
+    ziel.copy(neu);
   }
 
   /** Kamera auf eine feste Ansicht drehen: "vorne", "seite" oder "hinten". */
