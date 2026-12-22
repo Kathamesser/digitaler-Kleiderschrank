@@ -23,7 +23,7 @@ from app.core.sicherheit import alle_sitzungen_beenden, passwort_hashen, passwor
 # Bildprüfung wie beim Kleidungsstück, über dessen service.py (Regel in backend/README.md)
 from app.module.kleidung.service import BildUngueltig, BildZuGross, SpeicherVoll, bild_format, platz_pruefen, speichergrenze_text
 from app.module.nutzer import repository
-from app.module.nutzer.schemas import ProfilAntwort, RegistrierenAnfrage
+from app.module.nutzer.schemas import NutzerTreffer, ProfilAntwort, RegistrierenAnfrage
 
 
 # Eigene Fehlerarten („Exceptions“). Die Küche meldet damit, WAS schiefging; der Kellner
@@ -153,6 +153,27 @@ async def anmelden(nutzername: str, passwort: str) -> str:
     if not passwort_pruefen(passwort, (nutzer or {}).get("passwort_hash")):
         raise AnmeldungFalsch()
     return str(nutzer["_id"])
+
+
+# Nutzersuche (Freunde finden, 22.12.2026): ab 2 Zeichen, höchstens 10 Treffer. Die Grenzen machen es
+# mühsam, alle Nutzernamen auf einmal auszulesen (Datenschutz), und halten die Liste übersichtlich.
+SUCHE_MIN_ZEICHEN = 2
+SUCHE_MAX_TREFFER = 10
+
+
+async def suchen(wort: str, nutzer_id: str) -> list[NutzerTreffer]:
+    """Andere Nutzer, deren Nutzername mit dem Suchwort beginnt. Zu kurz → leere Liste."""
+    wort = wort.strip()
+    if len(wort) < SUCHE_MIN_ZEICHEN:
+        return []
+    return [NutzerTreffer(**n) for n in await repository.suchen(wort[:30], nutzer_id, SUCHE_MAX_TREFFER)]
+
+
+async def nutzernamen(nutzer_ids: list[str]) -> dict[str, str]:
+    """Für andere Module (z. B. freunde): Nutzernamen zu IDs, {id: nutzername}. Gelöschte/unbekannte fehlen."""
+    if not nutzer_ids:
+        return {}
+    return await repository.nutzernamen(list(dict.fromkeys(nutzer_ids)))
 
 
 async def profil(nutzer_id: str) -> ProfilAntwort:

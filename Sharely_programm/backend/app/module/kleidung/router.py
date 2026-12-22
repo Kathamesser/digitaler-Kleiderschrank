@@ -79,7 +79,9 @@ def angaben_aus_formular(
     favorit: Annotated[bool, Form()] = False,
     privat: Annotated[bool, Form()] = False,
     farbe: Annotated[Farbe | None, Form()] = None,
-    material: Annotated[Material | None, Form()] = None,
+    # Als Liste angenommen, damit zwei mitgeschickte Materialien auffallen (422) statt still
+    # das letzte zu nehmen; erlaubt ist höchstens eins (Prüfung im Schema)
+    material: Annotated[list[Material] | None, Form()] = None,
     saison: Annotated[list[Saison] | None, Form()] = None,
     preis: Annotated[float | None, Form(description="in Euro")] = None,
     kaufdatum: Annotated[date | None, Form()] = None,

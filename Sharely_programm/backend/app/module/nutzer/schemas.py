@@ -43,6 +43,14 @@ class PasswortZuruecksetzenAnfrage(BaseModel):
     passwort: str = Field(max_length=200)
 
 
+class NutzerTreffer(BaseModel):
+    """Ein Treffer der Nutzersuche (Freunde finden). Bewusst nur ID und Nutzername:
+    E-Mail, Profilbild und „Mitglied seit“ sieht ein Fremder nicht (Datenschutz)."""
+
+    id: str
+    nutzername: str
+
+
 class ProfilAntwort(BaseModel):
     """Das eigene Profil (ERM: Nutzer). Passwort-Hash und Ist_Admin gibt die API nie heraus."""
 

@@ -218,6 +218,8 @@ def test_stammdaten_erfuellen_pruefregeln():
     ("kleidungsstuecke", {"farbe": "tuerkis"}, "farbe"),
     ("kleidungsstuecke", {"masse": [{"messpunkt": "nase", "wert_cm": 3}]}, "messpunkt"),
     ("kleidungsstuecke", {"saison": ["winter", "winter"]}, "saison"),
+    ("kleidungsstuecke", {"material": ["leder"]}, "material"),
+    ("kleidungsstuecke", {"material": "kunststoff"}, "material"),
     ("kleidungsstuecke", {"nutzer_id": "kein ObjectId"}, "nutzer_id"),
     ("outfits", {"teile": []}, "teile"),
     ("figuren", {"regler": {"gewicht": 150}}, "gewicht"),

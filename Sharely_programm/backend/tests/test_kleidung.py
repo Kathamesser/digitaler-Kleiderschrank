@@ -78,6 +78,7 @@ def client(monkeypatch, tmp_path, als_test_nutzer):
     monkeypatch.setattr(repository, "reihenfolge_setzen", reihenfolge_setzen)
     monkeypatch.setattr(get_settings(), "upload_ordner", str(tmp_path))
     with TestClient(app) as c:
+        c.speicher = speicher  # für Tests, die alte Einträge direkt „in der Datenbank“ nachbauen
         yield c
 
 
@@ -111,7 +112,7 @@ def test_alle_eigenschaften(client):
         favorit="true",
         privat="true",
         farbe="dunkelblau",
-        material="wolle",
+        material="kaschmir",
         saison=["herbst", "winter"],
         preis="89.999",
         kaufdatum="2025-11-02",
@@ -128,7 +129,8 @@ def test_alle_eigenschaften(client):
     k = antwort.json()
     assert k["name"] == "Wintermantel"
     assert k["favorit"] is True and k["privat"] is True
-    assert (k["farbe"], k["material"]) == ("dunkelblau", "wolle")
+    assert k["farbe"] == "dunkelblau"
+    assert k["material"] == "kaschmir"
     assert k["saison"] == ["herbst", "winter"]
     assert k["preis"] == 90.0
     assert k["kaufdatum"] == "2025-11-02"
@@ -188,6 +190,7 @@ def test_kaufdatum_in_zukunft_wird_abgelehnt(client):
 def test_ungueltige_auswahl_wird_abgelehnt(client):
     assert hochladen(client, farbe="dunkelgrün").status_code == 422
     assert hochladen(client, material="Denim").status_code == 422
+    assert hochladen(client, material=["baumwolle", "elasthan"]).status_code == 422  # nur eins
     assert hochladen(client, saison=["keine"]).status_code == 422
     assert hochladen(client, preis="-5").status_code == 422
     assert hochladen(client, kategorie_ids=["business"]).status_code == 422
@@ -524,3 +527,11 @@ def test_t_shirts_und_socken_anlegen(client):
     assert hochladen(client, kleidungsart="socken", eigenschaften=json.dumps({"schuhart": "stiefel"})).status_code == 422
     # Socken sind keine Unterart der Unterwäsche mehr (Entscheidung Christian, 15.12.2026)
     assert hochladen(client, kleidungsart="unterwaesche", eigenschaften=json.dumps({"unterart": "socken"})).status_code == 422
+
+
+def test_material_als_liste_bleibt_lesbar(client):
+    """Vom 21. bis 22.12.2026 wurde Material als Liste gespeichert (höchstens ein Eintrag)."""
+    for alt, neu in [(["leder"], "leder"), ([], None), ("leder", "leder"), (None, None)]:
+        k = hochladen(client).json()
+        client.speicher[k["id"]]["material"] = alt
+        assert client.get(f"/api/kleidung/{k['id']}").json()["material"] == neu

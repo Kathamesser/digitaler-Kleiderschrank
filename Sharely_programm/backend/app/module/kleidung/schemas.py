@@ -57,16 +57,9 @@ class Farbe(str, Enum):
     bunt = "bunt"
 
 
-class Material(str, Enum):
-    baumwolle = "baumwolle"
-    polyester = "polyester"
-    wolle = "wolle"
-    leinen = "leinen"
-    seide = "seide"
-    leder = "leder"
-    jeans = "jeans"
-    viskose = "viskose"
-    sonstiges = "sonstiges"
+# Material: die Werte kommen aus wertelisten.py (eine Stelle für Code und Datenbank-Prüfregel).
+# Enum("Material", {...}) baut dieselbe feste Auswahlliste wie oben bei Farbe, nur automatisch.
+Material = Enum("Material", {schluessel: schluessel for schluessel in wl.MATERIALIEN}, type=str)
 
 
 class Saison(str, Enum):
@@ -253,6 +246,7 @@ class KleidungsstueckAngaben(BaseModel):
     # privat: nur der Nutzer selbst sieht es; sonst auch seine Freunde
     privat: bool = False
     farbe: Farbe | None = None
+    # Höchstens ein Material (Entscheidung Katha, 22.12.2026, wegen der späteren Stoff-Simulation)
     material: Material | None = None
     saison: list[Saison] = []
     preis: float | None = Field(None, ge=0, le=100_000, description="in Euro")
@@ -276,6 +270,17 @@ class KleidungsstueckAngaben(BaseModel):
     @classmethod
     def auf_cent_runden(cls, wert):
         return round(wert, 2) if wert is not None else None
+
+    @field_validator("material", mode="before")
+    @classmethod
+    def material_aus_liste(cls, wert):
+        # Teile, die vom 21. bis 22.12.2026 gespeichert wurden, haben eine Liste mit höchstens
+        # einem Material; mehr als eins lehnt die Prüfung ab
+        if isinstance(wert, list):
+            if len(wert) > 1:
+                raise ValueError("Bitte nur ein Material auswählen.")
+            return wert[0] if wert else None
+        return wert
 
     @field_validator("saison")
     @classmethod

@@ -59,15 +59,40 @@ FARBEN = {
     "bunt": ("Bunt", None),  # Farbverlauf in der Oberfläche
 }
 
+# Material: höchstens eins je Kleidungsstück (Entscheidung Katha, 22.12.2026: eindeutig für die spätere
+# Stoff-Simulation am Avatar; die Mehrfachauswahl vom 21.12.2026 ist zurückgenommen). Liste am
+# 21.12.2026 von 8 + Sonstiges erweitert. Reihenfolge = Anzeige: Naturfasern, Chemiefasern, Stoffarten,
+# Leder und Ähnliches. Neue Werte nur hinten in ihrer Gruppe ergänzen, Schlüssel nie umbenennen
+# (stehen so in der Datenbank).
 MATERIALIEN = {
+    # Naturfasern
     "baumwolle": "Baumwolle",
-    "polyester": "Polyester",
-    "wolle": "Wolle",
     "leinen": "Leinen",
+    "wolle": "Wolle",
+    "kaschmir": "Kaschmir",
     "seide": "Seide",
-    "leder": "Leder",
-    "jeans": "Jeans",
+    # Chemiefasern
+    "polyester": "Polyester",
+    "polyamid": "Polyamid (Nylon)",
+    "elasthan": "Elasthan",
+    "acryl": "Acryl",
     "viskose": "Viskose",
+    "modal": "Modal",
+    "lyocell": "Lyocell",
+    # Stoffarten
+    "jeans": "Jeans (Denim)",
+    "cord": "Cord",
+    "samt": "Samt",
+    "satin": "Satin",
+    "fleece": "Fleece",
+    "spitze": "Spitze",
+    # Leder und Ähnliches
+    "leder": "Leder",
+    "wildleder": "Wildleder",
+    "kunstleder": "Kunstleder",
+    "kunstpelz": "Kunstpelz",
+    "daunen": "Daunen",
+    "gummi": "Gummi",
     "sonstiges": "Sonstiges",
 }
 

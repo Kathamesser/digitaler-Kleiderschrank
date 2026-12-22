@@ -17,7 +17,7 @@ Alle Endpunkte liegen unter `/api/<modul>`, z. B. `/api/kleidung`, `/api/outfits
   - `kleidungsart` (Pflicht): `tops`, `t_shirts`, `pullover`, `hosen`, `roecke`, `kleider`, `jacken`, `schuhe`, `socken`, `unterwaesche`, `einteiler`, `accessoires` (`t_shirts` und `socken` seit 15.12.2026: Eingabe und Prüfung wie Tops bzw. Schuhe)
   - `name`: optional, bis 100 Zeichen (z. B. „Wintermantel“). Ohne Namen zeigt das Frontend die Kleidungsart an.
   - `farbe`: optional, `schwarz`, `weiss`, `grau`, `beige`, `braun`, `rot`, `rosa`, `orange`, `gelb`, `gruen`, `blau`, `dunkelblau`, `lila`, `bunt`
-  - `material`: optional, `baumwolle`, `polyester`, `wolle`, `leinen`, `seide`, `leder`, `jeans`, `viskose`, `sonstiges`
+  - `material`: optional, höchstens eins (seit 22.12.2026; zwei mitgeschickte Werte → 422) aus `baumwolle`, `leinen`, `wolle`, `kaschmir`, `seide`, `polyester`, `polyamid`, `elasthan`, `acryl`, `viskose`, `modal`, `lyocell`, `jeans`, `cord`, `samt`, `satin`, `fleece`, `spitze`, `leder`, `wildleder`, `kunstleder`, `kunstpelz`, `daunen`, `gummi`, `sonstiges`
   - `saison`: Mehrfachauswahl als wiederholtes Feld (`saison=herbst&saison=winter`) aus `fruehling`, `sommer`, `herbst`, `winter`, `ganzjaehrig`; `ganzjaehrig` nur allein
   - `status`: beim Anlegen `im_schrank` (Standard, „Eigenes“), `geliehen` oder `wunsch`. `verliehen` setzt nur das Modul `verleihen`; in Antworten kommen alle vier Werte vor.
   - `kategorie_ids`: wiederholtes Feld mit IDs aus der Collection `kategorien`. Vorbereitet: Das Backend prüft nur das ID-Format, ob die Kategorie existiert, prüft erst das Modul Kategorien.
@@ -52,6 +52,11 @@ Alle Endpunkte liegen unter `/api/<modul>`, z. B. `/api/kleidung`, `/api/outfits
 | POST | `/api/nutzer/abmelden` | Sitzung löschen, Cookie entfernen; 204, klappt auch ohne Sitzung | US 6 |
 | POST | `/api/nutzer/passwort-vergessen` | Link zum Zurücksetzen per Mail anfordern (JSON: `email`), ohne Anmeldung; immer 202 mit derselben Meldung, egal ob es das Konto gibt | US 7, Desktop 3 |
 | POST | `/api/nutzer/passwort-zuruecksetzen` | Neues Passwort über den Link setzen (JSON: `token` aus dem Link, `passwort`), ohne Anmeldung; 204, danach auf allen Geräten abgemeldet; 400 Link ungültig, benutzt oder abgelaufen; 422 Passwortregeln | US 7, Desktop 4 |
+| GET | `/api/nutzer/suche?q=…` | Andere Nutzer finden (seit 22.12.2026): Nutzernamen, die mit `q` beginnen, Groß-/Kleinschreibung egal, ab 2 Zeichen (sonst leere Liste), höchstens 10, alphabetisch, ohne einen selbst. Antwort: Liste aus `{id, nutzername}`, sonst nichts (Datenschutz) | Seite „Freunde“ |
+| GET | `/api/freunde` | Seite „Meine Freunde“ (seit 22.12.2026): `{freunde, erhalten, gesendet}`, je Eintrag `id` (der Freundschaft), `person` `{id, nutzername}`, `status`, `selbst_angefragt`, `angefragt_am`, `beantwortet_am` („Freunde seit“). Freunde alphabetisch, Anfragen neueste zuerst | Mockup „Meine Freunde“ |
+| POST | `/api/freunde/anfragen` | Freundschaftsanfrage senden, JSON `{"nutzer_id": "…"}` (ID aus der Suche) → 201. Hatte der andere schon angefragt, gilt das als Annahme (`status` = `angenommen`). 404 Nutzer unbekannt, 409 schon Freunde oder schon angefragt, 422 an sich selbst, 403 nicht möglich (blockiert). Nach einer Ablehnung darf neu angefragt werden | ERM Entscheidung 7, Regel 4 |
+| POST | `/api/freunde/anfragen/{id}/annehmen` | Erhaltene Anfrage annehmen (nur der Angefragte, nur solange offen; sonst 404) | Mockup „Meine Freunde“ |
+| POST | `/api/freunde/anfragen/{id}/ablehnen` | Erhaltene Anfrage ablehnen (wie annehmen) | Mockup „Meine Freunde“ |
 | GET | `/api/nutzer/ich` | Eigenes Profil: `id`, `nutzername`, `email`, `mitglied_seit`, `profilbild_url` (`null` ohne Bild) | Mockup „Mein Profil“ |
 | PUT | `/api/nutzer/ich/profilbild` | Profilbild hochladen oder ersetzen (multipart, Feld `bild`, JPEG/PNG/WebP, höchstens `MAX_BILD_MB`); das alte Bild wird gelöscht | Mockup „Mein Profil“ |
 | DELETE | `/api/nutzer/ich/profilbild` | Profilbild löschen (Datei und Verweis) | Mockup „Mein Profil“ |
