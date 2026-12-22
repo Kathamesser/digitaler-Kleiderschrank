@@ -59,10 +59,11 @@ FARBEN = {
     "bunt": ("Bunt", None),  # Farbverlauf in der Oberfläche
 }
 
-# Material: Mehrfachauswahl, z. B. Baumwolle + Elasthan (Wunsch Katha, 21.12.2026; vorher höchstens
-# ein Material aus 8 + Sonstiges). Reihenfolge = Anzeige: Naturfasern, Chemiefasern, Stoffarten,
+# Material: höchstens eins je Kleidungsstück (Entscheidung Katha, 22.12.2026: eindeutig für die spätere
+# Stoff-Simulation am Avatar; die Mehrfachauswahl vom 21.12.2026 ist zurückgenommen). Liste am
+# 21.12.2026 von 8 + Sonstiges erweitert. Reihenfolge = Anzeige: Naturfasern, Chemiefasern, Stoffarten,
 # Leder und Ähnliches. Neue Werte nur hinten in ihrer Gruppe ergänzen, Schlüssel nie umbenennen
-# (stehen so in der Datenbank). Gedacht auch für die spätere Stoff-Simulation am Avatar.
+# (stehen so in der Datenbank).
 MATERIALIEN = {
     # Naturfasern
     "baumwolle": "Baumwolle",

@@ -246,8 +246,8 @@ class KleidungsstueckAngaben(BaseModel):
     # privat: nur der Nutzer selbst sieht es; sonst auch seine Freunde
     privat: bool = False
     farbe: Farbe | None = None
-    # Mehrfachauswahl seit 21.12.2026, z. B. ["baumwolle", "elasthan"]; leer = keine Angabe
-    material: list[Material] = []
+    # Höchstens ein Material (Entscheidung Katha, 22.12.2026, wegen der späteren Stoff-Simulation)
+    material: Material | None = None
     saison: list[Saison] = []
     preis: float | None = Field(None, ge=0, le=100_000, description="in Euro")
     kaufdatum: date | None = None
@@ -273,16 +273,14 @@ class KleidungsstueckAngaben(BaseModel):
 
     @field_validator("material", mode="before")
     @classmethod
-    def material_als_liste(cls, wert):
-        # Teile von vor dem 21.12.2026 haben höchstens ein Material als Text (oder null)
-        if wert is None:
-            return []
-        return [wert] if isinstance(wert, str) else wert
-
-    @field_validator("material")
-    @classmethod
-    def material_ohne_doppelte(cls, wert):
-        return list(dict.fromkeys(wert))
+    def material_aus_liste(cls, wert):
+        # Teile, die vom 21. bis 22.12.2026 gespeichert wurden, haben eine Liste mit höchstens
+        # einem Material; mehr als eins lehnt die Prüfung ab
+        if isinstance(wert, list):
+            if len(wert) > 1:
+                raise ValueError("Bitte nur ein Material auswählen.")
+            return wert[0] if wert else None
+        return wert
 
     @field_validator("saison")
     @classmethod

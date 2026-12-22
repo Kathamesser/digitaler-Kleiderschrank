@@ -10,8 +10,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sharely – Kleidungsstück hinzufügen</title>
   <link rel="stylesheet" href="../static/css/stil.css?v=36">
-  <script src="../static/js/gemeinsam.js?v=8"></script>
-  <script src="../static/js/beispieldaten.js?v=3"></script>
+  <script src="../static/js/gemeinsam.js?v=9"></script>
+  <script src="../static/js/beispieldaten.js?v=4"></script>
 </head>
 <body>
 <main class="seite">
@@ -135,12 +135,14 @@
   document.querySelector('[name="status"][value="im_schrank"]').checked = true;
   document.querySelector('[name="status"][value="verliehen"]').disabled = true;
 
-  // Farbe: Kästchen statt Radio, damit sie sich wieder abwählen lässt; höchstens eine aktiv.
-  // Material ist Mehrfachauswahl (seit 21.12.2026), z. B. Baumwolle + Elasthan.
+  // Farbe und Material: Kästchen statt Radio, damit sie sich wieder abwählen lassen; höchstens eins aktiv
+  // (Material nur eins: Entscheidung Katha, 22.12.2026, wegen der späteren Stoff-Simulation).
   // Ganzjährig schließt die einzelnen Saisons aus (so prüft es auch das Backend).
-  document.getElementById("farben").onchange = (e) => {
-    for (const f of document.querySelectorAll('[name="farbe"]')) if (f !== e.target) f.checked = false;
-  };
+  for (const [box, name] of [["farben", "farbe"], ["materialien", "material"]]) {
+    document.getElementById(box).onchange = (e) => {
+      for (const f of document.querySelectorAll(`[name="${name}"]`)) if (f !== e.target) f.checked = false;
+    };
+  }
   document.getElementById("saisons").onchange = (e) => {
     const ganzjaehrig = e.target.value === "ganzjaehrig";
     if (!e.target.checked) return;
@@ -550,7 +552,7 @@
     formular.querySelector('[name="name"]').value = k.name || ""; // formular.name wäre mehrdeutig
     ankreuzen("farbe", [k.farbe]);
     ankreuzen("kleidungsart", [k.kleidungsart]);
-    ankreuzen("material", k.material);
+    ankreuzen("material", [k.material]);
     ankreuzen("saison", k.saison);
     ankreuzen("status", [k.status]);
     formular.kaufdatum.value = k.kaufdatum || "";

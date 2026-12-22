@@ -8,8 +8,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sharely – Kleiderschrank eines Freundes</title>
   <link rel="stylesheet" href="../static/css/stil.css?v=36">
-  <script src="../static/js/gemeinsam.js?v=8"></script>
-  <script src="../static/js/beispieldaten.js?v=3"></script>
+  <script src="../static/js/gemeinsam.js?v=9"></script>
+  <script src="../static/js/beispieldaten.js?v=4"></script>
   <script src="../static/js/anfrage.js?v=2"></script>
 </head>
 <body>
@@ -199,7 +199,7 @@
     if (f.kleidungsart !== "alle" && t.kleidungsart !== f.kleidungsart) return false;
     if (!eins(f.farbe, new Set([t.farbe]))) return false;
     if (!eins(f.kategorie, new Set(t.kategorien))) return false;
-    if (!eins(f.material, new Set(t.material))) return false;
+    if (!eins(f.material, new Set([t.material]))) return false;
     // Ganzjährige Teile passen zu jeder Saison, Filter „Ganzjährig“ findet nur ganzjährige Teile
     const saisons = new Set(t.saison.includes("ganzjaehrig") ? Object.keys(SAISONS) : t.saison);
     if (!eins(f.saison, saisons)) return false;
@@ -230,7 +230,7 @@
     const wort = suche.value.trim().toLowerCase();
     if (!wort) return true;
     const farbe = FARBEN.find((x) => x.wert === t.farbe);
-    return [t.name, KLEIDUNGSARTEN[t.kleidungsart], farbe && farbe.text, ...t.material.map((m) => MATERIALIEN[m]), ...t.kategorien]
+    return [t.name, KLEIDUNGSARTEN[t.kleidungsart], farbe && farbe.text, MATERIALIEN[t.material], ...t.kategorien]
       .some((feld) => feld && feld.toLowerCase().includes(wort));
   }
 
@@ -291,7 +291,7 @@
     zeile(dl, "Kleidungsart", [pille(KLEIDUNGSARTEN[t.kleidungsart])]);
     zeile(dl, "Kategorien", t.kategorien.map(pille));
     zeile(dl, "Saison", t.saison.map((s) => pille(SAISONS[s])));
-    zeile(dl, "Material", t.material.map((m) => pille(MATERIALIEN[m])));
+    zeile(dl, "Material", [pille(MATERIALIEN[t.material])]);
     const farbe = FARBEN.find((f) => f.wert === t.farbe);
     const punkt = Object.assign(document.createElement("span"), { className: "farbpunkt" });
     punkt.style.background = farbe.farbe;

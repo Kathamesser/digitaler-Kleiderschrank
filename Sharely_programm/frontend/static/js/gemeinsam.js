@@ -90,7 +90,7 @@ const FARBEN = [
   { wert: "lila", text: "Lila", farbe: "#8a5bb5" },
   { wert: "bunt", text: "Bunt", farbe: "conic-gradient(#c94040, #f0c63c, #4f9a58, #3a72c4, #8a5bb5, #c94040)" },
 ];
-// Material: Mehrfachauswahl (seit 21.12.2026), gleiche Liste und Reihenfolge wie MATERIALIEN in wertelisten.py
+// Material: höchstens eins (22.12.2026), gleiche Liste und Reihenfolge wie MATERIALIEN in wertelisten.py
 const MATERIALIEN = {
   // Naturfasern
   baumwolle: "Baumwolle", leinen: "Leinen", wolle: "Wolle", kaschmir: "Kaschmir", seide: "Seide",

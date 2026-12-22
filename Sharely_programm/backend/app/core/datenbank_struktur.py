@@ -208,8 +208,8 @@ COLLECTIONS: dict[str, dict] = {
                 "favorit": JA_NEIN,
                 "privat": JA_NEIN,
                 "farbe": auswahl(wl.FARBEN, null_erlaubt=True),
-                # Liste seit 21.12.2026 (vorher ein Wert); alte Teile mit einem Wert bleiben lesbar
-                "material": mehrfachauswahl(wl.MATERIALIEN),
+                # Höchstens ein Material (22.12.2026; vom 21. bis 22.12.2026 war es kurz eine Liste)
+                "material": auswahl(wl.MATERIALIEN, null_erlaubt=True),
                 "saison": mehrfachauswahl(wl.SAISONS),
                 "kaufdatum": ZEITPUNKT_ODER_NULL,  # Datum als 00:00 UTC
                 "preis": {**ZAHL_ODER_NULL, "minimum": 0},
