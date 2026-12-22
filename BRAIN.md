@@ -190,6 +190,7 @@ Gute Zusammenarbeit! 🤝
 
 ## Log (neueste Einträge oben)
 
+- **22.12.2026 · Christian/Claude(Laptop.Code):** Herabhängen unter der Brust überarbeitet (Christian: bei großer Brust noch zu eng): Stoff fällt von der Brustspitze höchstens 0,35 m/m zurück, Verschiebung weich gemacht; wächst mit der Brustgröße. Lokal bei Christian.
 - **22.12.2026 · Christian/Claude(Laptop.Code):** Shirt hängt unter der Brust herab statt in die Falte zu ziehen (Mulde Brust–Bauch wird aufgefüllt, je größer die Brust desto länger der Übergang); Mittelwert, später materialabhängig (Christian). Lokal bei Christian, nicht gepusht.
 - **22.12.2026 · Christian/Claude(Laptop.Code):** Lagenkette nach Christians Idee: Shirt bezieht sich auf die äußerste Lage darunter (BH, Hose, Unterhose) statt nur auf die Haut; BH-Körbchen gepolstert (Haut →1 cm, zum Rand 4 mm). Kette und Werte in `docs/avatar/GRUNDKLEIDUNG.md`. Erst lokal bei Christian zum Feinjustieren, noch nicht gepusht. Prüfskript 60/60.
 - **22.12.2026 · Christian/Claude(Laptop.Code):** T-Shirt nach Christians Rückmeldung („viel zu aufgebläht“) umgebaut: Abstand bezieht sich auf die Dreiecke darunter, Rumpf 1 cm, Schultern/Ärmel 0,5 cm; konvexe Querschnitte und gerader Fall entfernt; nur enge Mulden werden leicht überspannt. Saum und Ärmel-Korrektur bleiben. Prüfskript 60/60.

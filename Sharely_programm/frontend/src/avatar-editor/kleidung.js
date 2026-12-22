@@ -52,10 +52,10 @@ const SHIRT = { rumpf: 0.01, aermel: 0.005, schritte: 16 };
 //   Hüfte:   Haut →4 mm→ Unterhose = Hose (gleiche Höhe, kein Unterhosenrand)
 // POLSTER = was das Körbchen in der Mitte über die 4 mm hinaus aufträgt; RAND = Breite, auf der es ausläuft.
 const POLSTER = 0.006, POLSTER_RAND = 0.01;
-// Unter der Brust: wie stark der Stoff die Mulde zwischen Brust und Bauch überspannt (Anzahl Füllschritte).
-// Das hängt vom Stoff ab (Christian, 22.12.2026): weich und anschmiegsam (Jersey, Seide) wenig, steif (Denim)
-// viel. Für die Grundkleidung gilt ein Mittelwert; später je Material einstellbar.
-const FALL = 120;
+// Unter der Brust: so viel Meter fällt der Stoff vorne höchstens zurück je Meter nach unten. Das hängt vom Stoff ab
+// (Christian, 22.12.2026): steif (z. B. Denim) kleiner, weich und anschmiegsam (Jersey, Seide) größer. Für die
+// Grundkleidung gilt ein Mittelwert; später je Material einstellbar.
+const HANG = 0.35;
 
 // Körperteile je Eckpunkt (Attribut „teil“), damit z. B. Ärmel und Rumpf getrennt geschnitten werden können
 const TEIL = { rumpf: 0, arm: 1, hand: 2, kopf: 3, fuss: 4 };
@@ -493,28 +493,49 @@ export class Kleidung {
       q[k] = p[k] + nx * d; q[k + 1] = p[k + 1] + ny * d; q[k + 2] = p[k + 2] + nz * d;
       if (vertreter[i] === i) { nrm[k] = nx; nrm[k + 1] = ny; nrm[k + 2] = nz; }
     }
-    // 3b. Unter der Brust herabhängen (Christian, 22.12.2026): Im Bereich unter der Brust (vorne, zwischen
-    //     Brustspitze und Taille) wird die Mulde zwischen Brust und Bauch zusätzlich aufgefüllt, mit FALL Schritten.
-    //     Der Stoff spannt sich dadurch von der Brust schräg nach unten, statt in die Falte zu ziehen. Je größer
-    //     die Brust, desto tiefer die Mulde und desto länger der Übergang, ganz von selbst.
+    // 3b. Unter der Brust herabhängen (Christian, 22.12.2026): Vorne fällt der Stoff von der Brust nach unten nur
+    //     langsam zurück, höchstens HANG Meter nach hinten je Meter nach unten, statt in die Unterbrustfalte zu
+    //     ziehen. Je weiter die Brust vorsteht, desto länger hängt der Stoff, ganz von selbst.
+    //     a) je senkrechtem Streifen (1 cm) den Punkt suchen, von dem der Stoff herabhängt (größtes z − HANG·y),
+    //     b) daraus je Punkt ausrechnen, wie weit er nach vorne muss,
+    //     c) diese Verschiebung über die Nachbarn weich machen (sonst reißt es an den Seiten der Brust auf),
+    //     d) den Stoff nur nach vorne schieben.
     {
       const { brust, taille } = this.marke;
       const zone = [];
       for (let i = 0; i < n; i++) {
         if (!dabei[i] || vertreter[i] !== i || teil[i] !== TEIL.rumpf || start[i] === start[i + 1]) continue;
         const yb = basis[3 * i + 1];
-        if (yb < brust.y + 0.01 && yb > taille - 0.04 && basis[3 * i + 2] > 0) zone.push(i);
+        if (yb < brust.y + 0.03 && yb > taille - 0.1 && basis[3 * i + 2] > 0) zone.push(i);
       }
-      for (let s = 0; s < FALL; s++) {
+      const streifen = new Map();
+      const nr = (k) => Math.round(q[k] / 0.01);
+      for (const i of zone) {
+        const k = 3 * i, wert = q[k + 2] - HANG * q[k + 1], alt = streifen.get(nr(k));
+        if (!alt || wert > alt.m) streifen.set(nr(k), { m: wert, y: q[k + 1] });
+      }
+      let schub = new Float32Array(n);
+      for (const i of zone) {
+        const k = 3 * i, st = streifen.get(nr(k));
+        // an den Flanken (Haut zeigt zur Seite) läuft die Regel aus
+        const vorne = Math.min(1, Math.max(0, (Math.max(nrm[k + 2], -nrm[k + 1]) - 0.2) / 0.4));
+        if (st && q[k + 1] < st.y) schub[i] = Math.max(0, st.m + HANG * q[k + 1] - q[k + 2]) * vorne;
+      }
+      // Saum und Seiten nicht bewegen: am Rand der Zone läuft die Verschiebung beim Weichmachen auf 0 aus
+      const imRand = new Uint8Array(n), zoneDa = new Uint8Array(n);
+      for (const i of zone) zoneDa[i] = 1;
+      for (const i of zone) if (basis[3 * i + 1] < taille - 0.08) imRand[i] = 1;
+      for (let s = 0; s < 6; s++) {
+        const neu = Float32Array.from(schub);
         for (const i of zone) {
-          let mx = 0, my = 0, mz = 0;
-          for (let k = start[i]; k < start[i + 1]; k++) { const j = 3 * nachbar[k]; mx += q[j]; my += q[j + 1]; mz += q[j + 2]; }
-          const m = start[i + 1] - start[i], k = 3 * i;
-          mx = mx / m - q[k]; my = my / m - q[k + 1]; mz = mz / m - q[k + 2];
-          const raus = mx * nrm[k] + my * nrm[k + 1] + mz * nrm[k + 2];
-          if (raus > 0) { q[k] += nrm[k] * raus; q[k + 1] += nrm[k + 1] * raus; q[k + 2] += nrm[k + 2] * raus; }
+          if (imRand[i]) continue;
+          let summe = schub[i], m = 1;
+          for (let k = start[i]; k < start[i + 1]; k++) { const j = nachbar[k]; if (zoneDa[j]) { summe += schub[j]; m++; } }
+          neu[i] = summe / m;
         }
+        schub = neu;
       }
+      for (const i of zone) q[3 * i + 2] += schub[i];
     }
     // 4. Schutzregel für enge Mulden: Liegt der Mittelpunkt der Nachbarn weiter außen, rückt der Punkt entlang
     //    seiner Oberflächenrichtung nach außen (nie seitlich, damit Saum und Aufdruck nicht verrutschen). Mit
