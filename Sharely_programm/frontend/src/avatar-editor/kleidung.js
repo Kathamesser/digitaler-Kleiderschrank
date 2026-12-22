@@ -16,6 +16,7 @@
 // Standard-Material einen fertigen Shader; mit onBeforeCompile schieben wir eigene Zeilen hinein.
 
 import * as THREE from "three";
+import { fussVermessen } from "./socken-foto.js";
 
 const BILD = (name) => new URL(`../../../assets/avatar/grundkleidung/${name}`, import.meta.url).href;
 
@@ -88,6 +89,9 @@ uniform sampler2D kBhMaske;     // BH-Schnittmaske (Vorderansicht der Standardfi
 uniform vec4 kBhRahmen;        // Rahmen der Maske wie oben
 uniform vec3 kBhTraeger;       // Träger: Abstand zur Mitte, halbe Breite, Höhe ab der die Regel übernimmt
 uniform vec3 kBhBand;          // Band: Unterkante, Oberkante, Seitennaht (ab hier gleiches Band wie hinten)
+uniform sampler2D kSockenMuster; // eigene Socken: Schnittmuster aus dem Foto (socken-foto.js)
+uniform vec3 kSockenFoto;       // an (0/1), Höhe des Bündchens über dem Knick, Länge des Musters (Meter)
+varying vec2 kSocke;            // s = Weg entlang der Socke, t = Anteil rund herum (0 vorne … 1 hinten)
 varying vec3 kPos;   // Position auf der Standardfigur (vor allen Reglern)
 varying vec3 kNorm;  // Richtung der Oberfläche auf der Standardfigur
 varying float kTeil;
@@ -216,7 +220,14 @@ float kleidung(out vec3 farbe, bool mitShirt) {
       return 1.0;
     }
   }
-  if (kAn[2] > 0.5 && (rumpf || fuss)) {
+  if (kAn[2] > 0.5 && kSockenFoto.x > 0.5) {
+    // Eigene Socken aus einem Foto: Farbe aus dem Schnittmuster, Höhe aus dem Foto
+    if ((rumpf || fuss) && kSocke.x < kSockenFoto.y) {
+      vec4 m = texture2D(kSockenMuster, vec2(kSocke.y, 1.0 - (kSockenFoto.y - kSocke.x) / kSockenFoto.z));
+      farbe = pow(m.rgb, vec3(2.2)) * naht(kSockenFoto.y - kSocke.x);
+      return 1.0;
+    }
+  } else if (kAn[2] > 0.5 && (rumpf || fuss)) {
     float oben = kKnoechel + 0.09;
     if (p.y < oben) {
       // Punkte: Kugeln auf einem räumlichen Raster (2 cm), die Oberfläche schneidet sie als runde Punkte.
@@ -236,6 +247,8 @@ float kleidung(out vec3 farbe, bool mitShirt) {
 
 const VERT_KOPF = /* glsl */ `
 attribute float teil;
+attribute vec2 socke;
+varying vec2 kSocke;
 varying vec3 kPos;
 varying vec3 kNorm;
 varying float kTeil;
@@ -249,6 +262,14 @@ export class Kleidung {
     const marke = landmarken(g.attributes.position.array, messpunkte);
     this.marke = marke;
     g.setAttribute("teil", new THREE.BufferAttribute(koerperteile(g, marke), 1));
+    // Lage auf der Socke (s, t) je Eckpunkt, für eigene Socken aus einem Foto. Oberhalb der Knie: s sehr groß = keine Socke
+    this.fuss = fussVermessen(g.attributes.position.array, g.index.array);
+    const socke = new Float32Array(2 * g.attributes.position.count);
+    for (let i = 0, p = g.attributes.position.array; i < socke.length / 2; i++) {
+      const [s, t] = p[3 * i + 1] < marke.schritt - 0.1 ? this.fuss.st(p[3 * i], p[3 * i + 1], p[3 * i + 2]) : [p[3 * i + 1], 0];
+      socke[2 * i] = s; socke[2 * i + 1] = t;
+    }
+    g.setAttribute("socke", new THREE.BufferAttribute(socke, 2));
     // Polster der BH-Körbchen je Eckpunkt (Meter über die 4 mm hinaus), berechnet sobald die Maske geladen ist
     g.setAttribute("polster", new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1));
 
@@ -278,6 +299,7 @@ export class Kleidung {
       kBhRahmen: { value: new THREE.Vector4(0, 0, 1, 1) },
       kBhTraeger: { value: new THREE.Vector3(0, 0, -1) },
       kBhBand: { value: new THREE.Vector3(0, 0, 1) },
+      kSockenMuster: { value: null }, kSockenFoto: { value: new THREE.Vector3(0, 0, 1) },
     };
     fetch(BILD("bh_maske.json"))
       .then((antwort) => antwort.json())
@@ -336,6 +358,42 @@ export class Kleidung {
   }
 
   /**
+   * Eigene Socken aus einem Foto (Ergebnis von sockeAusschneiden) statt der Sharely-Socken, null = wieder Sharely-Socken.
+   * Angezogen werden sie wie bisher mit anziehen({ socken: true }).
+   */
+  sockenAusFoto(schnitt) {
+    this.werte.kSockenMuster.value?.dispose();
+    const stoff = this.kappeMesh.material;
+    stoff.map?.dispose();
+    const bild = (farbraum) => {
+      const t = new THREE.CanvasTexture(schnitt.muster);
+      t.anisotropy = 4; t.colorSpace = farbraum;
+      return t;
+    };
+    // Der Kleidungs-Shader rechnet die Bildfarben selbst um (wie bei den anderen Bildern), die Zehenkappe überlässt es Three.js
+    this.werte.kSockenMuster.value = schnitt ? bild(THREE.NoColorSpace) : null;
+    this.werte.kSockenFoto.value.set(schnitt ? 1 : 0, schnitt?.oben ?? 0, schnitt?.laenge ?? 1);
+    stoff.map = schnitt ? bild(THREE.SRGBColorSpace) : null;
+    stoff.vertexColors = !schnitt;   // die dunklere Naht gehört zu den Sharely-Socken
+    stoff.needsUpdate = true;
+    if (schnitt) this.kappeMuster(schnitt);
+  }
+
+  /** Lage der Zehenkappe auf dem Schnittmuster: einmal an der Standardfigur bestimmt, gilt dann für jede Figur. */
+  kappeMuster(schnitt) {
+    const g = this.koerper.geometry, geo = this.kappeMesh.geometry, n = geo.attributes.position.count;
+    this.kappeRechnen(g.attributes.position.array, g.attributes.normal.array);
+    const q = geo.attributes.position.array, uv = new Float32Array(2 * n);
+    for (let i = 0; i < n; i++) {
+      const [s, t] = this.fuss.st(q[3 * i], q[3 * i + 1], q[3 * i + 2]);
+      uv[2 * i] = t;
+      uv[2 * i + 1] = Math.max(0.002, 1 - (schnitt.oben - s) / schnitt.laenge);
+    }
+    geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+    this.formAnpassen(); // Form wieder für die aktuelle Figur
+  }
+
+  /**
    * Shader einbauen. art: "haut" (Körper; nicht zeichnen, wo Unterwäsche oder Hose liegt), "huelle"
    * (Lagen 1–2 dicht auf der Haut) oder "shirt" (Lage 3 auf der eigenen, lockeren Hülle).
    */
@@ -345,7 +403,7 @@ export class Kleidung {
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", `#include <common>\n${VERT_KOPF}${istShirt ? "attribute vec3 kOrt, kOrtNormale;" : "uniform float kAn[5];\nuniform float kKnoechel;"}`)
       .replace("#include <morphtarget_vertex>", `#include <morphtarget_vertex>
-        kTeil = teil;
+        kTeil = teil; kSocke = socke;
         ${istShirt ? "kPos = kOrt; kNorm = kOrtNormale;" : "kPos = position; kNorm = normal;"}
         ${art === "huelle" ? `float kBausch = 0.0;
         if (kAn[3] > 0.5) {   // Hose: über dem Beinbündchen bauscht sich der Stoff auf (BUENDCHEN)

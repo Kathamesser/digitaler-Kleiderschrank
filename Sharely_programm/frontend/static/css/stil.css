@@ -1379,7 +1379,8 @@ a.menue-zeile { text-decoration: none; }
 .konf-ansichten { position: absolute; top: 18px; left: 18px; display: flex; gap: 8px; }
 .konf-ansichten .chip { min-height: 40px; padding: 0 18px; background: var(--flaeche); }
 .konf-tipp { position: absolute; bottom: 14px; left: 22px; margin: 0; }
-.konf-outfit { position: absolute; top: 68px; left: 18px; }
+.konf-outfit { position: absolute; top: 68px; left: 18px; display: flex; flex-wrap: wrap; gap: 8px; max-width: min(400px, calc(100% - 280px)); }
+.konf-outfit .meldung { margin: 0; font-size: .9rem; }
 .konf-outfit .chip { min-height: 40px; padding: 0 18px; background: var(--flaeche); }
 .konf-outfit .chip.aktiv { background: var(--dunkel); }
 .konf-masse {
@@ -1473,6 +1474,7 @@ a.menue-zeile { text-decoration: none; }
    (Container-Abfrage), nicht nach dem Fenster; die Handy-Regeln unten gelten trotzdem. */
 .konf-buehne { container-type: inline-size; }
 @container (max-width: 600px) {
+  .konf-outfit { max-width: calc(100% - 36px); }
   .konf-tipp { display: none; }
   .konf-masse { top: auto; left: 12px; right: 12px; bottom: 12px; width: auto; padding: 10px 14px; }
   .konf-masse h2 { font-size: 1rem; margin-bottom: 4px; }
@@ -1487,7 +1489,7 @@ a.menue-zeile { text-decoration: none; }
   .konf-regler { position: relative; top: 0; height: auto; min-height: 0; max-height: none; overflow: visible; padding: 0; }
   .konf-masse { position: static; width: auto; margin: 0; border-radius: 0; }
   .konf-tipp { display: none; }
-  .konf-outfit { top: calc(60vh - 56px); left: 12px; } /* unten auf der Bühne, sonst verdeckt der Knopf den Kopf */
+  .konf-outfit { position: static; max-width: none; padding: 12px 12px 0; } /* unter dem Avatar, sonst verdecken die Knöpfe Beine und Füße */
 }
 @media (max-width: 767px) {
   @container (max-width: 600px) {

@@ -20,6 +20,8 @@ Der Avatar im Konfigurator ist nicht mehr nackt. Er trägt Sharely-Grundkleidung
 
 Welche weiteren Schnittformen das Projekt braucht und welche schon fertig sind: `SCHNITTFORMEN.md`.
 
+Eigene Socken aus einem Foto statt der Sharely-Socken (Christian, 22.12.2026): `SOCKEN-AUS-FOTO.md`.
+
 ## So funktioniert die „zweite Haut“
 
 1. **Eine Hülle aus der Körperoberfläche.** `kleidung.js` legt ein zweites Mesh an, das **dieselben Daten** wie der Körper benutzt (Eckpunkte, Morph Targets, UV), nur ohne Kopf und Hände. Die Morph-Werte teilt es sich mit dem Körper, also verformt es sich bei jedem Regler exakt mit, auch bei sehr großen Werten (einige Targets laufen bis Faktor 10). Speicher und Ladezeit kostet das fast nichts.

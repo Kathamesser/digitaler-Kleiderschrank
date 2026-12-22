@@ -8,6 +8,7 @@
 // Ablauf: Regler bewegen → zustand ändern → aktualisieren() → Figur verformen → Maße neu messen → anzeigen.
 
 import { AvatarAnsicht, MESSPUNKTE_URL } from "./avatar.js";
+import { bildLesen, sockeAusschneiden, SockenFehler } from "./socken-foto.js";
 import {
   GRUPPEN, REGLER, GESAMTUMFANG, FIGURTYPEN, FUER_BEIDE, REGLER_VERSION, morphWerte,
   GESCHLECHT_STUFEN, geschlechtStufe, wirkungSetzen, figurUmrechnen, groesseDurchRegler, reglerFuerGroesse, groessenreglerOffen,
@@ -496,7 +497,7 @@ try { standardoutfit = localStorage.getItem(OUTFIT_SCHLUESSEL) === "1"; } catch 
 
 function kleidungZeigen() {
   const weiblich = zustand.regler.geschlecht < 0;
-  ansicht.anziehen({ unterhose: true, bh: weiblich, shirt: standardoutfit, hose: standardoutfit, socken: standardoutfit });
+  ansicht.anziehen({ unterhose: true, bh: weiblich, shirt: standardoutfit, hose: standardoutfit, socken: standardoutfit || fotosocken });
   const knopf = $("standardoutfit");
   knopf.classList.toggle("aktiv", standardoutfit);
   knopf.setAttribute("aria-pressed", String(standardoutfit));
@@ -506,6 +507,34 @@ function kleidungZeigen() {
 function standardoutfitSetzen(an) {
   standardoutfit = an;
   try { localStorage.setItem(OUTFIT_SCHLUESSEL, an ? "1" : "0"); } catch { /* privates Fenster o. Ä. */ }
+  kleidungZeigen();
+}
+
+// Eigene Socken aus einem Foto (Christian, 22.12.2026; docs/avatar/SOCKEN-AUS-FOTO.md). Erster Versuch: Das Foto wird
+// nur in diesem Browser verarbeitet, nicht hochgeladen und nicht gespeichert; nach dem Neuladen ist es wieder weg.
+let fotosocken = false;
+
+async function sockenFotoWaehlen(datei) {
+  const meldung = $("socken-meldung");
+  try {
+    if (!ansicht.kleidung) throw new SockenFehler("Der Avatar wird noch geladen, bitte kurz warten.");
+    ansicht.kleidung.sockenAusFoto(sockeAusschneiden(await bildLesen(datei), ansicht.kleidung.fuss));
+    fotosocken = true;
+    meldung.hidden = true;
+  } catch (fehler) {
+    if (!(fehler instanceof SockenFehler)) console.error(fehler);
+    meldung.textContent = fehler instanceof SockenFehler ? fehler.message : "Das Foto konnte nicht verarbeitet werden.";
+    meldung.hidden = false;
+  }
+  $("socken-weg").hidden = !fotosocken;
+  kleidungZeigen();
+}
+
+function sockenFotoWeg() {
+  fotosocken = false;
+  ansicht.kleidung.sockenAusFoto(null);
+  $("socken-weg").hidden = true;
+  $("socken-meldung").hidden = true;
   kleidungZeigen();
 }
 
@@ -664,6 +693,13 @@ $("figur-name").value = zustand.name;
 $("figur-name").addEventListener("input", (e) => { zustand.name = e.target.value.trim() || "Meine Figur"; speichern(); });
 for (const knopf of document.querySelectorAll("[data-ansicht]")) knopf.onclick = () => ansicht.ansicht(knopf.dataset.ansicht);
 $("standardoutfit").onclick = () => standardoutfitSetzen(!standardoutfit);
+$("socken-foto").onclick = () => $("socken-datei").click();
+$("socken-datei").onchange = (e) => {
+  const datei = e.target.files[0];
+  e.target.value = ""; // damit dasselbe Foto noch einmal gewählt werden kann
+  if (datei) sockenFotoWaehlen(datei);
+};
+$("socken-weg").onclick = sockenFotoWeg;
 figurtypenZeigen();
 aktualisieren();
 
@@ -695,4 +731,5 @@ window.avatarKonfigurator = {
   zustand, sperre, alsFigur, reglerSetzen, morphWerte, figurtypWaehlen, zentimeterEingeben, schlossUmschalten,
   gesamtumfangSetzen, staerkeSetzen, messen: () => ansicht.messen(messpunkte), bereiche: () => bereiche,
   setzeMorphWerte: (w) => ansicht.setzeMorphWerte(w), standardoutfitSetzen, neuAnfangen, ansicht,
+  sockenFotoWaehlen, sockenFotoWeg,
 };

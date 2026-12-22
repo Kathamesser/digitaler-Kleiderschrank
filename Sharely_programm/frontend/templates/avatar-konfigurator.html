@@ -7,7 +7,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sharely – Mein Avatar</title>
-  <link rel="stylesheet" href="../static/css/stil.css?v=41">
+  <link rel="stylesheet" href="../static/css/stil.css?v=42">
   <script src="../static/js/gemeinsam.js?v=11"></script>
   <script src="../static/js/beispieldaten.js?v=5"></script>
   <!-- Three.js kommt vom CDN (wie die Schriften von Google Fonts); ohne Internet lädt der Avatar nicht. -->
@@ -33,6 +33,10 @@
       </div>
       <div class="konf-outfit">
         <button type="button" class="chip" id="standardoutfit" aria-pressed="false">Standardoutfit anziehen</button>
+        <button type="button" class="chip" id="socken-foto">Socken aus Foto …</button>
+        <button type="button" class="chip" id="socken-weg" hidden>Fotosocken ausziehen</button>
+        <input type="file" id="socken-datei" accept="image/*" hidden>
+        <p id="socken-meldung" class="meldung fehler" role="status" hidden></p>
       </div>
       <p class="konf-tipp leise">Ziehen zum Drehen, Mausrad zum Zoomen, rechte Maustaste zum Hoch- und Runterschieben</p>
       <aside class="konf-masse">
