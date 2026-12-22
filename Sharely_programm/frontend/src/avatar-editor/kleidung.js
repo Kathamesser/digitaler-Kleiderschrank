@@ -45,6 +45,14 @@ const ABSTAND = 0.004;
 // nach außen gespannt („im Zweifel lieber etwas weiter weg oder gestreckt“, Christian).
 const SHIRT = { rumpf: 0.01, aermel: 0.005, schritte: 16 };
 
+// Lagenkette (Christian, 22.12.2026): Jede Lage bezieht sich auf die äußerste Lage darunter, nicht nur auf die Haut.
+//   Brust:   Haut →1 cm→ BH-Körbchen →1 cm→ Shirt   (Körbchen zum Rand hin auf 4 mm dünner)
+//   Band:    Haut →4 mm→ BH-Band →1 cm→ Shirt       Träger: Haut →4 mm→ Träger →0,5 cm→ Shirt
+//   Bund:    Haut →4 mm→ Hose →1 cm→ Shirt          Bauch:  Haut →1 cm→ Shirt
+//   Hüfte:   Haut →4 mm→ Unterhose = Hose (gleiche Höhe, kein Unterhosenrand)
+// POLSTER = was das Körbchen in der Mitte über die 4 mm hinaus aufträgt; RAND = Breite, auf der es ausläuft.
+const POLSTER = 0.006, POLSTER_RAND = 0.01;
+
 // Körperteile je Eckpunkt (Attribut „teil“), damit z. B. Ärmel und Rumpf getrennt geschnitten werden können
 const TEIL = { rumpf: 0, arm: 1, hand: 2, kopf: 3, fuss: 4 };
 
@@ -193,9 +201,11 @@ export class Kleidung {
     const marke = landmarken(g.attributes.position.array, messpunkte);
     this.marke = marke;
     g.setAttribute("teil", new THREE.BufferAttribute(koerperteile(g, marke), 1));
+    // Polster der BH-Körbchen je Eckpunkt (Meter über die 4 mm hinaus), berechnet sobald die Maske geladen ist
+    g.setAttribute("polster", new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1));
 
-    const laden = (name) => {
-      const t = new THREE.TextureLoader().load(BILD(name));
+    const laden = (name, fertig) => {
+      const t = new THREE.TextureLoader().load(BILD(name), fertig);
       t.anisotropy = 4;
       return t;
     };
@@ -216,7 +226,7 @@ export class Kleidung {
       kVorneRahmen: { value: new THREE.Vector4(0, marke.brust.y + 0.075, 0.2, 0.2 * 79 / 249) },
       kHintenRahmen: { value: new THREE.Vector4(0, marke.unterbrust + 0.09, 0.22, 0.22 * 280 / 247) },
       // BH-Schnittmaske und ihre Anschlusswerte (bis die Datei geladen ist, bleibt der BH unsichtbar)
-      kBhMaske: { value: laden("bh_maske.png") },
+      kBhMaske: { value: laden("bh_maske.png", () => this.polsterBerechnen()) },
       kBhRahmen: { value: new THREE.Vector4(0, 0, 1, 1) },
       kBhTraeger: { value: new THREE.Vector3(0, 0, -1) },
       kBhBand: { value: new THREE.Vector3(0, 0, 1) },
@@ -228,6 +238,8 @@ export class Kleidung {
         this.werte.kBhRahmen.value.set(x + b / 2, y + h / 2, b, h);
         this.werte.kBhTraeger.value.set(w.traeger_x, w.traeger_halbe_breite, w.traeger_oben_y);
         this.werte.kBhBand.value.set(w.band_unten, w.band_oben, w.seitennaht_x);
+        this.bhWerte = w;
+        this.polsterBerechnen();
       });
 
     // Hülle: dieselbe Geometrie wie der Körper (gleiche Daten, kein zweiter Speicher), aber nur die Dreiecke
@@ -279,11 +291,11 @@ export class Kleidung {
     Object.assign(shader.uniforms, this.werte);
     const istShirt = art === "shirt";
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", `#include <common>\n${VERT_KOPF}${istShirt ? "attribute vec3 kOrt, kOrtNormale;" : ""}`)
+      .replace("#include <common>", `#include <common>\n${VERT_KOPF}${istShirt ? "attribute vec3 kOrt, kOrtNormale;" : "attribute float polster;\nuniform float kAn[5];"}`)
       .replace("#include <morphtarget_vertex>", `#include <morphtarget_vertex>
         kTeil = teil;
         ${istShirt ? "kPos = kOrt; kNorm = kOrtNormale;" : "kPos = position; kNorm = normal;"}
-        ${art === "huelle" ? `transformed += normalize(objectNormal) * ${ABSTAND.toFixed(4)};` : ""}`);
+        ${art === "huelle" ? `transformed += normalize(objectNormal) * (${ABSTAND.toFixed(4)} + kAn[1] * polster);` : ""}`);
     const regel = {
       haut: "if (kleidung(kFarbe, false) > 0.5) discard;",
       huelle: "if (kleidung(kFarbe, false) < 0.5) discard; diffuseColor.rgb = kFarbe;",
@@ -294,6 +306,78 @@ export class Kleidung {
       .replace("#include <color_fragment>", `#include <color_fragment>
         vec3 kFarbe = vec3(0.0);
         ${regel}`);
+  }
+
+  /**
+   * Einmalig, sobald BH-Maske (Bild) und Anschlusswerte (JSON) da sind: je Eckpunkt der Standardfigur
+   * - polster: wie dick das Körbchen dort über die 4 mm hinaus aufträgt (0 … POLSTER, zum Rand hin auslaufend)
+   * - bhDa: ob dort ein Teil des BH liegt (Körbchen, Band, Träger). Gleiche Regeln wie im Shader (Abschnitt BH).
+   */
+  polsterBerechnen() {
+    const w = this.bhWerte, bild = this.werte.kBhMaske.value.image;
+    if (!w || !bild?.naturalWidth || this.bhDa) return;
+    const B = bild.naturalWidth, H = bild.naturalHeight;
+    const leinwand = document.createElement("canvas");
+    leinwand.width = B; leinwand.height = H;
+    const ctx = leinwand.getContext("2d");
+    ctx.drawImage(bild, 0, 0);
+    const px = ctx.getImageData(0, 0, B, H).data;
+    const [rx, ry, rb, rh] = w.rahmen; // links, unten, Breite, Höhe in Metern
+    const zeile = (y) => Math.round((1 - (y - ry) / rh) * H - 0.5); // Bildzeile 0 = oben
+    const spalte = (x) => Math.round(((x - rx) / rb) * B - 0.5);
+    // Körbchen = Maske oberhalb des Bands; weichgezeichnet (Kasten, RAND breit), damit die Dicke ausläuft
+    const korb = new Float32Array(B * H);
+    const bandOben = zeile(w.band_oben);
+    for (let j = 0; j < Math.min(H, bandOben); j++) for (let i = 0; i < B; i++) korb[j * B + i] = px[4 * (j * B + i) + 3] > 127 ? 1 : 0;
+    const r = Math.max(1, Math.round((POLSTER_RAND / rb) * B));
+    const weich = (feld, quer) => {
+      const aus = new Float32Array(B * H);
+      for (let j = 0; j < H; j++) for (let i = 0; i < B; i++) {
+        let summe = 0;
+        for (let d = -r; d <= r; d++) {
+          const ii = quer ? i + d : i, jj = quer ? j : j + d;
+          if (ii >= 0 && ii < B && jj >= 0 && jj < H) summe += feld[jj * B + ii];
+        }
+        aus[j * B + i] = summe / (2 * r + 1);
+      }
+      return aus;
+    };
+    const dick = weich(weich(korb, true), false);
+    const g = this.koerper.geometry, pos = g.attributes.position.array, teil = g.attributes.teil.array;
+    const n = g.attributes.position.count;
+    const polster = g.attributes.polster.array;
+    this.bhDa = new Uint8Array(n);
+    for (let k = 0; k < n; k++) {
+      if (teil[k] !== TEIL.rumpf) continue;
+      const x = pos[3 * k], y = pos[3 * k + 1], z = pos[3 * k + 2], ax = Math.abs(x), vorne = z > 0;
+      let da = false;
+      if (vorne && y < w.traeger_oben_y) {
+        const i = spalte(x), j = zeile(y);
+        if (i >= 0 && i < B && j >= 0 && j < H) {
+          if (px[4 * (j * B + i) + 3] > 127) da = true;
+          // Körbchen: nur innen voll dick, ab der Seitennaht nicht mehr
+          if (ax < w.seitennaht_x) polster[k] = POLSTER * Math.min(1, Math.max(0, (dick[j * B + i] - 0.5) * 2));
+        }
+      }
+      if (Math.abs(ax - w.traeger_x) < w.traeger_halbe_breite && y < this.marke.schulter + 0.06 && y >= (vorne ? w.traeger_oben_y : w.band_unten)) da = true;
+      if (!vorne && y > w.band_unten && y < w.band_oben) da = true;
+      this.bhDa[k] = da ? 1 : 0;
+    }
+    g.attributes.polster.needsUpdate = true;
+    this.formAnpassen();
+  }
+
+  /**
+   * Boden für das Shirt je Eckpunkt: wie weit die äußerste angezogene Lage darunter über der Haut liegt
+   * (0 = Haut, 4 mm = Unterwäsche/Hose, bis 1 cm = BH-Körbchen). Gleiche Höhen wie im Shader.
+   */
+  unterlage(k, basis, teil) {
+    if (teil[k] !== TEIL.rumpf) return 0;
+    const an = this.werte.kAn.value, y = basis[3 * k + 1], m = this.marke;
+    if (an[1] > 0.5 && this.bhDa?.[k]) return ABSTAND + this.koerper.geometry.attributes.polster.array[k];
+    if (an[3] > 0.5 && y < m.taille - 0.015 && y > m.knoechel + 0.012) return ABSTAND; // Hose
+    if (an[0] > 0.5 && y < m.taille - 0.035 && y > m.schritt - 0.085) return ABSTAND; // Unterhose
+    return 0;
   }
 
   /** Einmalig: Geometrie der Shirt-Hülle und Nachbarschaften der Punkte, die zum Shirt gehören können. */
@@ -376,16 +460,32 @@ export class Kleidung {
       const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
       for (const e of [a, b, c]) { const v = 3 * vertreter[e / 3]; nrm[v] += nx; nrm[v + 1] += ny; nrm[v + 2] += nz; }
     }
-    // 3. Abstand zur Haut: Rumpf 1 cm, Ärmel 0,5 cm; je mehr die Fläche nach oben zeigt (Schultern), desto
-    //    näher liegt der Stoff, bis 0,5 cm
+    // 3. Abstand: Boden ist die äußerste Lage darunter (Lagenkette oben), darauf Rumpf 1 cm, Ärmel 0,5 cm;
+    //    je mehr die Fläche nach oben zeigt (Schultern), desto näher liegt der Stoff, bis 0,5 cm.
+    //    Der Boden wird über die Nachbarn weich gemacht, damit BH- und Bundkanten als sanfte Kontur
+    //    durchscheinen statt als Stufe.
     const teil = g.attributes.teil.array;
+    const basis = g.attributes.position.array;
+    let boden = new Float32Array(n);
+    for (let i = 0; i < n; i++) if (dabei[i] && vertreter[i] === i) boden[i] = this.unterlage(i, basis, teil);
+    for (let i = 0; i < n; i++) if (vertreter[i] !== i) boden[vertreter[i]] = Math.max(boden[vertreter[i]], this.unterlage(i, basis, teil));
+    for (let s = 0; s < 3; s++) {
+      const neu = Float32Array.from(boden);
+      for (let i = 0; i < n; i++) {
+        if (!dabei[i] || vertreter[i] !== i || start[i] === start[i + 1]) continue;
+        let summe = boden[i];
+        for (let k = start[i]; k < start[i + 1]; k++) summe += boden[nachbar[k]];
+        neu[i] = summe / (start[i + 1] - start[i] + 1);
+      }
+      boden = neu;
+    }
     const q = this.shirtGeo.attributes.position.array;
     for (let i = 0; i < n; i++) {
       const k = 3 * i, v = 3 * vertreter[i];
       const l = Math.hypot(nrm[v], nrm[v + 1], nrm[v + 2]) || 1;
       const nx = nrm[v] / l, ny = nrm[v + 1] / l, nz = nrm[v + 2] / l;
       let d = ABSTAND;
-      if (dabei[i]) d = teil[i] === TEIL.arm ? SHIRT.aermel : SHIRT.rumpf - (SHIRT.rumpf - SHIRT.aermel) * Math.max(0, ny);
+      if (dabei[i]) d = boden[vertreter[i]] + (teil[i] === TEIL.arm ? SHIRT.aermel : SHIRT.rumpf - (SHIRT.rumpf - SHIRT.aermel) * Math.max(0, ny));
       q[k] = p[k] + nx * d; q[k + 1] = p[k + 1] + ny * d; q[k + 2] = p[k + 2] + nz * d;
       if (vertreter[i] === i) { nrm[k] = nx; nrm[k + 1] = ny; nrm[k + 2] = nz; }
     }
