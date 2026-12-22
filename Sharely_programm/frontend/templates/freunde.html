@@ -107,13 +107,13 @@
     await laden();
   }
 
-  const senden = (person) => ausfuehren("/api/freunde/anfragen", {
+  const senden = (person) => ausfuehren("/freunde/anfragen", {
     headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nutzer_id: person.id }),
   }, (f) => f.status === "angenommen"
     ? `${person.nutzername} hatte dich schon angefragt. Ihr seid jetzt Freunde.`
     : `Anfrage an ${person.nutzername} gesendet.`);
-  const annehmen = (a) => ausfuehren(`/api/freunde/anfragen/${a.id}/annehmen`, {}, () => `${a.person.nutzername} ist jetzt in deiner Freundesliste.`);
-  const ablehnen = (a) => ausfuehren(`/api/freunde/anfragen/${a.id}/ablehnen`, {}, () => `Anfrage von ${a.person.nutzername} abgelehnt.`);
+  const annehmen = (a) => ausfuehren(`/freunde/anfragen/${a.id}/annehmen`, {}, () => `${a.person.nutzername} ist jetzt in deiner Freundesliste.`);
+  const ablehnen = (a) => ausfuehren(`/freunde/anfragen/${a.id}/ablehnen`, {}, () => `Anfrage von ${a.person.nutzername} abgelehnt.`);
 
   // Karten „Anfragen“, „Freundesliste“ und „Gesendete Anfragen“ aus dem Stand zeichnen
   function zeichne() {
@@ -137,7 +137,7 @@
 
   async function laden() {
     try {
-      stand = await holeJson("/api/freunde");
+      stand = await holeJson("/freunde");
     } catch (fehler) {
       zeigeMeldung(meldung, fehler.message, "fehler");
     }
@@ -187,7 +187,7 @@
     warten = setTimeout(async () => {
       const meine = ++nummer;
       try {
-        const liste = await holeJson(`/api/nutzer/suche?q=${encodeURIComponent(wort)}`);
+        const liste = await holeJson(`/nutzer/suche?q=${encodeURIComponent(wort)}`);
         if (meine !== nummer) return;
         trefferZeigen(liste);
         hinweisZeigen(liste.length ? "" : `Niemand gefunden, dessen Nutzername mit „${wort}“ beginnt.`);
