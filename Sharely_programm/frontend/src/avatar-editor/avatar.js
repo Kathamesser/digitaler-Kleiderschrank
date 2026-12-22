@@ -115,6 +115,7 @@ export class AvatarAnsicht {
         if (i !== undefined) mesh.morphTargetInfluences[i] = wert;
       }
     }
+    this.kleidung?.formAnpassen(); // lockere Shirt-Hülle folgt der Figur (kleidung.js)
   }
 
   /** Kamera auf eine feste Ansicht drehen: "vorne", "seite" oder "hinten". */

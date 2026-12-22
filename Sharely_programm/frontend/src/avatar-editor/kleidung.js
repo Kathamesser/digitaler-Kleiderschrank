@@ -37,6 +37,14 @@ const FARBEN = {
 // sichtbar ist, entscheidet die Lage im Shader.
 const ABSTAND = 0.004;
 
+// Lockerer Sitz des Shirts (Christian, 22.12.2026: „zu sehr körperbetont“). Das Shirt hat eine eigene Hülle,
+// die auf dem Prozessor aus der verformten Figur berechnet wird: erst ein Abstand zur Haut (Rumpf mehr,
+// Ärmel weniger, auf Schultern fast keiner, weil der Stoff dort aufliegt), dann werden Mulden aufgefüllt,
+// sodass sich der Stoff über Vertiefungen spannt (zwischen den Brüsten, unter der Brust, am Rücken), statt
+// hineinzufallen. Konvexe Stellen bleiben, wie sie sind. Ergebnis: eine geschlossene, glatte Fläche.
+// Unterhalb der Brust fällt der Stoff fast gerade nach unten (höchstens „fall“ Meter nach innen je Meter).
+const SHIRT = { rumpf: 0.012, aermel: 0.008, schritte: 60, fall: 0.25, winkel: 96 };
+
 // Körperteile je Eckpunkt (Attribut „teil“), damit z. B. Ärmel und Rumpf getrennt geschnitten werden können
 const TEIL = { rumpf: 0, arm: 1, hand: 2, kopf: 3, fuss: 4 };
 
@@ -68,7 +76,7 @@ vec4 bildAuf(sampler2D bild, vec4 rahmen, float x) {
   return vec4(pow(t.rgb, vec3(2.2)), t.a); // Bild ist sRGB, gerechnet wird linear
 }
 
-float kleidung(out vec3 farbe) {
+float kleidung(out vec3 farbe, bool mitShirt) {
   vec3 p = kPos;
   bool rumpf = kTeil < 0.5;                       // Rumpf, Hals und Beine
   bool arm = kTeil > 0.5 && kTeil < 1.5;
@@ -77,13 +85,16 @@ float kleidung(out vec3 farbe) {
   float s = dot(q - kArmPunkt, kArmRichtung);     // Abstand entlang des Arms ab der Achselnaht
 
   // ---- Lage 3: T-Shirt ----
-  if (kAn[4] > 0.5) {
+  if (kAn[4] > 0.5 && mitShirt) {
     // Rundhals: frei bleibt ein Kreis um den Hals (Radius 8,5 cm) oberhalb der Ausschnitthöhe, vorne tiefer
     float ausschnitt = kHals - 0.028 * smoothstep(0.0, 0.07, p.z - kHalsZ);
     bool hals = length(p.xz - vec2(0.0, kHalsZ)) < 0.085 && p.y > ausschnitt;
-    float saum = kHuefte + 0.035;
+    float saum = kTaille - 0.07;   // Linie von Christian (22.12.2026): etwa Bauchnabelhöhe, Hose beginnt darunter
     float aermel = 0.14;
-    bool koerperTeil = rumpf && p.y > saum && !hals;
+    // Am Oberarm gibt es Rumpf-Punkte (dicke Rückseite nahe der Achsel), die hinter dem Ärmelsaum liegen.
+    // Sie gehören nicht zum Shirt, sonst steht dort ein Stück Stoff ab (Christian, 22.12.2026).
+    bool amArm = s > aermel && length(q - kArmPunkt - s * kArmRichtung) < 0.085;
+    bool koerperTeil = rumpf && p.y > saum && !hals && !amArm;
     bool aermelTeil = arm && s < aermel;
     if (koerperTeil || aermelTeil) {
       farbe = kFarbeShirt;
@@ -108,7 +119,7 @@ float kleidung(out vec3 farbe) {
       if (bund - p.y < 0.035) farbe *= 1.12;                      // Bund
       if (p.y - saum < 0.04) farbe *= 0.86 + 0.06 * step(0.5, fract(atan(p.z, p.x - sign(p.x) * 0.1) * 40.0)); // Bündchen
       farbe *= naht(bund - p.y) * naht(p.y - saum);
-      if (kAn[4] > 0.5) farbe *= mix(0.6, 1.0, smoothstep(0.0, 0.015, kHuefte + 0.035 - p.y)); // Schatten unter dem Shirt
+      if (kAn[4] > 0.5) farbe *= mix(0.6, 1.0, smoothstep(0.0, 0.015, kTaille - 0.07 - p.y)); // Schatten unter dem Shirt
       return 2.0;
     }
   }
@@ -180,6 +191,7 @@ export class Kleidung {
     this.koerper = koerper;
     const g = koerper.geometry;
     const marke = landmarken(g.attributes.position.array, messpunkte);
+    this.marke = marke;
     g.setAttribute("teil", new THREE.BufferAttribute(koerperteile(g, marke), 1));
 
     const laden = (name) => {
@@ -227,7 +239,7 @@ export class Kleidung {
     huelle.setIndex(dreieckeOhne(g, [TEIL.kopf, TEIL.hand]));
 
     const stoff = new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0, side: THREE.DoubleSide });
-    stoff.onBeforeCompile = (shader) => this.einbauen(shader, true);
+    stoff.onBeforeCompile = (shader) => this.einbauen(shader, "huelle");
     stoff.customProgramCacheKey = () => "sharely-kleidung";
     this.mesh = new THREE.Mesh(huelle, stoff);
     // Gleiche Morph-Werte wie der Körper: dieselbe Liste wird geteilt, setzeMorphWerte() wirkt also auf beide
@@ -236,9 +248,18 @@ export class Kleidung {
     this.mesh.frustumCulled = false;
     koerper.add(this.mesh);
 
+    // Shirt: eigene Hülle mit eigenen Positionen (siehe SHIRT oben), gleiche Dreiecke wie die Hülle
+    this.shirtVorbereiten(g, huelle.index);
+    const shirtStoff = stoff.clone();
+    shirtStoff.onBeforeCompile = (shader) => this.einbauen(shader, "shirt");
+    shirtStoff.customProgramCacheKey = () => "sharely-shirt";
+    this.shirtMesh = new THREE.Mesh(this.shirtGeo, shirtStoff);
+    this.shirtMesh.frustumCulled = false;
+    koerper.add(this.shirtMesh);
+
     // Haut: wo Kleidung liegt, wird sie nicht gezeichnet (sonst könnte sie bei extremen Reglern durchstechen)
     const haut = koerper.material;
-    haut.onBeforeCompile = (shader) => this.einbauen(shader, false);
+    haut.onBeforeCompile = (shader) => this.einbauen(shader, "haut");
     haut.customProgramCacheKey = () => "sharely-haut";
     haut.needsUpdate = true;
   }
@@ -247,21 +268,288 @@ export class Kleidung {
   anziehen(teile) {
     const an = this.werte.kAn.value;
     ["unterhose", "bh", "socken", "hose", "shirt"].forEach((name, i) => (an[i] = teile[name] ? 1 : 0));
+    this.formAnpassen();
   }
 
-  einbauen(shader, istKleidung) {
+  /**
+   * Shader einbauen. art: "haut" (Körper; nicht zeichnen, wo Unterwäsche oder Hose liegt), "huelle"
+   * (Lagen 1–2 dicht auf der Haut) oder "shirt" (Lage 3 auf der eigenen, lockeren Hülle).
+   */
+  einbauen(shader, art) {
     Object.assign(shader.uniforms, this.werte);
+    const istShirt = art === "shirt";
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", `#include <common>\n${VERT_KOPF}`)
+      .replace("#include <common>", `#include <common>\n${VERT_KOPF}${istShirt ? "attribute vec3 kOrt, kOrtNormale;" : ""}`)
       .replace("#include <morphtarget_vertex>", `#include <morphtarget_vertex>
-        kPos = position; kNorm = normal; kTeil = teil;
-        ${istKleidung ? `transformed += normalize(objectNormal) * ${ABSTAND.toFixed(4)};` : ""}`);
+        kTeil = teil;
+        ${istShirt ? "kPos = kOrt; kNorm = kOrtNormale;" : "kPos = position; kNorm = normal;"}
+        ${art === "huelle" ? `transformed += normalize(objectNormal) * ${ABSTAND.toFixed(4)};` : ""}`);
+    const regel = {
+      haut: "if (kleidung(kFarbe, false) > 0.5) discard;",
+      huelle: "if (kleidung(kFarbe, false) < 0.5) discard; diffuseColor.rgb = kFarbe;",
+      shirt: "if (kleidung(kFarbe, true) < 2.5) discard; diffuseColor.rgb = kFarbe;",
+    }[art];
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", `#include <common>\n${GLSL_KLEIDUNG}`)
       .replace("#include <color_fragment>", `#include <color_fragment>
         vec3 kFarbe = vec3(0.0);
-        float kLage = kleidung(kFarbe);
-        ${istKleidung ? "if (kLage < 0.5) discard; diffuseColor.rgb = kFarbe;" : "if (kLage > 0.5) discard;"}`);
+        ${regel}`);
+  }
+
+  /** Wie amArm im Shader: Punkt i (Standardfigur) liegt am Oberarm hinter dem Ärmelsaum (14 cm). */
+  amArm(basis, i) {
+    const { armPunkt: J, armRichtung: D } = this.marke;
+    const x = Math.abs(basis[3 * i]) - J.x, y = basis[3 * i + 1] - J.y, z = basis[3 * i + 2] - J.z;
+    const s = x * D.x + y * D.y + z * D.z;
+    return s > 0.14 && Math.hypot(x - s * D.x, y - s * D.y, z - s * D.z) < 0.085;
+  }
+
+  /** Einmalig: Geometrie der Shirt-Hülle und Nachbarschaften der Punkte, die zum Shirt gehören können. */
+  shirtVorbereiten(g, index) {
+    const n = g.attributes.position.count;
+    const pos = g.attributes.position.array;
+    const teil = g.attributes.teil.array;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+    geo.setAttribute("kOrt", g.attributes.position);       // Ort auf der Standardfigur, für die Schnittregeln
+    geo.setAttribute("kOrtNormale", g.attributes.normal);
+    geo.setAttribute("teil", g.attributes.teil);
+    if (g.attributes.uv) geo.setAttribute("uv", g.attributes.uv);
+    geo.setIndex(index);
+    this.shirtGeo = geo;
+    // Kandidaten: Rumpf und Arme ab knapp unter dem Saum (Beine, Kopf und Hände brauchen keine Rechnung)
+    const unten = this.marke.taille - 0.13;
+    const dabei = new Uint8Array(n);
+    for (let i = 0; i < n; i++) dabei[i] = teil[i] <= TEIL.arm && pos[3 * i + 1] > unten ? 1 : 0;
+    // Die GLB hat an Textur-Nähten doppelte Punkte (gleicher Ort, zwei Nummern). Für die Rechnung zählt
+    // je Ort ein Punkt („Vertreter“), sonst würde die Fläche an diesen Nähten aufreißen.
+    const vertreter = new Uint32Array(n);
+    const orte = new Map();
+    for (let i = 0; i < n; i++) {
+      const schluessel = `${Math.round(pos[3 * i] * 1e5)},${Math.round(pos[3 * i + 1] * 1e5)},${Math.round(pos[3 * i + 2] * 1e5)}`;
+      if (!orte.has(schluessel)) orte.set(schluessel, i);
+      vertreter[i] = orte.get(schluessel);
+    }
+    // Nachbarn je Punkt (nur unter Kandidaten), kompakt in zwei Feldern
+    const listen = Array.from({ length: n }, () => new Set());
+    const idx = g.index.array;
+    for (let t = 0; t < idx.length; t += 3) {
+      for (let k = 0; k < 3; k++) {
+        const a = vertreter[idx[t + k]], b = vertreter[idx[t + (k + 1) % 3]];
+        if (dabei[a] && dabei[b]) { listen[a].add(b); listen[b].add(a); }
+      }
+    }
+    const start = new Uint32Array(n + 1);
+    for (let i = 0; i < n; i++) start[i + 1] = start[i] + listen[i].size;
+    const nachbar = new Uint32Array(start[n]);
+    listen.forEach((l, i) => { let k = start[i]; for (const j of l) nachbar[k++] = j; });
+    this.shirtNetz = { dabei, start, nachbar, vertreter };
+  }
+
+  /**
+   * Shirt-Hülle an die aktuelle Figur anpassen. Nach jeder Änderung der Morph-Werte aufrufen. Gerechnet wird
+   * höchstens einmal je Bild (beim Ziehen eines Reglers kommen viele Änderungen kurz hintereinander) und nur,
+   * wenn das Shirt angezogen ist.
+   */
+  formAnpassen() {
+    if (this.geplant) return;
+    this.geplant = true;
+    requestAnimationFrame(() => {
+      this.geplant = false;
+      if (this.werte.kAn.value[4] > 0.5) this.formRechnen();
+    });
+  }
+
+  /** Die eigentliche Rechnung (ca. 10–40 ms), sofort. */
+  formRechnen() {
+    const g = this.koerper.geometry;
+    const n = g.attributes.position.count;
+    const p = Float32Array.from(g.attributes.position.array);
+    // 1. Verformte Figur: Standardfigur + Summe der Targets × Wert (glTF-Targets sind Verschiebungen)
+    const einfluss = this.koerper.morphTargetInfluences;
+    g.morphAttributes.position.forEach((attr, t) => {
+      const w = einfluss[t];
+      if (!w) return;
+      const d = attr.array;
+      for (let i = 0; i < 3 * n; i++) p[i] += d[i] * w;
+    });
+    const { dabei, start, nachbar, vertreter } = this.shirtNetz;
+    // 2. Richtung der Oberfläche je Punkt (über alle Dreiecke des Körpers)
+    const nrm = new Float32Array(3 * n);
+    const idx = g.index.array;
+    for (let t = 0; t < idx.length; t += 3) {
+      const a = 3 * idx[t], b = 3 * idx[t + 1], c = 3 * idx[t + 2];
+      const ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2];
+      const vx = p[c] - p[a], vy = p[c + 1] - p[a + 1], vz = p[c + 2] - p[a + 2];
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      for (const e of [a, b, c]) { const v = 3 * vertreter[e / 3]; nrm[v] += nx; nrm[v + 1] += ny; nrm[v + 2] += nz; }
+    }
+    // 3. Abstand zur Haut: Rumpf mehr als Ärmel; wo die Fläche nach oben zeigt (Schultern), liegt der Stoff auf
+    const teil = g.attributes.teil.array;
+    const q = this.shirtGeo.attributes.position.array;
+    for (let i = 0; i < n; i++) {
+      const k = 3 * i, v = 3 * vertreter[i];
+      const l = Math.hypot(nrm[v], nrm[v + 1], nrm[v + 2]) || 1;
+      const nx = nrm[v] / l, ny = nrm[v + 1] / l, nz = nrm[v + 2] / l;
+      let d = ABSTAND;
+      if (dabei[i]) d = (teil[i] === TEIL.arm ? SHIRT.aermel : SHIRT.rumpf) * (1 - 0.7 * Math.max(0, ny));
+      q[k] = p[k] + nx * d; q[k + 1] = p[k + 1] + ny * d; q[k + 2] = p[k + 2] + nz * d;
+      if (vertreter[i] === i) { nrm[k] = nx; nrm[k + 1] = ny; nrm[k + 2] = nz; }
+    }
+    // 4. Mulden auffüllen: Liegt der Mittelpunkt der Nachbarn weiter außen, rückt der Punkt entlang seiner
+    //    Oberflächenrichtung nach außen (nie seitlich, damit Saum und Aufdruck nicht verrutschen).
+    //    Nach außen gewölbte Stellen bleiben unverändert, die Fläche bleibt geschlossen.
+    for (let s = 0; s < SHIRT.schritte; s++) {
+      for (let i = 0; i < n; i++) {
+        if (!dabei[i] || vertreter[i] !== i || start[i] === start[i + 1]) continue;
+        let mx = 0, my = 0, mz = 0;
+        for (let k = start[i]; k < start[i + 1]; k++) { const j = 3 * nachbar[k]; mx += q[j]; my += q[j + 1]; mz += q[j + 2]; }
+        const m = start[i + 1] - start[i], k = 3 * i;
+        mx = mx / m - q[k]; my = my / m - q[k + 1]; mz = mz / m - q[k + 2];
+        const raus = mx * nrm[k] + my * nrm[k + 1] + mz * nrm[k + 2];
+        if (raus > 0) { q[k] += nrm[k] * raus; q[k + 1] += nrm[k + 1] * raus; q[k + 2] += nrm[k + 2] * raus; }
+      }
+    }
+    // 5. Unterhalb der Achseln: Querschnitte wie ein Maßband. Je Höhe (1 cm) wird die konvexe Hülle des
+    //    Körperquerschnitts gebildet: Der Stoff spannt sich über Mulden (zwischen den Brüsten, Wirbelsäule).
+    //    Nach unten darf die Hülle nur langsam enger werden: Der Stoff fällt von der Brust und den
+    //    Schulterblättern fast gerade herab, statt sich in die Taille zu legen. Zum Schluss leicht weichzeichnen.
+    const basis = g.attributes.position.array;
+    const armY = this.marke.armPunkt.y;
+    const gewicht = (yb) => Math.min(1, Math.max(0, (armY - 0.02 - yb) / 0.05)); // 1 = Querschnitt-Regel
+    const W = SHIRT.winkel, SCHICHT = 0.01;
+    const reihe = [];
+    let yMin = Infinity, yMax = -Infinity;
+    for (let i = 0; i < n; i++) {
+      if (!dabei[i] || vertreter[i] !== i || teil[i] !== TEIL.rumpf || gewicht(basis[3 * i + 1]) <= 0) continue;
+      if (this.amArm(basis, i)) continue; // Rumpf-Punkte am Oberarm würden den Querschnitt zur Seite ziehen
+      reihe.push(i);
+      yMin = Math.min(yMin, p[3 * i + 1]); yMax = Math.max(yMax, p[3 * i + 1]);
+    }
+    if (reihe.length) {
+      const H = Math.floor((yMax - yMin) / SCHICHT) + 1;
+      const schicht = (y) => Math.min(H - 1, Math.max(0, Math.floor((y - yMin) / SCHICHT)));
+      // Mitte je Schicht (x = 0, z = Mitte zwischen vorne und hinten), über alle Schichten geglättet
+      const zVorn = new Float32Array(H).fill(-Infinity), zHint = new Float32Array(H).fill(Infinity);
+      const punkte = Array.from({ length: H }, () => []);
+      // Jede Schicht sammelt die Punkte aus ±2,5 cm, sonst wären es zu wenige für einen runden Querschnitt
+      for (const i of reihe) {
+        const y = p[3 * i + 1];
+        for (let h = schicht(y - 0.025); h <= schicht(y + 0.025); h++) {
+          punkte[h].push(p[3 * i], p[3 * i + 2]);
+          zVorn[h] = Math.max(zVorn[h], p[3 * i + 2]); zHint[h] = Math.min(zHint[h], p[3 * i + 2]);
+        }
+      }
+      const zMitte = new Float32Array(H);
+      for (let h = 0; h < H; h++) zMitte[h] = isFinite(zVorn[h]) ? (zVorn[h] + zHint[h]) / 2 : NaN;
+      for (let h = 1; h < H; h++) if (isNaN(zMitte[h])) zMitte[h] = zMitte[h - 1];
+      for (let h = H - 2; h >= 0; h--) if (isNaN(zMitte[h])) zMitte[h] = zMitte[h + 1];
+      // Radius der Hülle je Schicht und Richtung
+      const R = new Float32Array(H * W);
+      for (let h = 0; h < H; h++) {
+        const hull = konvexeHuelle(punkte[h].length ? punkte[h] : punkte[Math.max(0, h - 1)], zMitte[h]);
+        for (let w = 0; w < W; w++) R[h * W + w] = strahlBisHuelle(hull, (2 * Math.PI * w) / W);
+      }
+      // nach unten nur langsam enger
+      for (let h = H - 2; h >= 0; h--) {
+        for (let w = 0; w < W; w++) R[h * W + w] = Math.max(R[h * W + w], R[(h + 1) * W + w] - SHIRT.fall * SCHICHT);
+      }
+      // weichzeichnen (rundum in der Richtung, begrenzt in der Höhe)
+      const tmp = new Float32Array(H * W);
+      for (let s = 0; s < 6; s++) {
+        for (let h = 0; h < H; h++) {
+          for (let w = 0; w < W; w++) {
+            let sum = 0, cnt = 0;
+            for (let dh = -1; dh <= 1; dh++) {
+              const hh = h + dh;
+              if (hh < 0 || hh >= H) continue;
+              for (let dw = -1; dw <= 1; dw++) { sum += R[hh * W + (w + dw + W) % W]; cnt++; }
+            }
+            tmp[h * W + w] = sum / cnt;
+          }
+        }
+        R.set(tmp);
+      }
+      // Radius der Hülle (+ Abstand) an Höhe y und Richtung (x, z) ablesen; Ergebnis: Mitte zm und Radius
+      const ablesen = (x, y, zRoh) => {
+        const f = (y - yMin) / SCHICHT - 0.5;
+        const h0 = Math.min(H - 1, Math.max(0, Math.floor(f))), h1 = Math.min(H - 1, h0 + 1), th = Math.min(1, Math.max(0, f - h0));
+        const zm = zMitte[h0] * (1 - th) + zMitte[h1] * th;
+        const z = zRoh - zm;
+        const a = ((Math.atan2(z, x) + 2 * Math.PI) % (2 * Math.PI)) / (2 * Math.PI) * W;
+        const w0 = Math.floor(a) % W, w1 = (w0 + 1) % W, tw = a - Math.floor(a);
+        const r = (R[h0 * W + w0] * (1 - tw) + R[h0 * W + w1] * tw) * (1 - th) + (R[h1 * W + w0] * (1 - tw) + R[h1 * W + w1] * tw) * th;
+        return { zm, x, z, r };
+      };
+      // Punkte auf die Hülle setzen (Höhe bleibt, nur der Abstand zur Achse ändert sich)
+      const huelleQ = new Float32Array(3 * n);
+      const koerperR = new Float32Array(n);
+      for (const i of reihe) {
+        const k = 3 * i;
+        const { zm, x, z, r } = ablesen(p[k], p[k + 1], p[k + 2]);
+        const rz = Math.hypot(x, z) || 1, ziel = Math.max(r, rz) + SHIRT.rumpf;
+        koerperR[i] = rz;
+        huelleQ[k] = (x / rz) * ziel; huelleQ[k + 1] = p[k + 1]; huelleQ[k + 2] = (z / rz) * ziel + zm;
+      }
+      // Unter der Brust landen viele Punkte fast an derselben Stelle der Hülle, die Dreiecke falten sich und
+      // man sähe eine Kante. Deshalb dort entspannen: Punkt zur Mitte seiner Nachbarn, dann zurück auf die Hülle.
+      const oben = this.marke.brust.y, unten = this.marke.taille - 0.04;
+      for (let s = 0; s < 15; s++) {
+        for (const i of reihe) {
+          const yb = basis[3 * i + 1];
+          if (yb > oben || yb < unten || start[i] === start[i + 1]) continue;
+          let mx = 0, my = 0, mz = 0, m = 0;
+          for (let k = start[i]; k < start[i + 1]; k++) {
+            const j = nachbar[k];
+            if (!koerperR[j]) continue;
+            mx += huelleQ[3 * j]; my += huelleQ[3 * j + 1]; mz += huelleQ[3 * j + 2]; m++;
+          }
+          if (!m) continue;
+          const { zm, x, z, r } = ablesen(mx / m, my / m, mz / m);
+          const rz = Math.hypot(x, z) || 1, ziel = r + SHIRT.rumpf;
+          const k = 3 * i;
+          huelleQ[k] = (x / rz) * ziel; huelleQ[k + 1] = my / m; huelleQ[k + 2] = (z / rz) * ziel + zm;
+        }
+      }
+      for (const i of reihe) {
+        const k = 3 * i, g1 = gewicht(basis[k + 1]);
+        for (let c = 0; c < 3; c++) q[k + c] = q[k + c] * (1 - g1) + huelleQ[k + c] * g1;
+      }
+    }
+    for (let i = 0; i < n; i++) {
+      const v = vertreter[i];
+      if (v !== i) { q[3 * i] = q[3 * v]; q[3 * i + 1] = q[3 * v + 1]; q[3 * i + 2] = q[3 * v + 2]; }
+    }
+    this.shirtGeo.attributes.position.needsUpdate = true;
+    // Licht-Richtungen der Hülle: aus den Dreiecken, dann über die Nachbarn weich gemacht. Wo sich der Stoff
+    // über eine Mulde spannt, liegen Dreiecke eng übereinander; ohne das Weichmachen sähe man dort Knicke.
+    const geo = this.shirtGeo;
+    if (!geo.attributes.normal) geo.setAttribute("normal", new THREE.BufferAttribute(new Float32Array(3 * n), 3));
+    const sn = new Float32Array(3 * n);
+    const si = geo.index.array;
+    for (let t = 0; t < si.length; t += 3) {
+      const a = 3 * si[t], b = 3 * si[t + 1], c = 3 * si[t + 2];
+      const ux = q[b] - q[a], uy = q[b + 1] - q[a + 1], uz = q[b + 2] - q[a + 2];
+      const vx = q[c] - q[a], vy = q[c + 1] - q[a + 1], vz = q[c + 2] - q[a + 2];
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      for (const e of [a, b, c]) { const v = 3 * vertreter[e / 3]; sn[v] += nx; sn[v + 1] += ny; sn[v + 2] += nz; }
+    }
+    const neu = new Float32Array(3 * n);
+    for (let s = 0; s < 6; s++) {
+      neu.set(sn);
+      for (let i = 0; i < n; i++) {
+        if (!dabei[i] || vertreter[i] !== i) continue;
+        const k = 3 * i;
+        for (let m = start[i]; m < start[i + 1]; m++) { const j = 3 * nachbar[m]; neu[k] += sn[j]; neu[k + 1] += sn[j + 1]; neu[k + 2] += sn[j + 2]; }
+      }
+      for (let i = 0; i < 3 * n; i += 3) {
+        const l = Math.hypot(neu[i], neu[i + 1], neu[i + 2]) || 1;
+        sn[i] = neu[i] / l; sn[i + 1] = neu[i + 1] / l; sn[i + 2] = neu[i + 2] / l;
+      }
+    }
+    const na = geo.attributes.normal.array;
+    for (let i = 0; i < n; i++) { const v = 3 * vertreter[i]; na[3 * i] = sn[v]; na[3 * i + 1] = sn[v + 1]; na[3 * i + 2] = sn[v + 2]; }
+    geo.attributes.normal.needsUpdate = true;
   }
 }
 
@@ -372,6 +660,34 @@ function koerperteile(g, marke) {
     }
   }
   return teil;
+}
+
+/** Konvexe Hülle von Punkten (x, z) als Liste [x0, z0, x1, z1, …] relativ zur Mitte (0, zMitte), gegen den Uhrzeigersinn. */
+function konvexeHuelle(xz, zMitte) {
+  const pts = [];
+  for (let i = 0; i < xz.length; i += 2) pts.push([xz[i], xz[i + 1] - zMitte]);
+  pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  if (pts.length < 3) return pts;
+  const kreuz = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const unten = [], oben = [];
+  for (const q of pts) { while (unten.length >= 2 && kreuz(unten[unten.length - 2], unten[unten.length - 1], q) <= 0) unten.pop(); unten.push(q); }
+  for (const q of pts.reverse()) { while (oben.length >= 2 && kreuz(oben[oben.length - 2], oben[oben.length - 1], q) <= 0) oben.pop(); oben.push(q); }
+  return unten.slice(0, -1).concat(oben.slice(0, -1));
+}
+
+/** Abstand von der Mitte bis zum Rand der Hülle in Richtung winkel (Bogenmaß, 0 = +x, π/2 = +z). */
+function strahlBisHuelle(hull, winkel) {
+  const dx = Math.cos(winkel), dz = Math.sin(winkel);
+  let best = 0;
+  for (let i = 0; i < hull.length; i++) {
+    const [ax, az] = hull[i], [bx, bz] = hull[(i + 1) % hull.length];
+    const ex = bx - ax, ez = bz - az;
+    const nenner = dx * ez - dz * ex;
+    if (Math.abs(nenner) < 1e-12) continue;
+    const t = (ax * ez - az * ex) / nenner, u = (ax * dz - az * dx) / nenner;
+    if (t > 0 && u >= 0 && u <= 1) best = Math.max(best, t);
+  }
+  return best;
 }
 
 /** Dreiecksliste ohne die Dreiecke der genannten Körperteile. */

@@ -26,7 +26,14 @@ Welche weiteren Schnittformen das Projekt braucht und welche schon fertig sind: 
 2. **4 mm nach außen.** Im Vertex-Shader wird jeder Punkt der Hülle um 4 mm entlang der Oberflächenrichtung nach außen geschoben, damit die Kleidung über der Haut liegt.
 3. **Wer liegt wo, entscheidet der Shader.** Für jeden Bildpunkt prüft der Fragment-Shader anhand der Position auf der **Standardfigur** (vor allen Reglern), welches Kleidungsstück dort liegt, z. B. „unter der Taille und über dem Knöchel = Hose“. Es gewinnt das angezogene Teil mit der höchsten Lage. Liegt dort nichts, wird die Hülle nicht gezeichnet. Weil die Grenzen auf der Standardfigur festgelegt sind, wandern sie bei jeder Figur mit (der Saum bleibt am Knöchel, auch bei 220 cm).
 4. **Haut darunter ausblenden.** Derselbe Shader-Teil steckt auch im Material der Haut: Wo Kleidung liegt, wird die Haut nicht gezeichnet. So kann sie bei extremen Reglern nicht durch die Kleidung stechen.
-5. **Säume als Linien.** Weil die Grenzen pro Bildpunkt berechnet werden, sind Säume gerade Linien und nicht an die Dreiecke gebunden. An jeder Kante liegt eine dünne dunklere Nahtlinie, unter dem Shirt-Saum ein leichter Schatten auf der Hose.
+5. **Lockeres Shirt mit eigener Hülle** (Christian, 22.12.2026: „zu sehr körperbetont“). Das Shirt liegt nicht auf der 4-mm-Hülle, sondern auf einer zweiten Hülle, die `formAnpassen()` nach jeder Regleränderung aus der verformten Figur berechnet (auf dem Prozessor, höchstens einmal je Bild, nur wenn das Shirt an ist):
+   - Abstand zur Haut: Rumpf 1,6 cm, Ärmel 0,8 cm; wo die Fläche nach oben zeigt (Schultern), liegt der Stoff fast auf.
+   - Mulden auffüllen: Ein Punkt rückt nach außen, wenn seine Nachbarn im Mittel weiter außen liegen. Nur nach außen und nur entlang der Oberflächenrichtung, damit Saum und Aufdruck nicht verrutschen.
+   - Unterhalb der Achseln Querschnitte wie ein Maßband: je Zentimeter Höhe die konvexe Hülle des Körperquerschnitts (Stoff spannt über Brust-Zwischenraum und Wirbelsäule), nach unten höchstens 2,5 cm je 10 cm enger (Stoff fällt von der Brust gerade herab), weichgezeichnet, plus 1,2 cm Abstand.
+   - Unter der Brust werden die Punkte entspannt (zur Mitte der Nachbarn, zurück auf die Hülle), sonst falten sich dort die Dreiecke.
+   - Doppelte Punkte an Textur-Nähten der GLB zählen als einer, damit die Fläche nicht aufreißt.
+   Die Haut wird nur noch unter Unterwäsche und Hose ausgeblendet; unter dem Shirt bleibt sie, weil der Stoff Abstand hat.
+6. **Säume als Linien.** Weil die Grenzen pro Bildpunkt berechnet werden, sind Säume gerade Linien und nicht an die Dreiecke gebunden. An jeder Kante liegt eine dünne dunklere Nahtlinie, unter dem Shirt-Saum ein leichter Schatten auf der Hose.
 
 ### Körperteile
 
@@ -40,7 +47,7 @@ Beim Laden teilt `kleidung.js` jeden Eckpunkt einmal in Rumpf (mit Hals und Bein
 | BH | 1 | Vorne aus der Schnittmaske `bh_maske.png` (gefütterter Bügel-BH aus Christians Vorlage: runde Bügel, kurzer Mittelsteg mit Schleife, Seitenflügel, Träger außen am Körbchen). Träger per Regel: setzt an der Körbchenspitze außen an (Christian), Breite aus dem Foto, senkrecht über die Schulter bis zum Band, hinten Band per Regel (Höhen aus `bh_maske.json`), ab der Seitennaht sieht das Band vorne wie hinten aus. Nur Geschlecht weiblich |
 | Socken | 1 | Fuß bis Knöchel + 9 cm, Punkte als räumliches 2-cm-Raster (ohne Naht im Muster), Bündchen 2 cm |
 | Hose | 2 | Taille − 1,5 cm bis Knöchel + 1,2 cm, Bund 3,5 cm heller, Bündchen am Knöchel |
-| T-Shirt | 3 | Hüfte + 3,5 cm bis Rundhals (8,5 cm um den Hals, vorne 2,8 cm tiefer), Ärmel 14 cm ab Achselnaht; Schriftzug vorne 20 cm breit, Logo hinten 22 cm breit |
+| T-Shirt | 3 | Taille − 7 cm (Linie von Christian, etwa Bauchnabel; der Hosenbund liegt 5,5 cm darüber, das Shirt überlappt ihn) bis Rundhals (8,5 cm um den Hals, vorne 2,8 cm tiefer), Ärmel 14 cm ab Achselnaht (Rumpf-Punkte am Oberarm hinter dem Ärmelsaum gehören nicht dazu, sonst stand dort ein Stück ab); Schriftzug vorne 20 cm breit, Logo hinten 22 cm breit |
 
 Die Zahlen stehen oben in `GLSL_KLEIDUNG` in `kleidung.js` und lassen sich dort anpassen.
 
@@ -94,5 +101,5 @@ Aufruf bei laufendem Seitenserver (`start.py`): `node docs/avatar/skripte/grundk
 
 - Die Kanten sind nicht geglättet (Treppchen bei schräger Sicht), weil ein Bildpunkt entweder Kleidung ist oder nicht. Bei hoher Bildschirmauflösung fällt das kaum auf.
 - Die Schnittmaske ist ein flaches Foto: Über stark gewölbte Körbchen wird es etwas gestreckt; Kanten der Maske zeigen bei Nahsicht kleine Treppchen.
-- Die Kleidung ist bedruckte Haut mit 4 mm Abstand, ohne Falten oder abstehenden Stoff.
+- Unterwäsche, Socken und Hose sind bedruckte Haut mit 4 mm Abstand. Das Shirt sitzt locker, hat aber keine Falten und schwingt nicht (keine Stoffsimulation).
 - Logo und Schriftzug werden von vorne bzw. hinten flach aufgelegt und ziehen sich über starke Rundungen (z. B. große Brust) etwas in die Länge.
