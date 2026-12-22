@@ -88,6 +88,8 @@ Zugangsdaten nie ins Repo oder in Chats. Auf Railway setzt man sie als Verweise 
 
 **Speicherlimit:** Jeder Nutzer darf für seine Bilder zusammen höchstens `MAX_SPEICHER_MB_PRO_NUTZER` belegen (Vorgabe 1024 = 1 GB, Vorschlag Christian 24.11.2026). Gezählt wird alles in seinem Ordner `<nutzer_id>/`; ein ersetztes Profilbild zählt dabei nicht doppelt. Wird es überschritten, antwortet die API mit 507 und „Dein Speicher für Bilder ist voll (höchstens 1 GB).“
 
+**Keine Metadaten (Datenschutz, 22.12.2026, Manuel):** Handyfotos tragen oft den GPS-Aufnahmeort, das Gerät und die Aufnahmezeit in sich. Bevor ein Kleidungsfoto oder Profilbild gespeichert wird, entfernt `app/core/bilder.py` diese Angaben (Paket Pillow). Das Foto wird dabei aufgerichtet, falls das Handy es nur per Drehungs-Angabe hochkant markiert hatte. Fotos ohne solche Angaben (z. B. aus dem Kamera-Fenster am Laptop) bleiben Byte für Byte unverändert. Fotos, die vorher hochgeladen wurden, bereinigt einmalig `python -m app.bilder_bereinigen` (zeigt zuerst nur an, `--ausfuehren` schreibt zurück; braucht die `BUCKET_…`-Werte in der `.env`).
+
 ## E-Mails
 
 Seit 01.12.2026 (Manuel, Issues #7 und #17):

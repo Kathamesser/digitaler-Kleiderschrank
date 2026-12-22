@@ -21,7 +21,15 @@ from app.core.config import get_settings
 from app.core.mail import Nachricht
 from app.core.sicherheit import alle_sitzungen_beenden, passwort_hashen, passwort_pruefen, token_hash
 # Bildprüfung wie beim Kleidungsstück, über dessen service.py (Regel in backend/README.md)
-from app.module.kleidung.service import BildUngueltig, BildZuGross, SpeicherVoll, bild_format, platz_pruefen, speichergrenze_text
+from app.module.kleidung.service import (
+    BildUngueltig,
+    BildZuGross,
+    SpeicherVoll,
+    bild_format,
+    metadaten_entfernen,
+    platz_pruefen,
+    speichergrenze_text,
+)
 from app.module.nutzer import repository
 from app.module.nutzer.schemas import NutzerTreffer, ProfilAntwort, RegistrierenAnfrage
 
@@ -186,6 +194,7 @@ async def profilbild_speichern(nutzer_id: str, bild: bytes) -> ProfilAntwort:
     if len(bild) > get_settings().max_bild_mb * 1024 * 1024:
         raise BildZuGross()
     endung = bild_format(bild)  # prüft, ob es wirklich ein Bild ist, und liefert z. B. "jpg"
+    bild = metadaten_entfernen(bild, endung)  # z. B. GPS-Ort des Fotos, siehe app/core/bilder.py
 
     # Gibt es schon ein Profilbild? Dann wird dessen Platz gleich frei und zählt nicht zum Speicherlimit.
     alt = (await repository.finden(nutzer_id) or {}).get("profilbild_pfad")

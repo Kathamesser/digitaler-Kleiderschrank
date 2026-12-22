@@ -14,7 +14,7 @@ from datetime import datetime, time, timezone
 
 from pydantic import ValidationError
 
-from app.core import bildspeicher
+from app.core import bilder, bildspeicher
 from app.core.config import get_settings
 from app.core import wertelisten as wl
 from app.module.kleidung import masse_berechnen, repository
@@ -77,6 +77,15 @@ def bild_format(daten: bytes) -> str:
     raise BildUngueltig()
 
 
+def metadaten_entfernen(bild: bytes, endung: str) -> bytes:
+    """Foto ohne versteckte Angaben wie den GPS-Ort (app/core/bilder.py); auch fürs Profilbild.
+    Ein Bild, das sich trotz passendem Dateianfang nicht lesen lässt, gilt als ungültig (415)."""
+    try:
+        return bilder.ohne_metadaten(bild, endung)
+    except bilder.BildDefekt:
+        raise BildUngueltig()
+
+
 def _antwort(kleidungsstueck: dict) -> KleidungsstueckAntwort:
     """Datenbank-Eintrag → Antwort für den Browser. Statt des internen Bildpfads bekommt der
     Browser die Adresse, unter der er das Bild abrufen kann (bild_url)."""
@@ -96,6 +105,7 @@ async def _bild_speichern(nutzer_id: str, bild: bytes, frei_wird: int = 0) -> st
     if len(bild) > get_settings().max_bild_mb * 1024 * 1024:
         raise BildZuGross()
     endung = bild_format(bild)
+    bild = metadaten_entfernen(bild, endung)  # z. B. GPS-Ort des Fotos, siehe app/core/bilder.py
     await platz_pruefen(nutzer_id, len(bild), frei_wird)
     # Dateiname wird nie vom Nutzer übernommen, sondern zufällig erzeugt.
     bild_pfad = f"{nutzer_id}/{uuid.uuid4().hex}.{endung}"
