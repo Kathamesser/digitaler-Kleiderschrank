@@ -1,7 +1,7 @@
 <!doctype html>
 <!-- Mockup „Desktop · Freunde“. Seit 22.12.2026 ohne Beispieldaten (Wunsch Katha), alles live am Backend:
      Suche über GET /api/nutzer/suche, Anfragen senden/annehmen/ablehnen und Freundesliste über /api/freunde
-     (Freundschaft nach Manuels ERM). Blockieren, Freund entfernen und der Kleiderschrank eines Freundes kommen später.
+     (Freundschaft nach Manuels ERM). Freund-Link öffnet seinen Kleiderschrank (freund-schrank.html). Blockieren und Freund entfernen kommen später.
      Abweichung vom Desktop-Mockup (Wunsch Katha, 24.11.2026): keine Freund-Ansicht neben der Liste; ein Klick auf einen
      Freund soll wie auf dem Handy direkt freund-schrank.html öffnen.
      Abweichung vom Mockup „Freund hinzufügen (Fenster)“ (22.12.2026): kein eigenes Fenster mehr, der Knopf springt
@@ -11,7 +11,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sharely – Freunde</title>
-  <link rel="stylesheet" href="../static/css/stil.css?v=37">
+  <link rel="stylesheet" href="../static/css/stil.css?v=38">
   <script src="../static/js/gemeinsam.js?v=9"></script>
 </head>
 <body>
@@ -123,7 +123,16 @@
     document.getElementById("erhalten-zahl").textContent = `${erhalten.length} neu`;
     document.getElementById("erhalten-karte").hidden = !erhalten.length;
 
-    document.getElementById("freunde").replaceChildren(...freunde.map((f) => zeile(f.person, `Freunde seit ${datum(f.beantwortet_am)}`)));
+    // Jeder Freund ist ein Link in seinen Kleiderschrank (nur geteilte Teile, freund-schrank.html)
+    document.getElementById("freunde").replaceChildren(...freunde.map((f) => {
+      const link = Object.assign(document.createElement("a"), {
+        href: `freund-schrank.html?freund=${encodeURIComponent(f.person.id)}`, className: "freund-link" });
+      link.setAttribute("aria-label", `Kleiderschrank von ${f.person.nutzername} ansehen`);
+      const z = zeile(f.person, `Freunde seit ${datum(f.beantwortet_am)}`);
+      z.insertAdjacentHTML("beforeend", `<span class="mehr">${SYMBOL.weiter}</span>`);
+      link.append(z);
+      return link;
+    }));
     document.getElementById("freunde-zahl").textContent = freunde.length === 1 ? "1 Freund" : `${freunde.length} Freunde`;
     document.getElementById("freunde-leer").hidden = freunde.length > 0;
 

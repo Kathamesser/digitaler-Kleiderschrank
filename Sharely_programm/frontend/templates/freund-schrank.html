@@ -1,16 +1,16 @@
 <!doctype html>
-<!-- Mockups „Desktop · Kleiderschrank eines Freundes“, „Kleidungsstück eines Freundes – Detailansicht (Overlay)“ und
-     „Anfrage an Freund (Fenster)“. Aufruf: freund-schrank.html?freund=lena. Beispieldaten: Module freunde und verleihen fehlen.
-     Zu sehen sind nur geteilte Teile (privat = false, ERM Entscheidung 10). Filter wie im eigenen Schrank (24.11.2026). -->
+<!-- Mockups „Desktop · Kleiderschrank eines Freundes“ und „Kleidungsstück eines Freundes – Detailansicht (Overlay)“.
+     Aufruf: freund-schrank.html?freund=<Nutzer-ID>. Seit 22.12.2026 live (Wunsch Katha): GET /api/freunde/{id}/kleidung.
+     Zu sehen sind nur geteilte Teile (privat = false, ERM Entscheidung 10); das prüft das Backend, die Seite bekommt
+     private Teile gar nicht erst. Filter wie im eigenen Schrank (24.11.2026), ohne Kategorien (eigene Etiketten des
+     Freundes). Ausleihen/Verschenken anfragen und die Garderobe des Freundes kommen später (Module verleihen, outfits). -->
 <html lang="de">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sharely – Kleiderschrank eines Freundes</title>
-  <link rel="stylesheet" href="../static/css/stil.css?v=37">
+  <link rel="stylesheet" href="../static/css/stil.css?v=38">
   <script src="../static/js/gemeinsam.js?v=9"></script>
-  <script src="../static/js/beispieldaten.js?v=4"></script>
-  <script src="../static/js/anfrage.js?v=2"></script>
 </head>
 <body>
 <main class="seite">
@@ -32,12 +32,10 @@
     <button type="button" class="chip" id="filterknopf" aria-haspopup="dialog" aria-controls="filterblatt">
       <span data-symbol="filter"></span> Filter <span class="zahl" id="filterzahl" hidden></span>
     </button>
-    <!-- Weg zur Garderobe des Freundes: auf dem Handy führt die Freundesliste direkt hierher (24.11.2026) -->
-    <a class="chip chip-weiter" id="zur-garderobe"><span data-symbol="buegel"></span> Garderobe</a>
   </div>
 
   <div class="inhalt-wachsen">
-    <div class="hinweis">Beispieldaten: Freunde und Verleihen haben noch kein Backend.</div>
+    <div id="meldung" role="status"></div>
     <div class="raster" id="raster"></div>
   </div>
 </main>
@@ -61,10 +59,6 @@
         <div class="ganze-breite">
           <div class="filter-titel"><span class="titel">Kleidungsart</span><small data-zaehler="kleidungsart" data-leer="eine Auswahl"></small></div>
           <div class="auswahlliste" id="f-kleidungsart"></div>
-        </div>
-        <div class="ganze-breite">
-          <div class="filter-titel"><span class="titel">Kategorie</span><small data-zaehler="kategorie" data-leer="mehrere"></small></div>
-          <div class="auswahlliste" id="f-kategorie"></div>
         </div>
         <div>
           <div class="filter-titel"><span class="titel">Material</span><small data-zaehler="material" data-leer="mehrere"></small></div>
@@ -108,11 +102,11 @@
         <dl class="eigenschaften" id="d-eigenschaften"></dl>
         <details class="aufklapper">
           <summary><span data-symbol="lineal"></span> Maße <span class="pfeil" data-symbol="unten"></span></summary>
-          <div class="aufklapper-inhalt"><p class="leise" style="margin: 0">Beispieldaten ohne Maße.</p></div>
+          <div class="aufklapper-inhalt"><p class="leise" style="margin: 0">Kommt mit der Passform am Avatar.</p></div>
         </details>
         <div class="zeile" style="margin-top: 30px">
           <button type="button" class="knopf-dunkel" disabled title="Kommt mit dem 3D-Avatar"><span data-symbol="anprobieren"></span> Kleidung anprobieren</button>
-          <button type="button" class="knopf" id="d-anfragen"><span data-symbol="links"></span> Ausleihen / Verschenken anfragen</button>
+          <button type="button" class="knopf" id="d-anfragen" disabled title="Kommt mit dem Modul Verleihen"><span data-symbol="links"></span> Ausleihen / Verschenken anfragen</button>
         </div>
       </div>
     </div>
@@ -120,48 +114,41 @@
 </dialog>
 
 <script>
-  // So funktioniert diese Seite (Kleiderschrank eines Freundes):
-  // Welcher Freund, steht in der Adresse (?freund=lena). Angezeigt werden seine geteilten Teile
-  // als Kacheln, mit Suche, Schnellfilter „Nur verfügbare“ und demselben Filterfenster wie im
-  // eigenen Schrank. Ein Klick auf ein Teil öffnet die Detailansicht; dort kann man es anfragen.
-  // Alles kommt noch aus Beispieldaten (beispieldaten.js).
-  const freund = freundAusAdresse();
-  // „Lenas“ für Überschriften wie „Lenas Kleiderschrank“
-  const wessen = genitiv(freund.name);
-  seitenkopf(`${wessen} Kleiderschrank`);
-  document.title = `Sharely – ${wessen} Kleiderschrank`;
+  // So funktioniert diese Seite (Kleiderschrank eines Freundes), live seit 22.12.2026:
+  // Welcher Freund, steht in der Adresse (?freund=<Nutzer-ID>, Link aus der Freundesliste).
+  // GET /api/freunde/{id}/kleidung liefert nur seine geteilten Teile (privat = false) und nur,
+  // wenn ihr befreundet seid (sonst 404). Kacheln mit Foto, Suche, „Nur verfügbare“, Filter wie im
+  // eigenen Schrank; ein Klick öffnet die Detailansicht.
+  const freundId = new URLSearchParams(location.search).get("freund") || "";
+  const VERFUEGBARKEIT = { verfuegbar: "Verfügbar", verliehen: "Verliehen" };
+  let freund = null;   // { id, nutzername }
+  let wessen = "";     // „Annas“ für „Annas Kleiderschrank“
+  let TEILE = [];
+
+  seitenkopf("Kleiderschrank");
   fussleiste([
     { text: "Hauptmenü", symbol: "haus", href: "hauptmenue.html" },
     { text: "Freunde", symbol: "freunde", href: "freunde.html", art: "knopf-gelb" },
-    { text: `${wessen} Garderobe`, symbol: "buegel", href: `freund-garderobe.html?freund=${freund.id}` },
   ]);
-  const zurGarderobe = document.getElementById("zur-garderobe");
-  zurGarderobe.href = `freund-garderobe.html?freund=${freund.id}`;
-  zurGarderobe.setAttribute("aria-label", `${wessen} Garderobe ansehen`);
 
-  // Kärtchen oben mit Anfangsbuchstabe, Name und Anzahl geteilter Teile
-  document.getElementById("f-initiale").className = `initiale ${freund.ton}`;
-  document.getElementById("f-initiale").textContent = freund.name[0];
-  document.getElementById("f-name").textContent = freund.name;
-  document.getElementById("f-zahl").textContent = `${freund.teile} geteilte Teile`;
   const suche = document.getElementById("suche");
-  suche.placeholder = `In ${wessen} Schrank suchen`;
-  suche.setAttribute("aria-label", suche.placeholder);
-
   const nurVerfuegbare = document.getElementById("nur-verfuegbare");
   const alles = document.getElementById("alles");
-  // ob der Schnellfilter „Nur verfügbare“ an ist
-  let nurFrei = false;
+  let nurFrei = false; // ob der Schnellfilter „Nur verfügbare“ an ist
 
-  // Kachel für ein Teil des Freundes; verliehene Teile werden blass dargestellt
+  // Kachel mit Foto (wie im eigenen Schrank); verliehene Teile werden blass dargestellt
   function karte(t) {
     const k = document.createElement("button");
     k.type = "button";
     k.className = `karte ${t.verfuegbarkeit === "verliehen" ? "ausgegraut" : ""}`;
-    k.innerHTML = `<div class="kachel ${t.ton}">${SYMBOL.buegel}</div><strong></strong><small></small>
-      <span class="punkt-marke ${t.verfuegbarkeit}">${VERFUEGBARKEIT[t.verfuegbarkeit]}</span>`;
-    k.querySelector("strong").textContent = t.name;
-    k.querySelector("small").textContent = KLEIDUNGSARTEN[t.kleidungsart];
+    const kachel = Object.assign(document.createElement("div"), { className: `kachel ${tonVon(t.id)}` });
+    const img = Object.assign(document.createElement("img"), { src: bildUrl(t), alt: titelVon(t), loading: "lazy" });
+    img.onerror = () => { kachel.innerHTML = SYMBOL.buegel; };
+    kachel.append(img);
+    const marke = Object.assign(document.createElement("span"), {
+      className: `punkt-marke ${t.verfuegbarkeit}`, textContent: VERFUEGBARKEIT[t.verfuegbarkeit] });
+    k.append(kachel, Object.assign(document.createElement("strong"), { textContent: titelVon(t) }),
+      Object.assign(document.createElement("small"), { textContent: KLEIDUNGSARTEN[t.kleidungsart] || "" }), marke);
     k.onclick = () => zeigeDetail(t);
     return k;
   }
@@ -172,18 +159,16 @@
   const formular = document.getElementById("filterformular");
   const filterknopf = document.getElementById("filterknopf");
   const filterzahl = document.getElementById("filterzahl");
-  const LISTEN = ["farbe", "kategorie", "material", "saison", "verfuegbarkeit"];
+  const LISTEN = ["farbe", "material", "saison", "verfuegbarkeit"];
 
   farbkreise("f-farbe", "farbe", "checkbox");
   pillen("f-kleidungsart", "kleidungsart", { alle: "Alle", ...KLEIDUNGSARTEN }, "radio");
   formular.querySelector('[name="kleidungsart"][value="alle"]').defaultChecked = true; // Zurücksetzen springt hierhin
-  // Geteilte Teile eines Freundes tragen in den Beispieldaten die Kategorie-Namen, deshalb hier schon filterbar
-  pillen("f-kategorie", "kategorie", Object.fromEntries(KATEGORIEN_VORGABE.map((k) => [k, k])), "checkbox");
   pillen("f-material", "material", MATERIALIEN, "checkbox");
   pillen("f-saison", "saison", SAISONS, "checkbox");
   pillen("f-verfuegbarkeit", "verfuegbarkeit", VERFUEGBARKEIT, "checkbox");
 
-  // Was ist im Filter gerade angekreuzt? (wie in schrank.html)
+  // Was ist im Filter gerade angekreuzt?
   function kriterien() {
     const daten = new FormData(formular);
     const f = { kleidungsart: daten.get("kleidungsart") || "alle" };
@@ -192,13 +177,10 @@
   }
 
   /** Innerhalb einer Eigenschaft reicht ein Treffer (oder), zwischen Eigenschaften müssen alle passen (und). */
-  // Beispiel: „Rot“ und „Blau“ angekreuzt → rote ODER blaue Teile; dazu „Winter“ → nur die davon, die auch zum Winter passen.
-  // Ein „Set“ ist eine Menge ohne Doppelte, in der man schnell nachsehen kann, ob ein Wert enthalten ist.
   function passtZuFilter(t, f) {
     const eins = (auswahl, vorhanden) => !auswahl.length || auswahl.some((wert) => vorhanden.has(wert));
     if (f.kleidungsart !== "alle" && t.kleidungsart !== f.kleidungsart) return false;
     if (!eins(f.farbe, new Set([t.farbe]))) return false;
-    if (!eins(f.kategorie, new Set(t.kategorien))) return false;
     if (!eins(f.material, new Set([t.material]))) return false;
     // Ganzjährige Teile passen zu jeder Saison, Filter „Ganzjährig“ findet nur ganzjährige Teile
     const saisons = new Set(t.saison.includes("ganzjaehrig") ? Object.keys(SAISONS) : t.saison);
@@ -207,7 +189,6 @@
     return true;
   }
 
-  // Wie viele Eigenschaften gerade filtern (die Zahl am Filter-Knopf)
   const anzahlAktiv = (f) => LISTEN.filter((name) => f[name].length).length + (f.kleidungsart !== "alle");
 
   // „2 gewählt“ bzw. „mehrere“ neben den Überschriften im Filter
@@ -225,12 +206,12 @@
   formular.oninput = zeichne;
   document.getElementById("filter-zuruecksetzen").onclick = () => { formular.reset(); zeichne(); };
 
-  // Passt das Teil zum Suchwort (Name, Kleidungsart, Farbe, Material oder Kategorie)?
+  // Passt das Teil zum Suchwort (Name, Kleidungsart, Farbe oder Material)?
   function passtZurSuche(t) {
     const wort = suche.value.trim().toLowerCase();
     if (!wort) return true;
     const farbe = FARBEN.find((x) => x.wert === t.farbe);
-    return [t.name, KLEIDUNGSARTEN[t.kleidungsart], farbe && farbe.text, MATERIALIEN[t.material], ...t.kategorien]
+    return [t.name, KLEIDUNGSARTEN[t.kleidungsart], farbe && farbe.text, MATERIALIEN[t.material]]
       .some((feld) => feld && feld.toLowerCase().includes(wort));
   }
 
@@ -245,16 +226,18 @@
     document.getElementById("filter-zeigen").textContent = anzahl ? `Filter anwenden (${anzahl})` : "Filter anwenden";
     document.getElementById("filter-zeigen-kurz").textContent = anzahl ? `Anwenden (${anzahl})` : "Anwenden"; // Handy
 
-    const treffer = FREUND_TEILE_BEISPIEL.filter((t) =>
+    const raster = document.getElementById("raster");
+    const treffer = TEILE.filter((t) =>
       (!nurFrei || t.verfuegbarkeit === "verfuegbar") && passtZuFilter(t, f) && passtZurSuche(t));
-    document.getElementById("raster").replaceChildren(...treffer.map(karte));
-    if (!treffer.length) document.getElementById("raster").innerHTML = '<p class="leise">Nichts gefunden.</p>';
+    raster.replaceChildren(...treffer.map(karte));
+    if (freund && !treffer.length) {
+      raster.innerHTML = `<p class="leise">${TEILE.length ? "Nichts gefunden." : "Hier gibt es noch keine geteilten Teile."}</p>`;
+    }
     alles.classList.toggle("aktiv", !nurFrei && anzahl === 0);
     nurVerfuegbare.classList.toggle("aktiv", nurFrei);
     nurVerfuegbare.setAttribute("aria-pressed", nurFrei);
   }
   suche.oninput = zeichne;
-  // „Alles“ = kein Filter, keine Suche
   alles.onclick = () => { nurFrei = false; suche.value = ""; formular.reset(); zeichne(); };
   nurVerfuegbare.onclick = () => { nurFrei = !nurFrei; zeichne(); };
 
@@ -263,7 +246,6 @@
   const detail = document.getElementById("detail");
   fensterVerdrahten(detail);
 
-  // Eine Zeile „Name: Wert“ in die Eigenschaften-Tabelle des Detailfensters hängen
   function zeile(dl, name, inhalt) {
     const div = document.createElement("div");
     div.innerHTML = "<dt></dt><dd></dd>";
@@ -273,15 +255,28 @@
   }
   const pille = (text) => Object.assign(document.createElement("span"), { className: "marke-pille", textContent: text });
 
-  // Detailfenster für ein Teil des Freundes füllen und öffnen
+  // Größe vom Etikett lesbar machen: „M“, „40“, „W32/L34“, „75B“, „39–42“
+  function groesseText(g) {
+    if (!g || g.wert == null) return "";
+    const w = g.wert;
+    if (typeof w !== "object") return String(w);
+    if ("w" in w) return `W${w.w}/L${w.l}`;
+    if ("band" in w) return `${w.band}${w.cup}`;
+    if ("von" in w) return `${w.von}–${w.bis}`;
+    return "";
+  }
+
   function zeigeDetail(t) {
-    document.getElementById("d-titel").textContent = t.name;
-    document.getElementById("d-initiale").className = `initiale mini ${freund.ton}`;
-    document.getElementById("d-initiale").textContent = freund.name[0];
+    document.getElementById("d-titel").textContent = titelVon(t);
+    const kreis = document.getElementById("d-initiale");
+    kreis.className = `initiale mini ${tonVon(freund.id)}`;
+    kreis.textContent = freund.nutzername[0].toUpperCase();
     document.getElementById("d-herkunft").textContent = `aus ${wessen} Kleiderschrank`;
     const bild = document.getElementById("d-bild");
-    bild.className = `grossbild ${t.ton}`;
-    bild.innerHTML = SYMBOL.buegel;
+    bild.className = "grossbild";
+    const img = Object.assign(document.createElement("img"), { src: bildUrl(t), alt: titelVon(t) });
+    img.onerror = () => { bild.className = `grossbild ${tonVon(t.id)}`; bild.innerHTML = SYMBOL.buegel; };
+    bild.replaceChildren(img);
     const status = document.getElementById("d-status");
     status.className = `punkt-marke ${t.verfuegbarkeit}`;
     status.textContent = VERFUEGBARKEIT[t.verfuegbarkeit];
@@ -289,23 +284,45 @@
     const dl = document.getElementById("d-eigenschaften");
     dl.replaceChildren();
     zeile(dl, "Kleidungsart", [pille(KLEIDUNGSARTEN[t.kleidungsart])]);
-    zeile(dl, "Kategorien", t.kategorien.map(pille));
-    zeile(dl, "Saison", t.saison.map((s) => pille(SAISONS[s])));
-    zeile(dl, "Material", [pille(MATERIALIEN[t.material])]);
+    const groesse = groesseText(t.groesse);
+    if (groesse) zeile(dl, "Größe", [pille(groesse)]);
+    if (t.saison.length) zeile(dl, "Saison", t.saison.map((s) => pille(SAISONS[s])));
+    if (t.material) zeile(dl, "Material", [pille(MATERIALIEN[t.material])]);
     const farbe = FARBEN.find((f) => f.wert === t.farbe);
-    const punkt = Object.assign(document.createElement("span"), { className: "farbpunkt" });
-    punkt.style.background = farbe.farbe;
-    zeile(dl, "Farbe", [punkt, farbe.text]);
-
-    // Anfragen geht nur, wenn das Teil gerade bei der Freundin liegt
-    const anfragen = document.getElementById("d-anfragen");
-    anfragen.disabled = t.verfuegbarkeit !== "verfuegbar";
-    anfragen.title = t.verfuegbarkeit === "bei_dir" ? "Das Teil ist schon bei dir" : t.verfuegbarkeit === "verliehen" ? "Gerade verliehen" : "";
-    anfragen.onclick = () => anfrageOeffnen(freund, t);
+    if (farbe) {
+      const punkt = Object.assign(document.createElement("span"), { className: "farbpunkt" });
+      punkt.style.background = farbe.farbe;
+      zeile(dl, "Farbe", [punkt, farbe.text]);
+    }
     detail.showModal();
   }
 
-  zeichne();
+  // ---------- Laden ----------
+
+  async function laden() {
+    const meldung = document.getElementById("meldung");
+    try {
+      const daten = await holeJson(`/freunde/${encodeURIComponent(freundId)}/kleidung`);
+      freund = daten.freund;
+      TEILE = daten.teile;
+      wessen = genitiv(freund.nutzername);
+      document.querySelector(".seitenkopf h1").textContent = `${wessen} Kleiderschrank`;
+      document.title = `Sharely – ${wessen} Kleiderschrank`;
+      const kreis = document.getElementById("f-initiale");
+      kreis.className = `initiale ${tonVon(freund.id)}`;
+      kreis.textContent = freund.nutzername[0].toUpperCase();
+      document.getElementById("f-name").textContent = freund.nutzername;
+      document.getElementById("f-zahl").textContent = TEILE.length === 1 ? "1 geteiltes Teil" : `${TEILE.length} geteilte Teile`;
+      suche.placeholder = `In ${wessen} Schrank suchen`;
+      suche.setAttribute("aria-label", suche.placeholder);
+    } catch (fehler) {
+      zeigeMeldung(meldung, fehler.message === "Diesen Kleiderschrank kannst du nicht ansehen."
+        ? "Diesen Kleiderschrank kannst du nicht ansehen. Nur Freunde sehen die geteilten Teile."
+        : fehler.message, "fehler");
+    }
+    zeichne();
+  }
+  laden();
 </script>
 </body>
 </html>

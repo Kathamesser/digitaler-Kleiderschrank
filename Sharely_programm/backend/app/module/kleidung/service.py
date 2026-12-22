@@ -256,6 +256,36 @@ async def bild(kleidungsstueck_id: str, nutzer_id: str) -> tuple[bytes, str, str
         raise NichtGefunden()
 
 
+# Für Freunde sichtbar (22.12.2026, Wunsch Katha): nur Teile mit privat = false (ERM Entscheidung 10),
+# und nur, was wirklich im Schrank des Besitzers ist oder von ihm verliehen wurde. Wunschartikel und
+# Teile, die er sich selbst geliehen hat, gehören nicht zu seinem Schrank und bleiben verborgen.
+FUER_FREUNDE_STATUS = ["im_schrank", "verliehen"]
+
+
+def _fuer_freunde(kleidungsstueck: dict) -> bool:
+    return kleidungsstueck.get("privat") is False and kleidungsstueck.get("status") in FUER_FREUNDE_STATUS
+
+
+async def fuer_freunde(besitzer_id: str) -> list[dict]:
+    """Für das Modul freunde: die geteilten Teile eines Nutzers (Datenbank-Einträge). Ob der Fragende
+    wirklich befreundet ist, prüft freunde/service.py vorher. Doppelt gesichert: die Datenbank-Abfrage
+    filtert schon, _fuer_freunde prüft jeden Eintrag noch einmal."""
+    return [k for k in await repository.geteilte_des_nutzers(besitzer_id, FUER_FREUNDE_STATUS) if _fuer_freunde(k)]
+
+
+async def bild_fuer_freunde(besitzer_id: str, kleidungsstueck_id: str) -> tuple[bytes, str]:
+    """Bild eines geteilten Teils (Inhalt, Medientyp). NichtGefunden, wenn das Teil privat ist,
+    nicht dem Besitzer gehört, nicht geteilt wird oder kein Bild hat."""
+    kleidungsstueck = await repository.finden(kleidungsstueck_id, besitzer_id)
+    if kleidungsstueck is None or not _fuer_freunde(kleidungsstueck):
+        raise NichtGefunden()
+    try:
+        schluessel = kleidungsstueck["bild_pfad"]
+        return await bildspeicher.laden(schluessel), bildspeicher.medientyp(schluessel)
+    except bildspeicher.BildFehlt:
+        raise NichtGefunden()
+
+
 def grenzen(art: str, groesse: dict | None, eigenschaften: dict) -> dict:
     """Spannen für „Genaue Maße“ (masse_berechnen.grenzen). Unvollständige Angaben, wie sie beim
     Tippen entstehen, zählen als nicht angegeben statt einen Fehler zu liefern."""

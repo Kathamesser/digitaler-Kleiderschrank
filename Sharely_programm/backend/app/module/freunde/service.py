@@ -15,8 +15,10 @@ from datetime import datetime, timezone
 
 from bson import ObjectId
 
+from app.core import bildspeicher
 from app.module.freunde import repository
-from app.module.freunde.schemas import FreundeUebersicht, FreundschaftAntwort, Person
+from app.module.freunde.schemas import FreundeUebersicht, FreundSchrank, FreundschaftAntwort, FreundTeil, Person
+from app.module.kleidung import service as kleidung_service
 from app.module.nutzer import service as nutzer_service
 
 
@@ -43,6 +45,15 @@ class NichtMoeglich(Exception):
 
 class NichtGefunden(Exception):
     """Diese Anfrage gibt es nicht, sie ist nicht an den Nutzer gerichtet oder schon beantwortet."""
+
+
+class KeinFreund(Exception):
+    """Kein (angenommener) Freund. Bewusst dieselbe Antwort wie „gibt es nicht“, damit niemand
+    über fremde IDs herausfindet, wer ein Konto hat."""
+
+
+class TeilNichtGefunden(Exception):
+    """Das Teil gibt es nicht, es ist privat oder gehört nicht diesem Freund."""
 
 
 def _jetzt() -> datetime:
@@ -134,3 +145,52 @@ async def uebersicht(nutzer_id: str) -> FreundeUebersicht:
         erhalten=[a for a in antworten if a.status == "angefragt" and not a.selbst_angefragt],
         gesendet=[a for a in antworten if a.status == "angefragt" and a.selbst_angefragt],
     )
+
+
+# ---------- Kleiderschrank eines Freundes (22.12.2026, Wunsch Katha) ----------
+# Nur für angenommene Freunde, nur Teile mit privat = false (kleidung/service.fuer_freunde).
+
+VERFUEGBARKEIT = {"im_schrank": "verfuegbar", "verliehen": "verliehen"}
+
+
+async def _freundschaft(nutzer_id: str, freund_id: str) -> dict:
+    """Die angenommene Freundschaft zwischen beiden, sonst KeinFreund."""
+    if freund_id == nutzer_id or not ObjectId.is_valid(freund_id):
+        raise KeinFreund()
+    paar = await repository.paar_finden(nutzer_id, freund_id)
+    if paar is None or paar["status"] != "angenommen":
+        raise KeinFreund()
+    return paar
+
+
+def _teil(freund_id: str, k: dict) -> FreundTeil:
+    """Datenbank-Eintrag → was der Freund sehen darf (Felder einzeln übernommen, nichts Ungeplantes)."""
+    return FreundTeil(
+        id=k["id"], name=k.get("name"), kleidungsart=k["kleidungsart"], farbe=k.get("farbe"),
+        material=k.get("material"), saison=k.get("saison") or [], groesse=k.get("groesse"),
+        verfuegbarkeit=VERFUEGBARKEIT[k["status"]],
+        bild_url=f"/api/freunde/{freund_id}/kleidung/{k['id']}/bild?v={bildspeicher.version(k['bild_pfad'])}",
+    )
+
+
+async def schrank(nutzer_id: str, freund_id: str) -> FreundSchrank:
+    """Die geteilten Teile eines Freundes, mit Nutzername und „Freunde seit“."""
+    paar = await _freundschaft(nutzer_id, freund_id)
+    namen = await nutzer_service.nutzernamen([freund_id])
+    if freund_id not in namen:  # Konto inzwischen gelöscht
+        raise KeinFreund()
+    teile = await kleidung_service.fuer_freunde(freund_id)
+    return FreundSchrank(
+        freund=Person(id=freund_id, nutzername=namen[freund_id]),
+        freunde_seit=paar.get("beantwortet_am"),
+        teile=[_teil(freund_id, k) for k in teile],
+    )
+
+
+async def bild(nutzer_id: str, freund_id: str, kleidungsstueck_id: str) -> tuple[bytes, str]:
+    """Bild eines geteilten Teils, nur für Freunde. Wird bei jedem Abruf neu geprüft."""
+    await _freundschaft(nutzer_id, freund_id)
+    try:
+        return await kleidung_service.bild_fuer_freunde(freund_id, kleidungsstueck_id)
+    except kleidung_service.NichtGefunden:
+        raise TeilNichtGefunden()

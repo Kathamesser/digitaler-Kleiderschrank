@@ -36,6 +36,30 @@ class FreundschaftAntwort(BaseModel):
     beantwortet_am: datetime | None = None
 
 
+class FreundTeil(BaseModel):
+    """Ein geteiltes Kleidungsstück eines Freundes. Bewusst nur, was Freunde sehen sollen:
+    kein Preis, kein Kaufdatum, kein Favorit, keine Kategorien (eigene Etiketten des Besitzers)."""
+
+    id: str
+    name: str | None = None
+    kleidungsart: str
+    farbe: str | None = None
+    material: str | None = None
+    saison: list[str] = []
+    groesse: dict | None = None
+    # verfuegbar (liegt im Schrank des Freundes) oder verliehen
+    verfuegbarkeit: str
+    bild_url: str
+
+
+class FreundSchrank(BaseModel):
+    """Seite „Kleiderschrank eines Freundes“."""
+
+    freund: Person
+    freunde_seit: datetime | None = None
+    teile: list[FreundTeil]
+
+
 class FreundeUebersicht(BaseModel):
     """Alles für die Seite „Meine Freunde“ in einer Antwort."""
 
