@@ -349,6 +349,8 @@ Neun HTML-Seiten ohne Framework nach den Wireframes in `Sharely_programm/fronten
 
 **„Verleihen / Verschenken“ vorerst ausgegraut (08.12.2026, Manuel):** In der Detailansicht ist der Knopf jetzt wie „Kleidung anprobieren“ gesperrt, solange das Modul Verleihen kein Backend hat. So landet niemand in einem Anfrage-Fenster, dessen Senden noch nichts bewirkt. Das Fenster selbst ist fertig und bleibt im Code; beim Freischalten wird der Knopf wieder nur für eigene Teile im Schrank aktiv.
 
+**Kamera am Laptop beim Hochladen von Kleidung (22.12.2026, Manuel):** Das Team meldete, dass „Foto aufnehmen“ am Desktop nur die Dateiauswahl öffnet. Ursache: Die Seite nutzte ein Datei-Feld mit dem Attribut `capture`, das nur Handy-Browser beachten; am Desktop ging es also noch nie. Am Laptop oder PC öffnet „Foto aufnehmen“ jetzt ein eigenes Kamera-Fenster (`kameraFoto()` in `gemeinsam.js`, Kamerabild über `getUserMedia`) mit Auslösen, Nochmal und Übernehmen. Die Vorschau der Webcam ist wie ein Spiegel gespiegelt, das gespeicherte Foto nicht, damit Schrift auf Kleidung lesbar bleibt. Erlaubt man die Kamera nicht oder gibt es keine, erklärt das Fenster das und bietet die Dateiauswahl an. Auf Handy und Tablet bleibt die Kamera-App des Geräts, weil sie dort bessere Fotos macht und vertraut ist; unterschieden wird danach, ob die Seite per Finger bedient wird (`pointer: coarse`), nicht nach der Bildschirmbreite. Geprüft lokal im Browser mit gesperrter und mit simulierter Kamera sowie in der Handy-Ansicht.
+
 Übersicht aller Seiten: `Sharely_programm/frontend/templates/README.md`.
 
 ### 6.4 Avatar

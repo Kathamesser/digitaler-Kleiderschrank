@@ -248,6 +248,124 @@ function bestaetigen({ titel, text, ja = "Löschen", symbol = "muell" }) {
   });
 }
 
+/** Foto mit der Kamera des Laptops oder PCs aufnehmen (Fehler gefunden 22.12.2026: am Desktop ging
+ *  „Foto aufnehmen“ nicht). Warum ein eigenes Fenster? Ein Datei-Feld mit capture öffnet nur auf dem
+ *  Handy die Kamera; Desktop-Browser ignorieren capture und zeigen bloß die Dateiauswahl. Darum holen
+ *  wir uns das Kamerabild hier selbst über getUserMedia (geht nur über https oder localhost; der Browser
+ *  fragt beim ersten Mal, ob die Seite die Kamera benutzen darf).
+ *  Gibt ein Promise zurück: eine JPEG-Datei, "datei" (lieber eine Datei wählen) oder null (abgebrochen).
+ *    const foto = await kameraFoto({ titel: "Kleidungsstück fotografieren" });
+ *  Das Foto wird nicht gespiegelt gespeichert, damit z. B. Schrift auf einem Shirt lesbar bleibt;
+ *  nur die Vorschau einer Selfie-Kamera ist gespiegelt, wie man es vom Spiegel kennt. */
+function kameraFoto({ titel = "Foto aufnehmen" } = {}) {
+  return new Promise((fertig) => {
+    const fenster = document.createElement("dialog");
+    fenster.className = "blatt schmal";
+    fenster.setAttribute("aria-labelledby", "kamerafoto-titel");
+    fenster.innerHTML = `
+      <header class="blatt-kopf">
+        <h2 id="kamerafoto-titel">${SYMBOL.kamera}<span></span></h2>
+        <button type="button" class="symbolknopf" data-schliessen aria-label="Kamera schließen">${SYMBOL.schliessen}</button>
+      </header>
+      <div class="blatt-inhalt">
+        <div class="kamera-buehne breit">
+          <video autoplay playsinline muted></video>
+          <img alt="Aufgenommenes Foto" hidden>
+          <p hidden></p>
+        </div>
+      </div>
+      <footer class="blatt-fuss">
+        <button type="button" class="knopf-rand" data-zweit>Abbrechen</button>
+        <button type="button" class="knopf" data-haupt><span>${SYMBOL.kamera}</span> <span>Auslösen</span></button>
+      </footer>`;
+    fenster.querySelector("h2 span").textContent = titel;
+    const buehne = fenster.querySelector(".kamera-buehne");
+    const video = fenster.querySelector("video");
+    const aufnahme = fenster.querySelector("img");
+    const hinweis = fenster.querySelector(".kamera-buehne p");
+    const haupt = fenster.querySelector("[data-haupt]");
+    const zweit = fenster.querySelector("[data-zweit]");
+    let strom = null;      // laufende Kamera
+    let foto = null;       // aufgenommenes Foto (Datei)
+    let ergebnis = null;   // was am Ende zurückgegeben wird
+
+    // Drei Zustände wie beim Profilbild: "live" (Auslösen), "foto" (Übernehmen/Nochmal),
+    // "hinweis" (keine Kamera möglich: Erklärung und „Bild aus Datei wählen“)
+    function zustand(art, text) {
+      video.hidden = art !== "live";
+      aufnahme.hidden = art !== "foto";
+      hinweis.hidden = art !== "hinweis";
+      buehne.classList.toggle("ohne-rahmen", art === "hinweis");
+      if (text) hinweis.textContent = text;
+      haupt.lastElementChild.textContent = { live: "Auslösen", foto: "Übernehmen", hinweis: "Bild aus Datei wählen" }[art];
+      haupt.firstElementChild.innerHTML = SYMBOL[{ live: "kamera", foto: "ok", hinweis: "hochladen" }[art]];
+      haupt.disabled = false;
+      zweit.textContent = art === "foto" ? "Nochmal" : "Abbrechen";
+    }
+
+    function kameraAus() {
+      if (strom) strom.getTracks().forEach((spur) => spur.stop()); // Kamera-Licht geht aus
+      strom = null;
+    }
+
+    async function kameraAn() {
+      foto = null;
+      if (!navigator.mediaDevices?.getUserMedia) {
+        return zustand("hinweis", "Dieser Browser erlaubt hier keinen Kamerazugriff. Du kannst stattdessen ein Bild aus einer Datei wählen.");
+      }
+      haupt.disabled = true;
+      try {
+        // "environment" = Rückkamera, falls es eine gibt; ein Laptop nimmt einfach seine Webcam
+        strom = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+          audio: false,
+        });
+        video.srcObject = strom;
+        // Nur eine Rückkamera wird nicht gespiegelt; Webcams zeigen ihr Bild wie ein Spiegel
+        const richtung = strom.getVideoTracks()[0]?.getSettings().facingMode;
+        video.classList.toggle("gespiegelt", richtung !== "environment");
+        zustand("live");
+      } catch (fehler) {
+        const text = fehler.name === "NotAllowedError"
+          ? "Der Zugriff auf die Kamera wurde nicht erlaubt. Du kannst ihn in den Browser-Einstellungen (Schloss-Symbol neben der Adresse) freigeben oder ein Bild aus einer Datei wählen."
+          : "Es wurde keine Kamera gefunden oder sie wird gerade von einem anderen Programm benutzt.";
+        zustand("hinweis", text);
+      }
+    }
+
+    // Das aktuelle Kamerabild in eine unsichtbare Zeichenfläche (canvas) malen und als JPEG speichern
+    function ausloesen() {
+      if (!video.videoWidth) return; // Kamera liefert noch kein Bild
+      const leinwand = Object.assign(document.createElement("canvas"), { width: video.videoWidth, height: video.videoHeight });
+      leinwand.getContext("2d").drawImage(video, 0, 0);
+      leinwand.toBlob((blob) => {
+        foto = new File([blob], "kamera.jpg", { type: "image/jpeg" });
+        aufnahme.src = URL.createObjectURL(foto);
+        kameraAus();
+        zustand("foto");
+      }, "image/jpeg", 0.9);
+    }
+
+    haupt.onclick = () => {
+      if (!video.hidden) return ausloesen();
+      ergebnis = foto || "datei"; // Übernehmen oder (im Hinweis-Zustand) lieber eine Datei
+      fenster.close();
+    };
+    zweit.onclick = () => (foto ? kameraAn() : fenster.close());
+    fensterVerdrahten(fenster); // ✕ und Klick neben das Fenster schließen
+    // „close“ kommt bei jedem Schließen (auch Esc): Kamera aus, Antwort geben, Fenster wegräumen
+    fenster.addEventListener("close", () => {
+      kameraAus();
+      if (aufnahme.src) URL.revokeObjectURL(aufnahme.src);
+      fenster.remove();
+      fertig(ergebnis);
+    });
+    document.body.append(fenster);
+    fenster.showModal();
+    kameraAn();
+  });
+}
+
 /** „Lenas“, „Jonas’“: Vorname im Genitiv für Titel wie „Lenas Kleiderschrank“. */
 // Endet der Vorname auf s, ß, x oder z, kommt nur ein Apostroph dran, sonst ein „s“.
 function genitiv(name) {
