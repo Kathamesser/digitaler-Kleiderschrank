@@ -1358,6 +1358,9 @@ a.menue-zeile { text-decoration: none; }
 .konf-ansichten { position: absolute; top: 18px; left: 18px; display: flex; gap: 8px; }
 .konf-ansichten .chip { min-height: 40px; padding: 0 18px; background: var(--flaeche); }
 .konf-tipp { position: absolute; bottom: 14px; left: 22px; margin: 0; }
+.konf-outfit { position: absolute; top: 68px; left: 18px; }
+.konf-outfit .chip { min-height: 40px; padding: 0 18px; background: var(--flaeche); }
+.konf-outfit .chip.aktiv { background: var(--dunkel); }
 .konf-masse {
   position: absolute; top: 18px; right: 18px; width: 230px; padding: 16px 18px; background: rgba(255, 255, 255, .9);
   border-radius: var(--rund); box-shadow: var(--schatten);
@@ -1463,6 +1466,7 @@ a.menue-zeile { text-decoration: none; }
   .konf-regler { position: relative; top: 0; height: auto; min-height: 0; max-height: none; overflow: visible; padding: 0; }
   .konf-masse { position: static; width: auto; margin: 0; border-radius: 0; }
   .konf-tipp { display: none; }
+  .konf-outfit { top: calc(60vh - 56px); left: 12px; } /* unten auf der Bühne, sonst verdeckt der Knopf den Kopf */
 }
 @media (max-width: 767px) {
   @container (max-width: 600px) {
