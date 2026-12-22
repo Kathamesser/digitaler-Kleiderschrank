@@ -77,3 +77,9 @@ async def alle_von(nutzer_id: str, status: list[str]) -> list[dict]:
         {"$or": [{"anfragender_id": oid}, {"angefragter_id": oid}], "status": {"$in": status}}
     ).sort("angefragt_am", -1)
     return [_als_dict(d) async for d in cursor]
+
+
+async def loeschen(freundschaft_id: str, nur_wenn: dict | None = None) -> bool:
+    """Datensatz löschen (Freund entfernen). `nur_wenn` wie bei aendern. True, wenn gelöscht."""
+    ergebnis = await _collection().delete_one({"_id": ObjectId(freundschaft_id), **(nur_wenn or {})})
+    return ergebnis.deleted_count == 1

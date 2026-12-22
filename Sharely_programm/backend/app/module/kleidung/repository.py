@@ -98,6 +98,16 @@ async def alle_des_nutzers(nutzer_id: str) -> list[dict]:
     return [_als_dict(d) async for d in zeiger]
 
 
+async def geteilte_des_nutzers(nutzer_id: str, status: list[str]) -> list[dict]:
+    """Die Teile des Nutzers, die seine Freunde sehen dürfen: nur `privat` ausdrücklich false
+    (fehlt das Feld oder ist es etwas anderes, bleibt das Teil verborgen) und nur mit einem der
+    Status. Reihenfolge wie im eigenen Schrank."""
+    zeiger = _collection().find(
+        {"nutzer_id": ObjectId(nutzer_id), "privat": False, "status": {"$in": status}}
+    ).sort([("position", 1), ("erstellt_am", -1)])
+    return [_als_dict(d) async for d in zeiger]
+
+
 async def reihenfolge_setzen(ids: list[str], nutzer_id: str) -> None:
     """Jedem Teil seinen Platz geben: das erste in `ids` bekommt position 0, das nächste 1 …
     Die nutzer_id steht in jeder Suche, fremde IDs ändern also nichts."""

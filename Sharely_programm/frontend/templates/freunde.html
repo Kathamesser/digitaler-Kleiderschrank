@@ -1,7 +1,7 @@
 <!doctype html>
 <!-- Mockup „Desktop · Freunde“. Seit 22.12.2026 ohne Beispieldaten (Wunsch Katha), alles live am Backend:
      Suche über GET /api/nutzer/suche, Anfragen senden/annehmen/ablehnen und Freundesliste über /api/freunde
-     (Freundschaft nach Manuels ERM). Blockieren, Freund entfernen und der Kleiderschrank eines Freundes kommen später.
+     (Freundschaft nach Manuels ERM). Freund-Link öffnet seinen Kleiderschrank (freund-schrank.html). Blockieren und Freund entfernen kommen später.
      Abweichung vom Desktop-Mockup (Wunsch Katha, 24.11.2026): keine Freund-Ansicht neben der Liste; ein Klick auf einen
      Freund soll wie auf dem Handy direkt freund-schrank.html öffnen.
      Abweichung vom Mockup „Freund hinzufügen (Fenster)“ (22.12.2026): kein eigenes Fenster mehr, der Knopf springt
@@ -11,7 +11,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sharely – Freunde</title>
-  <link rel="stylesheet" href="../static/css/stil.css?v=37">
+  <link rel="stylesheet" href="../static/css/stil.css?v=39">
   <script src="../static/js/gemeinsam.js?v=9"></script>
 </head>
 <body>
@@ -98,7 +98,7 @@
     for (const k of document.querySelectorAll(".anfrage button")) k.disabled = true;
     try {
       const antwort = await api(pfad, { method: "POST", ...optionen });
-      const inhalt = await antwort.json();
+      const inhalt = antwort.status === 204 ? null : await antwort.json();  // 204 = erledigt, ohne Inhalt
       if (!antwort.ok) throw new Error(fehlerText(inhalt));
       zeigeMeldung(meldung, erfolg(inhalt), "ok");
     } catch (fehler) {
@@ -113,6 +113,16 @@
     ? `${person.nutzername} hatte dich schon angefragt. Ihr seid jetzt Freunde.`
     : `Anfrage an ${person.nutzername} gesendet.`);
   const annehmen = (a) => ausfuehren(`/freunde/anfragen/${a.id}/annehmen`, {}, () => `${a.person.nutzername} ist jetzt in deiner Freundesliste.`);
+  // Freund entfernen: erst nachfragen. Die Freundschaft endet für beide, später darf man neu anfragen.
+  async function entfernen(f) {
+    const name = f.person.nutzername;
+    if (!(await bestaetigen({
+      titel: `${name} entfernen?`,
+      text: `Ihr seid dann keine Freunde mehr und seht gegenseitig eure Kleiderschränke nicht mehr. ${name} wird nicht benachrichtigt. Ihr könnt euch später wieder anfragen.`,
+      ja: "Entfernen",
+    }))) return;
+    await ausfuehren(`/freunde/${encodeURIComponent(f.person.id)}`, { method: "DELETE" }, () => `${name} ist nicht mehr in deiner Freundesliste.`);
+  }
   const ablehnen = (a) => ausfuehren(`/freunde/anfragen/${a.id}/ablehnen`, {}, () => `Anfrage von ${a.person.nutzername} abgelehnt.`);
 
   // Karten „Anfragen“, „Freundesliste“ und „Gesendete Anfragen“ aus dem Stand zeichnen
@@ -123,7 +133,18 @@
     document.getElementById("erhalten-zahl").textContent = `${erhalten.length} neu`;
     document.getElementById("erhalten-karte").hidden = !erhalten.length;
 
-    document.getElementById("freunde").replaceChildren(...freunde.map((f) => zeile(f.person, `Freunde seit ${datum(f.beantwortet_am)}`)));
+    // Jeder Freund: Name ist ein Link in seinen Kleiderschrank (nur geteilte Teile, freund-schrank.html),
+    // daneben „Entfernen“ (22.12.2026). Der Knopf steht neben dem Link, nicht darin (Knopf im Link wäre ungültiges HTML).
+    document.getElementById("freunde").replaceChildren(...freunde.map((f) => {
+      const z = zeile(f.person, `Freunde seit ${datum(f.beantwortet_am)}`, knopf("Entfernen", "knopf-rand", () => entfernen(f)));
+      const link = Object.assign(document.createElement("a"), {
+        href: `freund-schrank.html?freund=${encodeURIComponent(f.person.id)}`, className: "freund-link" });
+      link.setAttribute("aria-label", `Kleiderschrank von ${f.person.nutzername} ansehen`);
+      link.append(...[...z.children].slice(0, 2));  // Kreis und Name
+      link.insertAdjacentHTML("beforeend", `<span class="mehr">${SYMBOL.weiter}</span>`);
+      z.prepend(link);
+      return z;
+    }));
     document.getElementById("freunde-zahl").textContent = freunde.length === 1 ? "1 Freund" : `${freunde.length} Freunde`;
     document.getElementById("freunde-leer").hidden = freunde.length > 0;
 
