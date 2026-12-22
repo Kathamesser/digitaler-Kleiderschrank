@@ -169,6 +169,13 @@ async def suchen(wort: str, nutzer_id: str) -> list[NutzerTreffer]:
     return [NutzerTreffer(**n) for n in await repository.suchen(wort[:30], nutzer_id, SUCHE_MAX_TREFFER)]
 
 
+async def nutzernamen(nutzer_ids: list[str]) -> dict[str, str]:
+    """Für andere Module (z. B. freunde): Nutzernamen zu IDs, {id: nutzername}. Gelöschte/unbekannte fehlen."""
+    if not nutzer_ids:
+        return {}
+    return await repository.nutzernamen(list(dict.fromkeys(nutzer_ids)))
+
+
 async def profil(nutzer_id: str) -> ProfilAntwort:
     """Das Profil eines Nutzers aus der Datenbank holen und als Antwort aufbereiten."""
     return _antwort(nutzer_id, await repository.finden(nutzer_id))

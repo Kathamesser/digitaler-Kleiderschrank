@@ -53,6 +53,13 @@ async def suchen(anfang: str, ohne_id: str, anzahl: int) -> list[dict]:
     return [{"id": str(n["_id"]), "nutzername": n["nutzername"]} async for n in cursor]
 
 
+async def nutzernamen(nutzer_ids: list[str]) -> dict[str, str]:
+    """Zu mehreren Nutzer-IDs die Nutzernamen ({id: nutzername}); unbekannte IDs fehlen einfach."""
+    oids = [ObjectId(i) for i in nutzer_ids if ObjectId.is_valid(i)]
+    cursor = _collection().find({"_id": {"$in": oids}}, {"nutzername": 1})
+    return {str(n["_id"]): n["nutzername"] async for n in cursor}
+
+
 async def finden_per_email(email: str) -> dict | None:
     """Einen Nutzer über seine E-Mail-Adresse finden."""
     return await _collection().find_one({"email": email})

@@ -508,6 +508,7 @@ Chronologisch, mit Begründung. Quelle ist jeweils das genannte Dokument bzw. da
 | 01.12.2026 | Outfits speichern: Teile als Verweise mit Position, mindestens zwei eigene Teile; ein gelöschtes Kleidungsstück verschwindet aus allen Outfits, leer gewordene Outfits werden mitgelöscht | Prüfregel verlangt mindestens ein Teil, keine Verweise auf gelöschte Teile, Reihenfolge bleibt wie gewählt | Katha | `app/module/outfits/`, Abschnitt 6.6 |
 | 21.12.2026 | Material als Mehrfachauswahl, Liste von 8 + Sonstiges auf 24 + Sonstiges erweitert (u. a. Kunstleder, Elasthan, Kaschmir, Fleece) | Kleidung besteht oft aus mehreren Stoffen (z. B. Baumwolle + Elasthan); das Material soll später die Stoff-Simulation am Avatar steuern | Katha | `ERM-SHARELY.md` Änderungsverlauf, `BRAIN.md` |
 | 22.12.2026 | Material wieder höchstens eins je Kleidungsstück (Mehrfachauswahl vom Vortag zurückgenommen), erweiterte Liste bleibt | Für die Stoff-Simulation am Avatar muss das Material eindeutig sein; Mischgewebe wären schwer abzubilden | Katha | `ERM-SHARELY.md` Änderungsverlauf, `BRAIN.md` |
+| 22.12.2026 | Freundschaftsanfragen nach dem ERM umgesetzt (Modul `freunde`): suchen, Anfrage senden, annehmen/ablehnen. Nach einer Ablehnung darf neu angefragt werden (derselbe Datensatz wird wiederverwendet), eine Anfrage in Gegenrichtung gilt als Annahme | ERM Entscheidung 7 und Regel 4 (ein Datensatz je Paar, nur Blockierte dürfen nicht neu anfragen); gegenseitige Anfrage heißt, beide wollen es | Katha | `docs/api/README.md`, `BRAIN.md` |
 
 ---
 

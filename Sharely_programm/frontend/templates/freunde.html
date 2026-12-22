@@ -1,6 +1,7 @@
 <!doctype html>
-<!-- Mockup „Desktop · Freunde“. Seit 22.12.2026 ohne Beispieldaten (Wunsch Katha): Die Suche findet echte Nutzer
-     über GET /api/nutzer/suche. Folgen, Anfragen und die Freundesliste kommen als Nächstes (Modul freunde).
+<!-- Mockup „Desktop · Freunde“. Seit 22.12.2026 ohne Beispieldaten (Wunsch Katha), alles live am Backend:
+     Suche über GET /api/nutzer/suche, Anfragen senden/annehmen/ablehnen und Freundesliste über /api/freunde
+     (Freundschaft nach Manuels ERM). Blockieren, Freund entfernen und der Kleiderschrank eines Freundes kommen später.
      Abweichung vom Desktop-Mockup (Wunsch Katha, 24.11.2026): keine Freund-Ansicht neben der Liste; ein Klick auf einen
      Freund soll wie auf dem Handy direkt freund-schrank.html öffnen.
      Abweichung vom Mockup „Freund hinzufügen (Fenster)“ (22.12.2026): kein eigenes Fenster mehr, der Knopf springt
@@ -32,55 +33,138 @@
         <p class="leise" id="treffer-hinweis" hidden></p>
         <div id="treffer"></div>
       </section>
+      <section class="weisse-karte" id="erhalten-karte" hidden>
+        <div class="karte-kopf"><h2>Anfragen</h2><span class="neu-marke" id="erhalten-zahl"></span></div>
+        <div id="erhalten"></div>
+      </section>
       <section class="weisse-karte">
         <div class="karte-kopf"><h2>Freundesliste</h2><small id="freunde-zahl"></small></div>
-        <p class="leise" id="freunde-leer">Du hast noch keine Freunde. Suche oben nach einem Nutzernamen.</p>
-        <ul class="freundesliste" id="freunde"></ul>
+        <p class="leise" id="freunde-leer" hidden>Du hast noch keine Freunde. Suche oben nach einem Nutzernamen und schicke eine Anfrage.</p>
+        <div id="freunde"></div>
+      </section>
+      <section class="weisse-karte" id="gesendet-karte" hidden>
+        <div class="karte-kopf"><h2>Gesendete Anfragen</h2><small id="gesendet-zahl"></small></div>
+        <div id="gesendet"></div>
       </section>
     </div>
   </div>
 </main>
 
 <script>
-  // So funktioniert diese Seite (Meine Freunde), Stand 22.12.2026:
-  // Oben sucht man andere Nutzer über ihren Nutzernamen (GET /api/nutzer/suche: Anfang des Namens,
-  // Groß-/Kleinschreibung egal, ab 2 Zeichen, höchstens 10 Treffer, man selbst nie).
-  // Folgen bzw. Freundschaftsanfragen und die echte Freundesliste kommen im nächsten Schritt;
-  // bis dahin ist „Folgen“ gesperrt und die Freundesliste leer. Beispieldaten gibt es hier keine mehr.
+  // So funktioniert diese Seite (Meine Freunde), Stand 22.12.2026, Freundschaft nach Manuels ERM:
+  // 1. Oben einen anderen Nutzer suchen (GET /api/nutzer/suche: Anfang des Nutzernamens, ab 2 Zeichen).
+  // 2. „Anfrage senden“ (POST /api/freunde/anfragen). Der andere sieht sie unter „Anfragen“.
+  // 3. Er nimmt an oder lehnt ab (POST /api/freunde/anfragen/{id}/annehmen bzw. /ablehnen).
+  //    Angenommen: Beide stehen in der Freundesliste des anderen, mit „Freunde seit“.
+  //    Abgelehnt: Die Anfrage verschwindet; später darf man neu anfragen.
+  // Alles kommt aus GET /api/freunde (Freunde, erhaltene und gesendete Anfragen).
   seitenkopf("Meine Freunde");
   fussleiste([{ text: "Hauptmenü", symbol: "haus", href: "hauptmenue.html" }]);
 
   const SUCHE_MIN = 2; // wie SUCHE_MIN_ZEICHEN im Backend (nutzer/service.py)
   const suchfeld = document.getElementById("suche");
-  const karte = document.getElementById("treffer-karte");
-  const trefferBox = document.getElementById("treffer");
-  const hinweis = document.getElementById("treffer-hinweis");
+  const meldung = document.getElementById("meldung");
+  let stand = { freunde: [], erhalten: [], gesendet: [] }; // letzte Antwort von GET /api/freunde
+  let letzteTreffer = [];
+
+  const datum = (iso) => new Date(iso).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" });
 
   // Runder Kreis mit dem Anfangsbuchstaben, Farbe fest je Nutzer (tonVon aus gemeinsam.js)
-  function initiale(treffer) {
+  function initiale(person) {
     const el = document.createElement("span");
-    el.className = `initiale ${tonVon(treffer.id)}`;
-    el.textContent = treffer.nutzername[0].toUpperCase();
+    el.className = `initiale ${tonVon(person.id)}`;
+    el.textContent = person.nutzername[0].toUpperCase();
     return el;
   }
 
+  function knopf(text, klasse, onclick) {
+    const k = Object.assign(document.createElement("button"), { type: "button", className: `${klasse} klein`, textContent: text });
+    if (onclick) k.onclick = onclick; else k.disabled = true;
+    return k;
+  }
+
+  // Eine Zeile: Kreis, Nutzername (darunter optional ein Zusatz wie „Freunde seit …“), dann Knöpfe
+  function zeile(person, zusatz, ...knoepfe) {
+    const el = document.createElement("div");
+    el.className = "anfrage";
+    const name = Object.assign(document.createElement("span"), { className: "name", textContent: person.nutzername });
+    if (zusatz) name.append(Object.assign(document.createElement("small"), { className: "leise", textContent: ` · ${zusatz}` }));
+    el.append(initiale(person), name, ...knoepfe);
+    return el;
+  }
+
+  // Knöpfe sperren, solange eine Anfrage läuft (kein doppeltes Senden), danach alles neu laden
+  async function ausfuehren(pfad, optionen, erfolg) {
+    for (const k of document.querySelectorAll(".anfrage button")) k.disabled = true;
+    try {
+      const antwort = await api(pfad, { method: "POST", ...optionen });
+      const inhalt = await antwort.json();
+      if (!antwort.ok) throw new Error(fehlerText(inhalt));
+      zeigeMeldung(meldung, erfolg(inhalt), "ok");
+    } catch (fehler) {
+      zeigeMeldung(meldung, fehler.message, "fehler");
+    }
+    await laden();
+  }
+
+  const senden = (person) => ausfuehren("/api/freunde/anfragen", {
+    headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nutzer_id: person.id }),
+  }, (f) => f.status === "angenommen"
+    ? `${person.nutzername} hatte dich schon angefragt. Ihr seid jetzt Freunde.`
+    : `Anfrage an ${person.nutzername} gesendet.`);
+  const annehmen = (a) => ausfuehren(`/api/freunde/anfragen/${a.id}/annehmen`, {}, () => `${a.person.nutzername} ist jetzt in deiner Freundesliste.`);
+  const ablehnen = (a) => ausfuehren(`/api/freunde/anfragen/${a.id}/ablehnen`, {}, () => `Anfrage von ${a.person.nutzername} abgelehnt.`);
+
+  // Karten „Anfragen“, „Freundesliste“ und „Gesendete Anfragen“ aus dem Stand zeichnen
+  function zeichne() {
+    const { freunde, erhalten, gesendet } = stand;
+    document.getElementById("erhalten").replaceChildren(...erhalten.map((a) =>
+      zeile(a.person, null, knopf("Annehmen", "knopf", () => annehmen(a)), knopf("Ablehnen", "knopf-rand", () => ablehnen(a)))));
+    document.getElementById("erhalten-zahl").textContent = `${erhalten.length} neu`;
+    document.getElementById("erhalten-karte").hidden = !erhalten.length;
+
+    document.getElementById("freunde").replaceChildren(...freunde.map((f) => zeile(f.person, `Freunde seit ${datum(f.beantwortet_am)}`)));
+    document.getElementById("freunde-zahl").textContent = freunde.length === 1 ? "1 Freund" : `${freunde.length} Freunde`;
+    document.getElementById("freunde-leer").hidden = freunde.length > 0;
+
+    document.getElementById("gesendet").replaceChildren(...gesendet.map((a) =>
+      zeile(a.person, `gesendet am ${datum(a.angefragt_am)}`, knopf("Wartet auf Antwort", "knopf-rand"))));
+    document.getElementById("gesendet-zahl").textContent = `${gesendet.length} offen`;
+    document.getElementById("gesendet-karte").hidden = !gesendet.length;
+
+    trefferZeigen(letzteTreffer);
+  }
+
+  async function laden() {
+    try {
+      stand = await holeJson("/api/freunde");
+    } catch (fehler) {
+      zeigeMeldung(meldung, fehler.message, "fehler");
+    }
+    zeichne();
+  }
+
+  // ---------- Suche ----------
+  const karte = document.getElementById("treffer-karte");
+  const hinweis = document.getElementById("treffer-hinweis");
   function hinweisZeigen(text) {
     hinweis.textContent = text;
     hinweis.hidden = !text;
   }
 
-  // Eine Zeile je Treffer: Kreis, Nutzername, Knopf „Folgen“ (noch gesperrt, kommt mit dem Modul freunde)
+  // Je Treffer der passende Knopf: schon Freunde, schon angefragt, hat mich angefragt, oder „Anfrage senden“
   function trefferZeigen(liste) {
-    trefferBox.replaceChildren(...liste.map((t) => {
-      const zeile = document.createElement("div");
-      zeile.className = "anfrage";
-      const name = Object.assign(document.createElement("span"), { className: "name", textContent: t.nutzername });
-      const folgen = Object.assign(document.createElement("button"), {
-        type: "button", className: "knopf klein", textContent: "Folgen", disabled: true,
-        title: "Kommt im nächsten Schritt",
-      });
-      zeile.append(initiale(t), name, folgen);
-      return zeile;
+    letzteTreffer = liste;
+    const nach = (teil) => new Map(stand[teil].map((e) => [e.person.id, e]));
+    const freunde = nach("freunde"), erhalten = nach("erhalten"), gesendet = nach("gesendet");
+    document.getElementById("treffer").replaceChildren(...liste.map((t) => {
+      if (freunde.has(t.id)) return zeile(t, null, knopf("Freunde", "knopf-rand"));
+      if (gesendet.has(t.id)) return zeile(t, null, knopf("Angefragt", "knopf-rand"));
+      if (erhalten.has(t.id)) {
+        const a = erhalten.get(t.id);
+        return zeile(t, "hat dich angefragt", knopf("Annehmen", "knopf", () => annehmen(a)), knopf("Ablehnen", "knopf-rand", () => ablehnen(a)));
+      }
+      return zeile(t, null, knopf("Anfrage senden", "knopf", () => senden(t)));
     }));
     document.getElementById("treffer-zahl").textContent =
       liste.length === 10 ? "die ersten 10" : liste.length ? `${liste.length} gefunden` : "";
@@ -111,7 +195,7 @@
         if (meine !== nummer) return;
         trefferZeigen([]);
         hinweisZeigen("");
-        zeigeMeldung(document.getElementById("meldung"), fehler.message, "fehler");
+        zeigeMeldung(meldung, fehler.message, "fehler");
       }
     }, 250);
   };
@@ -122,8 +206,7 @@
     suchfeld.scrollIntoView({ block: "center", behavior: "smooth" });
   };
 
-  // Freundesliste: noch leer, bis es Folgen/Freundschaften im Backend gibt
-  document.getElementById("freunde").replaceChildren();
+  laden();
 </script>
 </body>
 </html>
