@@ -59,8 +59,9 @@ for (const figur of FIGUREN) {
       for (const [s, v] of Object.entries(figur.regler)) k.reglerSetzen(s, v);
       a.renderer.setAnimationLoop(null);
       // nur das Kleidungsstück zeigen
-      a.szene.traverse((o) => { if (o.isMesh && o !== a.kleidung.mesh) o.material.visible = false; });
+      a.szene.traverse((o) => { if (o.isMesh && o !== a.kleidung.mesh && o !== a.kleidung.shirtMesh) o.material.visible = false; });
       a.kleidung.anziehen({ [teil]: true });
+      a.kleidung.formRechnen(); // lockere Shirt-Hülle sofort an die Figur anpassen
       const gl = a.renderer.getContext();
       const ergebnisse = {};
       for (const [blick, z] of [["vorne", 1], ["hinten", -1]]) {
