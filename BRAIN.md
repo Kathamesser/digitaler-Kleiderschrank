@@ -190,6 +190,7 @@ Gute Zusammenarbeit! 🤝
 
 ## Log (neueste Einträge oben)
 
+- **22.12.2026 · Christian/Claude(Laptop.Code):** BH allein wieder wie online (4 mm, unverändert, pixelgleich geprüft); Polster und Nippel-Auspolsterung wirken nur noch als Unterlage für das Shirt (Wunsch Christian). Lokal bei Christian, Prüfskript 60/60.
 - **22.12.2026 · Christian/Claude(Laptop.Code):** Zusammenschieben der Brüste wieder entfernt (Christian: sieht nicht gut aus); Nippel-Auspolsterung bleibt, Shirt nimmt die Richtung der BH-Fläche, BH-Kontur hebt sich stärker ab (weniger Weichzeichnen). Lokal bei Christian, Prüfskript 60/60.
 - **22.12.2026 · Christian/Claude(Laptop.Code):** BH formt die Brust (Wunsch Christian): Nippel im Körbchen größtenteils ausgepolstert, Brüste etwas zusammengeschoben; das Shirt folgt dort der BH-Form statt der Haut. Lokal bei Christian, Prüfskript 60/60.
 - **22.12.2026 · Christian/Claude(Laptop.Code):** Kollisionsregel (Christian, gilt für alle Kleidungsstücke): Shirt orientiert sich an der Lage darunter; kommt es dem BH bzw. der Haut zu nah, wird es darüber geschoben (kleine Wölbung). Ausblenden von Haut/BH unter dem Shirt wieder entfernt. Lokal bei Christian. Prüfskript 60/60.
