@@ -28,6 +28,7 @@ from app.core.sicherheit import COOKIE_NAME, aktueller_nutzer, sitzung_beenden, 
 from app.module.nutzer import service
 from app.module.nutzer.schemas import (
     AnmeldenAnfrage,
+    NutzerTreffer,
     PasswortVergessenAnfrage,
     PasswortZuruecksetzenAnfrage,
     ProfilAntwort,
@@ -120,6 +121,13 @@ async def passwort_zuruecksetzen(anfrage: PasswortZuruecksetzenAnfrage) -> None:
             status.HTTP_400_BAD_REQUEST,
             "Der Link ist ungültig, schon benutzt oder abgelaufen. Fordere einfach einen neuen an.",
         )
+
+
+@router.get("/suche")
+async def nutzer_suchen(nutzer_id: Nutzer, q: str = "") -> list[NutzerTreffer]:
+    """Andere Nutzer finden (Seite „Freunde“): Nutzernamen, die mit `q` beginnen, Groß-/Kleinschreibung
+    egal, ab 2 Zeichen, höchstens 10, ohne einen selbst. Nur für Angemeldete; liefert nur ID und Nutzername."""
+    return await service.suchen(q, nutzer_id)
 
 
 @router.get("/ich")

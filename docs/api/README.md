@@ -52,6 +52,7 @@ Alle Endpunkte liegen unter `/api/<modul>`, z. B. `/api/kleidung`, `/api/outfits
 | POST | `/api/nutzer/abmelden` | Sitzung löschen, Cookie entfernen; 204, klappt auch ohne Sitzung | US 6 |
 | POST | `/api/nutzer/passwort-vergessen` | Link zum Zurücksetzen per Mail anfordern (JSON: `email`), ohne Anmeldung; immer 202 mit derselben Meldung, egal ob es das Konto gibt | US 7, Desktop 3 |
 | POST | `/api/nutzer/passwort-zuruecksetzen` | Neues Passwort über den Link setzen (JSON: `token` aus dem Link, `passwort`), ohne Anmeldung; 204, danach auf allen Geräten abgemeldet; 400 Link ungültig, benutzt oder abgelaufen; 422 Passwortregeln | US 7, Desktop 4 |
+| GET | `/api/nutzer/suche?q=…` | Andere Nutzer finden (seit 22.12.2026): Nutzernamen, die mit `q` beginnen, Groß-/Kleinschreibung egal, ab 2 Zeichen (sonst leere Liste), höchstens 10, alphabetisch, ohne einen selbst. Antwort: Liste aus `{id, nutzername}`, sonst nichts (Datenschutz) | Seite „Freunde“ |
 | GET | `/api/nutzer/ich` | Eigenes Profil: `id`, `nutzername`, `email`, `mitglied_seit`, `profilbild_url` (`null` ohne Bild) | Mockup „Mein Profil“ |
 | PUT | `/api/nutzer/ich/profilbild` | Profilbild hochladen oder ersetzen (multipart, Feld `bild`, JPEG/PNG/WebP, höchstens `MAX_BILD_MB`); das alte Bild wird gelöscht | Mockup „Mein Profil“ |
 | DELETE | `/api/nutzer/ich/profilbild` | Profilbild löschen (Datei und Verweis) | Mockup „Mein Profil“ |

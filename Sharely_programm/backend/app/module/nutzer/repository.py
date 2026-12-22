@@ -5,6 +5,7 @@ app/core/datenbank.py. Die Sitzungen (Collection `sitzungen`) verwaltet
 app/core/sicherheit.py, weil jeder Endpunkt sie über `aktueller_nutzer` prüft.
 """
 
+import re
 from datetime import datetime
 
 from bson import ObjectId
@@ -38,6 +39,18 @@ async def finden(nutzer_id: str) -> dict | None:
 async def finden_per_nutzername(nutzername: str) -> dict | None:
     """Einen Nutzer über seinen Nutzernamen finden (Groß-/Kleinschreibung egal)."""
     return await _collection().find_one({"nutzername": nutzername}, collation=OHNE_GROSS_KLEIN)
+
+
+async def suchen(anfang: str, ohne_id: str, anzahl: int) -> list[dict]:
+    """Nutzer, deren Nutzername mit `anfang` beginnt (Groß-/Kleinschreibung egal), alphabetisch,
+    ohne den Nutzer selbst. Es kommen nur ID und Nutzername zurück, nie E-Mail oder anderes.
+    re.escape: Zeichen wie „.“ im Suchwort gelten als normales Zeichen, nicht als Platzhalter."""
+    cursor = _collection().find(
+        {"nutzername": {"$regex": f"^{re.escape(anfang)}", "$options": "i"}, "_id": {"$ne": ObjectId(ohne_id)}},
+        {"nutzername": 1},
+        collation=OHNE_GROSS_KLEIN,
+    ).sort("nutzername", 1).limit(anzahl)
+    return [{"id": str(n["_id"]), "nutzername": n["nutzername"]} async for n in cursor]
 
 
 async def finden_per_email(email: str) -> dict | None:

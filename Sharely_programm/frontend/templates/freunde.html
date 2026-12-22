@@ -1,7 +1,10 @@
 <!doctype html>
-<!-- Mockups „Desktop · Freunde“ und „Freund hinzufügen (Fenster)“. Beispieldaten (beispieldaten.js): Das Modul freunde hat noch kein Backend.
-     Abweichung vom Desktop-Mockup (Wunsch Katha, 24.11.2026): keine Freund-Ansicht neben der Liste, ein Klick auf einen
-     Freund öffnet wie auf dem Handy direkt freund-schrank.html (von dort weiter zur Garderobe). -->
+<!-- Mockup „Desktop · Freunde“. Seit 22.12.2026 ohne Beispieldaten (Wunsch Katha): Die Suche findet echte Nutzer
+     über GET /api/nutzer/suche. Folgen, Anfragen und die Freundesliste kommen als Nächstes (Modul freunde).
+     Abweichung vom Desktop-Mockup (Wunsch Katha, 24.11.2026): keine Freund-Ansicht neben der Liste; ein Klick auf einen
+     Freund soll wie auf dem Handy direkt freund-schrank.html öffnen.
+     Abweichung vom Mockup „Freund hinzufügen (Fenster)“ (22.12.2026): kein eigenes Fenster mehr, der Knopf springt
+     in die Suche oben, die schon beim Tippen Treffer zeigt. -->
 <html lang="de">
 <head>
   <meta charset="utf-8">
@@ -9,200 +12,118 @@
   <title>Sharely – Freunde</title>
   <link rel="stylesheet" href="../static/css/stil.css?v=36">
   <script src="../static/js/gemeinsam.js?v=9"></script>
-  <script src="../static/js/beispieldaten.js?v=4"></script>
 </head>
 <body>
 <main class="seite">
   <div class="werkzeugleiste">
     <label class="suche">
       <span data-symbol="lupe"></span>
-      <input type="search" id="suche" placeholder="Freunde suchen" aria-label="Freunde suchen">
+      <input type="search" id="suche" placeholder="Nutzernamen suchen" aria-label="Nutzernamen suchen" autocomplete="off" maxlength="30">
     </label>
     <button type="button" class="knopf" id="hinzufuegen" aria-label="Freund hinzufügen"><span data-symbol="personPlus"></span> <span class="handy-lang">Freund hinzufügen</span></button>
   </div>
 
-  <div class="hinweis">Beispieldaten: Freunde haben noch kein Backend. Die Knöpfe ändern nur die Anzeige.</div>
+  <div id="meldung" role="status"></div>
 
   <div class="freunde-bereich inhalt-wachsen">
     <div>
-      <section class="weisse-karte" id="anfragen-karte">
-        <div class="karte-kopf"><h2>Anfragen</h2><span class="neu-marke" id="anfragen-zahl"></span></div>
-        <div id="anfragen"></div>
-      </section>
-      <!-- Nur Handy (Wunsch Katha, 01.12.2026): Dort gibt es keinen Tab „Nachrichten“, deshalb stehen die
-           Leih- und Geschenkanfragen auch hier. Auf Tablet/Desktop bleiben sie nur auf der Nachrichten-Seite. -->
-      <section class="weisse-karte nur-handy" id="leih-karte">
-        <div class="karte-kopf"><h2>Leihen &amp; Schenken</h2><span class="neu-marke" id="leih-zahl"></span></div>
-        <div id="leihanfragen"></div>
+      <section class="weisse-karte" id="treffer-karte" hidden aria-live="polite">
+        <div class="karte-kopf"><h2>Suchergebnisse</h2><small id="treffer-zahl"></small></div>
+        <p class="leise" id="treffer-hinweis" hidden></p>
+        <div id="treffer"></div>
       </section>
       <section class="weisse-karte">
         <div class="karte-kopf"><h2>Freundesliste</h2><small id="freunde-zahl"></small></div>
+        <p class="leise" id="freunde-leer">Du hast noch keine Freunde. Suche oben nach einem Nutzernamen.</p>
         <ul class="freundesliste" id="freunde"></ul>
       </section>
     </div>
   </div>
 </main>
 
-<dialog class="blatt klein" id="hinzufuegen-fenster" aria-labelledby="hinzufuegen-titel">
-  <form id="hinzufuegen-formular" method="dialog" novalidate>
-    <header class="blatt-kopf">
-      <h2 id="hinzufuegen-titel">Freund hinzufügen</h2>
-      <button type="button" class="symbolknopf" data-schliessen aria-label="Schließen" data-symbol="schliessen"></button>
-    </header>
-    <div class="blatt-inhalt">
-      <label><span class="titel" style="margin-top: 0">Nutzername</span>
-        <input type="text" name="nutzername" autocomplete="off" placeholder="z. B. AnnaK"></label>
-      <div class="info-kasten"><span data-symbol="info"></span>
-        <span>Gib den <strong>Nutzernamen</strong> deiner Freundin oder deines Freundes ein. Jeder Name ist bei Sharely nur einmal vergeben.</span></div>
-      <div class="treffer" id="treffer" hidden>
-        <span class="initiale" id="t-initiale"></span>
-        <span><strong id="t-name"></strong><small id="t-teile"></small></span>
-        <span data-symbol="ok"></span>
-      </div>
-      <div class="meldung" id="hinzufuegen-meldung" role="status"></div>
-    </div>
-    <footer class="blatt-fuss">
-      <button type="button" class="knopf-rand" data-schliessen>Abbrechen</button>
-      <button type="submit" class="knopf"><span data-symbol="personPlus"></span> Anfrage senden</button>
-    </footer>
-  </form>
-</dialog>
-
 <script>
-  // So funktioniert diese Seite (Meine Freunde):
-  // Oben die offenen Freundschaftsanfragen (Annehmen, Ablehnen, Blockieren), darunter die
-  // Freundesliste mit Suche. Ein Klick auf einen Freund öffnet seinen Kleiderschrank.
-  // „Freund hinzufügen“ öffnet ein Fenster, in dem man nach dem genauen Nutzernamen sucht.
-  // Alles läuft noch mit Beispieldaten (beispieldaten.js), gespeichert wird nichts.
+  // So funktioniert diese Seite (Meine Freunde), Stand 22.12.2026:
+  // Oben sucht man andere Nutzer über ihren Nutzernamen (GET /api/nutzer/suche: Anfang des Namens,
+  // Groß-/Kleinschreibung egal, ab 2 Zeichen, höchstens 10 Treffer, man selbst nie).
+  // Folgen bzw. Freundschaftsanfragen und die echte Freundesliste kommen im nächsten Schritt;
+  // bis dahin ist „Folgen“ gesperrt und die Freundesliste leer. Beispieldaten gibt es hier keine mehr.
   seitenkopf("Meine Freunde");
   fussleiste([{ text: "Hauptmenü", symbol: "haus", href: "hauptmenue.html" }]);
 
-  // Kopien der Beispiel-Listen, die sich beim Annehmen/Ablehnen ändern dürfen
-  const ANFRAGEN = [...FREUNDSCHAFTSANFRAGEN_BEISPIEL];
-  const FREUNDE = [...FREUNDE_BEISPIEL];
+  const SUCHE_MIN = 2; // wie SUCHE_MIN_ZEICHEN im Backend (nutzer/service.py)
+  const suchfeld = document.getElementById("suche");
+  const karte = document.getElementById("treffer-karte");
+  const trefferBox = document.getElementById("treffer");
+  const hinweis = document.getElementById("treffer-hinweis");
 
-  // Runder Kreis mit dem Anfangsbuchstaben einer Person (z. B. „L“ für Lena)
-  function initiale(person) {
+  // Runder Kreis mit dem Anfangsbuchstaben, Farbe fest je Nutzer (tonVon aus gemeinsam.js)
+  function initiale(treffer) {
     const el = document.createElement("span");
-    el.className = `initiale ${person.ton}`;
-    el.textContent = person.name[0];
+    el.className = `initiale ${tonVon(treffer.id)}`;
+    el.textContent = treffer.nutzername[0].toUpperCase();
     return el;
   }
 
-  // Freundschaftsanfragen als Zeilen mit drei Knöpfen anzeigen. Jeder Knopf entfernt die Anfrage
-  // aus der Liste (fertig), „Annehmen“ setzt die Person außerdem in die Freundesliste.
-  function zeigeAnfragen() {
-    const box = document.getElementById("anfragen");
-    box.replaceChildren(...ANFRAGEN.map((p) => {
+  function hinweisZeigen(text) {
+    hinweis.textContent = text;
+    hinweis.hidden = !text;
+  }
+
+  // Eine Zeile je Treffer: Kreis, Nutzername, Knopf „Folgen“ (noch gesperrt, kommt mit dem Modul freunde)
+  function trefferZeigen(liste) {
+    trefferBox.replaceChildren(...liste.map((t) => {
       const zeile = document.createElement("div");
       zeile.className = "anfrage";
-      const name = document.createElement("span");
-      name.className = "name";
-      name.textContent = p.name;
-      const fertig = (text) => { ANFRAGEN.splice(ANFRAGEN.indexOf(p), 1); zeigeAnfragen(); zeigeMeldungKurz(text); };
-      const annehmen = Object.assign(document.createElement("button"), { className: "knopf klein", textContent: "Annehmen", type: "button" });
-      annehmen.onclick = () => { FREUNDE.push({ ...p, seit: "heute", teile: 0, outfits: 0, geliehen: 0, verliehen: 0 }); zeigeFreunde(); fertig(`${p.name} ist jetzt in deiner Freundesliste.`); };
-      const ablehnen = Object.assign(document.createElement("button"), { className: "knopf-rand klein", textContent: "Ablehnen", type: "button" });
-      ablehnen.onclick = () => fertig(`Anfrage von ${p.name} abgelehnt.`);
-      const sperren = Object.assign(document.createElement("button"), { className: "symbolknopf", type: "button", innerHTML: SYMBOL.sperren });
-      sperren.setAttribute("aria-label", `${p.name} blockieren`);
-      sperren.onclick = () => fertig(`${p.name} blockiert.`);
-      zeile.append(initiale(p), name, annehmen, ablehnen, sperren);
+      const name = Object.assign(document.createElement("span"), { className: "name", textContent: t.nutzername });
+      const folgen = Object.assign(document.createElement("button"), {
+        type: "button", className: "knopf klein", textContent: "Folgen", disabled: true,
+        title: "Kommt im nächsten Schritt",
+      });
+      zeile.append(initiale(t), name, folgen);
       return zeile;
     }));
-    document.getElementById("anfragen-zahl").textContent = `${ANFRAGEN.length} neu`;
-    document.getElementById("anfragen-karte").hidden = !ANFRAGEN.length;
+    document.getElementById("treffer-zahl").textContent =
+      liste.length === 10 ? "die ersten 10" : liste.length ? `${liste.length} gefunden` : "";
   }
 
-  // Erfolgsmeldung unter dem Hinweis-Kasten zeigen (den Meldungskasten beim ersten Mal anlegen)
-  function zeigeMeldungKurz(text) {
-    let el = document.getElementById("meldung");
-    if (!el) {
-      el = Object.assign(document.createElement("div"), { id: "meldung", role: "status" });
-      document.querySelector(".hinweis").after(el);
+  // Beim Tippen suchen, aber erst 250 ms nach dem letzten Tastendruck (nicht bei jedem Buchstaben eine Anfrage).
+  // „nummer“ verhindert, dass eine langsame ältere Antwort eine neuere überschreibt.
+  let warten = null;
+  let nummer = 0;
+  suchfeld.oninput = () => {
+    clearTimeout(warten);
+    const wort = suchfeld.value.trim();
+    karte.hidden = !wort;
+    if (wort.length < SUCHE_MIN) {
+      nummer++;
+      trefferZeigen([]);
+      return hinweisZeigen(wort ? `Bitte mindestens ${SUCHE_MIN} Zeichen eingeben.` : "");
     }
-    zeigeMeldung(el, text, "ok");
-  }
+    hinweisZeigen("Suche läuft …");
+    warten = setTimeout(async () => {
+      const meine = ++nummer;
+      try {
+        const liste = await holeJson(`/api/nutzer/suche?q=${encodeURIComponent(wort)}`);
+        if (meine !== nummer) return;
+        trefferZeigen(liste);
+        hinweisZeigen(liste.length ? "" : `Niemand gefunden, dessen Nutzername mit „${wort}“ beginnt.`);
+      } catch (fehler) {
+        if (meine !== nummer) return;
+        trefferZeigen([]);
+        hinweisZeigen("");
+        zeigeMeldung(document.getElementById("meldung"), fehler.message, "fehler");
+      }
+    }, 250);
+  };
 
-  // Ein Klick auf einen Freund öffnet direkt seinen Kleiderschrank, auf allen Bildschirmen
-  // (Wunsch Katha, 24.11.2026; die Freund-Ansicht neben der Liste aus dem Desktop-Mockup entfällt).
-  // Neu angenommene Freunde haben in den Beispieldaten keine eigene Seite, dann die Beispiele von Lena.
-  const schrankAdresse = (p) => `freund-schrank.html?freund=${p.id || FREUNDE_BEISPIEL[0].id}`;
-
-  // Freundesliste zeigen, gefiltert nach dem Suchwort; jeder Eintrag ist ein Link in den Kleiderschrank
-  function zeigeFreunde() {
-    const wort = document.getElementById("suche").value.trim().toLowerCase();
-    const liste = document.getElementById("freunde");
-    liste.replaceChildren(...FREUNDE.filter((p) => p.name.toLowerCase().includes(wort)).map((p) => {
-      const li = document.createElement("li");
-      const link = document.createElement("a");
-      link.href = schrankAdresse(p);
-      link.setAttribute("aria-label", `Kleiderschrank von ${p.name} ansehen`);
-      link.append(initiale(p), p.name);
-      link.insertAdjacentHTML("beforeend", `<span class="mehr">${SYMBOL.weiter}</span>`);
-      li.append(link);
-      return li;
-    }));
-    document.getElementById("freunde-zahl").textContent = `${FREUNDE.length} Freunde`;
-  }
-
-  // ---------- Freund hinzufügen: Suche über den genauen Nutzernamen (ERM, Abgleich mit den Mockups) ----------
-
-  const hinzufuegen = document.getElementById("hinzufuegen-fenster");
-  const hFormular = document.getElementById("hinzufuegen-formular");
-  const hMeldung = document.getElementById("hinzufuegen-meldung");
-  fensterVerdrahten(hinzufuegen);
-  // der Nutzer, der zum eingegebenen Namen passt (null = noch keiner)
-  let gefunden = null;
-
-  // Fenster öffnen: vorher leeren
+  // „Freund hinzufügen“ springt in die Suche
   document.getElementById("hinzufuegen").onclick = () => {
-    hFormular.reset();
-    gefunden = null;
-    document.getElementById("treffer").hidden = true;
-    hMeldung.textContent = "";
-    hinzufuegen.showModal();
-  };
-  // Bei jeder Eingabe nachsehen, ob es genau diesen Nutzernamen gibt; wenn ja, den Treffer anzeigen
-  hFormular.nutzername.oninput = () => {
-    const name = hFormular.nutzername.value.trim();
-    gefunden = NUTZER_BEISPIEL.find((n) => n.nutzername.toLowerCase() === name.toLowerCase()) || null;
-    document.getElementById("treffer").hidden = !gefunden;
-    hMeldung.textContent = "";
-    if (!gefunden) return;
-    const kreis = document.getElementById("t-initiale");
-    kreis.className = `initiale ${gefunden.ton}`;
-    kreis.textContent = gefunden.nutzername[0].toUpperCase();
-    document.getElementById("t-name").textContent = gefunden.nutzername;
-    document.getElementById("t-teile").textContent = `${gefunden.teile} geteilte Teile`;
-  };
-  // „Anfrage senden“: nur möglich, wenn ein Nutzer gefunden wurde
-  hFormular.onsubmit = (e) => {
-    e.preventDefault();
-    if (!hFormular.nutzername.value.trim()) return zeigeMeldung(hMeldung, "Bitte einen Nutzernamen eingeben.", "fehler");
-    if (!gefunden) return zeigeMeldung(hMeldung, "Niemand mit diesem Nutzernamen gefunden.", "fehler");
-    hinzufuegen.close();
-    zeigeMeldungKurz(`Anfrage an ${gefunden.nutzername} gesendet. Sobald sie angenommen ist, steht ${gefunden.nutzername} in deiner Freundesliste.`);
+    suchfeld.focus();
+    suchfeld.scrollIntoView({ block: "center", behavior: "smooth" });
   };
 
-  // Leih- und Geschenkanfragen (nur auf dem Handy sichtbar, siehe stil.css .nur-handy).
-  // Karte aus gemeinsam.js wie auf der Nachrichten-Seite; ohne offene Anfragen verschwindet die Karte.
-  const LEIHANFRAGEN = [...LEIHANFRAGEN_BEISPIEL];
-  function zeigeLeihanfragen() {
-    document.getElementById("leihanfragen").replaceChildren(...LEIHANFRAGEN.map((a) => leihanfrageKarte(a, (text) => {
-      LEIHANFRAGEN.splice(LEIHANFRAGEN.indexOf(a), 1);
-      zeigeLeihanfragen();
-      zeigeMeldungKurz(text);
-    })));
-    document.getElementById("leih-zahl").textContent = `${LEIHANFRAGEN.length} neu`;
-    document.getElementById("leih-karte").hidden = !LEIHANFRAGEN.length;
-  }
-
-  // Start: Suche verdrahten, Anfragen und Freundesliste anzeigen
-  document.getElementById("suche").oninput = zeigeFreunde;
-  zeigeAnfragen();
-  zeigeLeihanfragen();
-  zeigeFreunde();
+  // Freundesliste: noch leer, bis es Folgen/Freundschaften im Backend gibt
+  document.getElementById("freunde").replaceChildren();
 </script>
 </body>
 </html>
