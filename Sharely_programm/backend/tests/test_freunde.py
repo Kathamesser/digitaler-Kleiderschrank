@@ -49,11 +49,18 @@ def client(monkeypatch):
                    if nutzer_id in (f["anfragender_id"], f["angefragter_id"]) and f["status"] in status]
         return sorted(treffer, key=lambda f: f["angefragt_am"], reverse=True)
 
+    async def loeschen(freundschaft_id, nur_wenn=None):
+        eintrag = speicher.get(freundschaft_id)
+        if eintrag is None or any(eintrag.get(k) != v for k, v in (nur_wenn or {}).items()):
+            return False
+        del speicher[freundschaft_id]
+        return True
+
     async def nutzernamen(ids):
         return {i: NAMEN[i] for i in ids if i in NAMEN}
 
     for name, funktion in [("paar_finden", paar_finden), ("finden", finden), ("anlegen", anlegen),
-                           ("aendern", aendern), ("alle_von", alle_von)]:
+                           ("aendern", aendern), ("alle_von", alle_von), ("loeschen", loeschen)]:
         monkeypatch.setattr(repository, name, funktion)
     monkeypatch.setattr(nutzer_repository, "nutzernamen", nutzernamen)
     with TestClient(app) as c:
@@ -323,3 +330,45 @@ async def test_datenbank_abfrage_filtert_privat(monkeypatch):
     monkeypatch.setattr(kleidung_repository, "_collection", lambda: Collection())
     assert await kleidung_repository.geteilte_des_nutzers(BEN, ["im_schrank", "verliehen"]) == []
     assert gesehen["filter"] == {"nutzer_id": ObjectId(BEN), "privat": False, "status": {"$in": ["im_schrank", "verliehen"]}}
+
+
+# ---------- Freund entfernen (22.12.2026, Wunsch Katha) ----------
+
+@pytest.mark.parametrize("wer", ["anfragender", "angefragter"])
+def test_freund_entfernen_beide_seiten(client, schrank, wer):
+    befreunden(client, ANNA, BEN)
+    ich, freund = (ANNA, BEN) if wer == "anfragender" else (BEN, ANNA)
+    als(ich)
+    assert client.delete(f"/api/freunde/{freund}").status_code == 204
+    assert client.speicher == {}
+    # Für beide ist die Freundschaft weg, und der Schrank ist sofort zu
+    for nutzer, anderer in ((ANNA, BEN), (BEN, ANNA)):
+        als(nutzer)
+        assert uebersicht(client)[0] == {"freunde": [], "erhalten": [], "gesendet": []}
+        assert client.get(f"/api/freunde/{anderer}/kleidung").status_code == 404
+    als(ANNA)
+    assert client.get(f"/api/freunde/{BEN}/kleidung/{schrank['Geteilter Pulli']['id']}/bild").status_code == 404
+    # Nochmal entfernen geht nicht, neu anfragen schon
+    assert client.delete(f"/api/freunde/{BEN}").status_code == 404
+    assert senden(client, BEN).status_code == 201
+
+
+@pytest.mark.parametrize("stand", [None, "angefragt", "abgelehnt", "blockiert"])
+def test_entfernen_nur_bei_freunden(client, stand):
+    als(ANNA)
+    if stand:
+        anfrage_id = senden(client, BEN).json()["id"]
+        client.speicher[anfrage_id]["status"] = stand
+    vorher = {k: dict(v) for k, v in client.speicher.items()}
+    for ziel in (BEN, ANNA, CARL, "keine-id"):
+        assert client.delete(f"/api/freunde/{ziel}").status_code == 404, ziel
+    assert client.speicher == vorher  # nichts gelöscht, auch keine offene Anfrage
+
+
+def test_unbeteiligter_kann_nicht_entfernen(client):
+    befreunden(client, ANNA, BEN)
+    als(CARL)
+    assert client.delete(f"/api/freunde/{BEN}").status_code == 404
+    assert client.delete(f"/api/freunde/{ANNA}").status_code == 404
+    als(ANNA)
+    assert uebersicht(client)[0]["freunde"] == ["ben"]

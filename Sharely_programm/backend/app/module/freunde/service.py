@@ -147,6 +147,15 @@ async def uebersicht(nutzer_id: str) -> FreundeUebersicht:
     )
 
 
+async def entfernen(nutzer_id: str, freund_id: str) -> None:
+    """Freund entfernen (22.12.2026, Wunsch Katha). Beide Seiten dürfen das, ohne Rückfrage beim anderen.
+    Der Datensatz wird gelöscht: Danach sieht keiner mehr den Schrank des anderen, und beide dürfen
+    später neu anfragen. Der andere wird nicht benachrichtigt, er sieht nur, dass der Freund fehlt."""
+    paar = await _freundschaft(nutzer_id, freund_id)
+    if not await repository.loeschen(paar["id"], nur_wenn={"status": "angenommen"}):
+        raise KeinFreund()  # gerade eben schon entfernt
+
+
 # ---------- Kleiderschrank eines Freundes (22.12.2026, Wunsch Katha) ----------
 # Nur für angenommene Freunde, nur Teile mit privat = false (kleidung/service.fuer_freunde).
 
