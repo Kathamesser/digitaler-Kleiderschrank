@@ -8,12 +8,15 @@ erst, wenn MongoDB das Speichern ablehnt.
 import json
 from datetime import datetime, timezone
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from bson import ObjectId
 
 from app.core import wertelisten as wl
 from app.core.datenbank_struktur import COLLECTIONS, index_name, stammdaten
+from app.datenbank_einrichten import stammdaten_einspielen
+from app.module.kleidung import repository as kleidung_repository
 
 REPO = Path(__file__).resolve().parents[3]  # tests → backend → Sharely_programm → Repo
 JETZT = datetime.now(timezone.utc)
@@ -318,3 +321,37 @@ def test_registrierung_speichert_passend(monkeypatch):
     assert antwort.status_code == 201, antwort.text
     assert verstoesse(gespeichert["nutzer"][0], schema("nutzer")) == []
     assert verstoesse(gespeichert["sitzungen"][0], schema("sitzungen")) == []
+
+
+def test_fruehere_kleidungsarten_werden_shirts():
+    """Tops und T-Shirts sind seit 27.12.2026 Shirts: Alte Teile werden beim Lesen übersetzt."""
+    assert wl.FRUEHERE_KLEIDUNGSARTEN == {"tops": "shirts", "t_shirts": "shirts"}
+    assert not set(wl.FRUEHERE_KLEIDUNGSARTEN) & set(wl.KLEIDUNGSARTEN)
+    for gespeichert, gelesen in [("tops", "shirts"), ("t_shirts", "shirts"), ("shirts", "shirts"), ("hosen", "hosen")]:
+        teil = {"_id": ObjectId(), "nutzer_id": ObjectId(), "kleidungsart": gespeichert}
+        assert kleidung_repository._als_dict(teil)["kleidungsart"] == gelesen
+
+
+def test_stammdaten_ziehen_tops_und_t_shirts_um():
+    """`--stammdaten` stellt vorhandene Tops und T-Shirts auf Shirts um und meldet, was veraltet ist."""
+    umzuege = []
+
+    class Karteikasten:
+        def __init__(self, name):
+            self.name = name
+
+        def update_one(self, suche, aenderung, upsert):
+            return SimpleNamespace(upserted_id=None)
+
+        def update_many(self, suche, aenderung):
+            umzuege.append((self.name, suche, aenderung))
+            return SimpleNamespace(modified_count=2 if suche["kleidungsart"] in wl.FRUEHERE_KLEIDUNGSARTEN else 0)
+
+        def find(self, suche, felder):
+            return [{"_id": "tops"}]
+
+    meldungen = stammdaten_einspielen({n: Karteikasten(n) for n in ("kleidungsarten", "kleidungsstuecke", "kategorien")})
+    for alt in ("tops", "t_shirts"):
+        assert ("kleidungsstuecke", {"kleidungsart": alt}, {"$set": {"kleidungsart": "shirts"}}) in umzuege
+    assert "kleidungsstuecke: 4 Tops und T-Shirts nach Shirts umgezogen" in meldungen
+    assert "kleidungsarten: tops werden nicht mehr gebraucht (bleiben unverändert)" in meldungen

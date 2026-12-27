@@ -99,7 +99,7 @@ def test_kleidungsstueck_mit_bild_im_bucket(bucket, monkeypatch, als_test_nutzer
     monkeypatch.setattr(kleidung_repository, "anlegen", anlegen)
     monkeypatch.setattr(kleidung_repository, "finden", finden)
     with TestClient(app) as client:
-        k = client.post("/api/kleidung", data={"kleidungsart": "tops"}, files={"bild": ("shirt.png", PNG)}).json()
+        k = client.post("/api/kleidung", data={"kleidungsart": "shirts"}, files={"bild": ("shirt.png", PNG)}).json()
         assert _alle_schluessel(bucket) == [speicher[k["id"]]["bild_pfad"]]
         antwort = client.get(k["bild_url"])
     assert antwort.status_code == 200
@@ -122,7 +122,7 @@ def test_kein_verwaistes_bild_im_bucket(bucket, monkeypatch, als_test_nutzer):
 
     monkeypatch.setattr(kleidung_repository, "anlegen", anlegen)
     with TestClient(app, raise_server_exceptions=False) as client:
-        client.post("/api/kleidung", data={"kleidungsart": "tops"}, files={"bild": ("shirt.png", PNG)})
+        client.post("/api/kleidung", data={"kleidungsart": "shirts"}, files={"bild": ("shirt.png", PNG)})
     assert _alle_schluessel(bucket) == []
 
 
@@ -172,7 +172,7 @@ def test_speicherlimit_je_nutzer(bucket, monkeypatch, als_test_nutzer):
 
     monkeypatch.setattr(kleidung_repository, "anlegen", anlegen)
     with TestClient(app) as client:
-        antwort = client.post("/api/kleidung", data={"kleidungsart": "tops"}, files={"bild": ("s.png", PNG)})
+        antwort = client.post("/api/kleidung", data={"kleidungsart": "shirts"}, files={"bild": ("s.png", PNG)})
     assert antwort.status_code == 507
     assert antwort.json()["detail"] == "Dein Speicher für Bilder ist voll (höchstens 1 MB)."
     assert _alle_schluessel(bucket) == [f"{TEST_NUTZER_ID}/alt.png"]
@@ -224,9 +224,9 @@ def test_bearbeiten_mit_neuem_bild_im_bucket(bucket, monkeypatch, als_test_nutze
     monkeypatch.setattr(kleidung_repository, "finden", finden)
     monkeypatch.setattr(kleidung_repository, "aendern", aendern)
     with TestClient(app) as client:
-        k = client.post("/api/kleidung", data={"kleidungsart": "tops"}, files={"bild": ("a.png", PNG)}).json()
+        k = client.post("/api/kleidung", data={"kleidungsart": "shirts"}, files={"bild": ("a.png", PNG)}).json()
         alt = speicher[k["id"]]["bild_pfad"]
-        antwort = client.put(f"/api/kleidung/{k['id']}", data={"kleidungsart": "tops"}, files={"bild": ("b.jpg", JPEG)})
+        antwort = client.put(f"/api/kleidung/{k['id']}", data={"kleidungsart": "shirts"}, files={"bild": ("b.jpg", JPEG)})
         assert antwort.status_code == 200, antwort.text
         neu = antwort.json()
         # Neues Foto → neue Adresse, damit kein Browser das alte aus dem Zwischenspeicher zeigt

@@ -24,6 +24,7 @@ from pymongo import MongoClient
 from pymongo.database import Database
 from pymongo.errors import OperationFailure, PyMongoError
 
+from app.core import wertelisten as wl
 from app.core.config import get_settings
 from app.core.datenbank_struktur import COLLECTIONS, index_name, stammdaten
 from app.core.sicherheit import TEST_NUTZER_ID
@@ -134,6 +135,13 @@ def stammdaten_einspielen(db: Database) -> list[str]:
         {"kleidungsart": "unterwaesche", "eigenschaften.unterart": "socken"},
         {"$set": {"kleidungsart": "socken"}, "$unset": {"eigenschaften.unterart": ""}},
     ).modified_count
+    # Zusammengelegte Kleidungsarten (Tops und T-Shirts → Shirts, 27.12.2026): Teile umziehen,
+    # Größe, Eigenschaften und Maße bleiben. Alte Einträge in `kleidungsarten` nur melden, nie löschen.
+    zusammengelegt = 0
+    for alt, neu in wl.FRUEHERE_KLEIDUNGSARTEN.items():
+        zusammengelegt += db["kleidungsstuecke"].update_many(
+            {"kleidungsart": alt}, {"$set": {"kleidungsart": neu}}).modified_count
+    veraltet = [a["_id"] for a in db["kleidungsarten"].find({"_id": {"$in": list(wl.FRUEHERE_KLEIDUNGSARTEN)}}, {"_id": 1})]
     neu_kategorien = 0
     for kategorie in daten["kategorien"]:
         ergebnis = db["kategorien"].update_one(kategorie, {"$setOnInsert": kategorie}, upsert=True)
@@ -142,6 +150,8 @@ def stammdaten_einspielen(db: Database) -> list[str]:
         f"kleidungsarten: {neu_arten} neu, {len(daten['kleidungsarten']) - neu_arten} schon vorhanden",
         f"kategorien (vorgegeben): {neu_kategorien} neu, {len(daten['kategorien']) - neu_kategorien} schon vorhanden",
         *([f"kleidungsstuecke: {umgezogen} Socken von Unterwäsche nach Socken umgezogen"] if umgezogen else []),
+        *([f"kleidungsstuecke: {zusammengelegt} Tops und T-Shirts nach Shirts umgezogen"] if zusammengelegt else []),
+        *([f"kleidungsarten: {', '.join(veraltet)} werden nicht mehr gebraucht (bleiben unverändert)"] if veraltet else []),
     ]
 
 

@@ -90,7 +90,7 @@ def client(monkeypatch, tmp_path, als_test_nutzer):
 
 
 def hochladen(client, bild=PNG, dateiname="shirt.png", **felder):
-    daten = {"kleidungsart": "tops", **felder}
+    daten = {"kleidungsart": "shirts", **felder}
     return client.post("/api/kleidung", data=daten, files={"bild": (dateiname, bild)})
 
 
@@ -98,7 +98,7 @@ def test_nur_bild_und_kleidungsart_genuegen(client, tmp_path):
     antwort = hochladen(client)
     assert antwort.status_code == 201
     k = antwort.json()
-    assert k["kleidungsart"] == "tops"
+    assert k["kleidungsart"] == "shirts"
     assert k["name"] is None
     assert k["favorit"] is False
     assert k["privat"] is False
@@ -214,7 +214,7 @@ def test_ungueltige_masse_werden_abgelehnt(client):
 
 
 def test_masse_nur_an_messpunkten_der_kleidungsart(client):
-    """Bei Tops wird keine Fußlänge gemessen (wl.MESSPUNKTE_JE_KLEIDUNGSART)."""
+    """Bei Shirts wird keine Fußlänge gemessen (wl.MESSPUNKTE_JE_KLEIDUNGSART)."""
     assert hochladen(client, masse=json.dumps([{"messpunkt": "fusslaenge", "wert_cm": 25}])).status_code == 422
     assert hochladen(client, kleidungsart="schuhe",
                      masse=json.dumps([{"messpunkt": "fusslaenge", "wert_cm": 25}])).status_code == 201
@@ -234,7 +234,7 @@ def test_groesse_je_schreibweise(client):
     assert k("pullover", groesse(abteilung="damen", system="zahl", wert=40))["wert"] == 40
     assert k("hosen", groesse(abteilung="herren", system="wl", wert={"w": 32, "l": 32}))["wert"] == {"w": 32, "l": 32}
     assert k("hosen", groesse(abteilung="herren", system="wl", wert={"w": 32}))["wert"] == {"w": 32}
-    assert k("tops", groesse(abteilung="herren", system="kragenweite", wert=40))["wert"] == 40
+    assert k("shirts", groesse(abteilung="herren", system="kragenweite", wert=40))["wert"] == 40
     bh = k("unterwaesche", groesse(system="bh", wert={"band": 75, "cup": "B"}), eigenschaften='{"unterart": "bh"}')
     assert bh == {"abteilung": None, "system": "bh", "wert": {"band": 75, "cup": "B"}}
     assert k("socken", groesse(system="socken", wert={"von": 39, "bis": 42}))["wert"] == {"von": 39, "bis": 42}
@@ -253,7 +253,7 @@ def test_ungueltige_groesse_wird_abgelehnt(client):
     assert status("hosen", groesse(abteilung="damen", system="wl", wert={"w": 50})) == 422
     assert status("hosen", groesse(abteilung="damen", system="wl", wert={"w": 30, "l": 25})) == 422
     assert status("hosen", groesse(abteilung="damen", system="wl", wert={"w": 30.5})) == 422
-    assert status("tops", groesse(abteilung="damen", system="kragenweite", wert=38)) == 422
+    assert status("shirts", groesse(abteilung="damen", system="kragenweite", wert=38)) == 422
     assert status("unterwaesche", groesse(system="bh", wert={"band": 77, "cup": "B"}),
                   eigenschaften='{"unterart": "bh"}') == 422
     assert status("unterwaesche", groesse(system="bh", wert={"band": 75, "cup": "B"})) == 422  # Vorauswahl: Slip
@@ -287,7 +287,7 @@ def test_altes_teil_ohne_neue_felder_bleibt_lesbar():
 
     from app.module.kleidung.schemas import KleidungsstueckAntwort
 
-    k = KleidungsstueckAntwort(id="1", kleidungsart="tops", status="im_schrank", bild_url="/x",
+    k = KleidungsstueckAntwort(id="1", kleidungsart="shirts", status="im_schrank", bild_url="/x",
                                erstellt_am=datetime.now(timezone.utc),
                                masse=[{"messpunkt": "napetowaist-dist", "wert_cm": 40}])
     assert k.masse[0].herkunft.value == "gemessen" and k.groesse is None
@@ -354,7 +354,7 @@ def test_bild_und_liste_abrufen(client):
     assert bild.status_code == 200
     assert bild.content == JPEG
     assert [e["id"] for e in client.get("/api/kleidung").json()] == [k["id"]]
-    assert client.get(f"/api/kleidung/{k['id']}").json()["kleidungsart"] == "tops"
+    assert client.get(f"/api/kleidung/{k['id']}").json()["kleidungsart"] == "shirts"
 
 
 def test_kein_bild_wird_abgelehnt(client, tmp_path):
@@ -389,7 +389,7 @@ def test_unbekanntes_kleidungsstueck(client):
 
 
 def aendern(client, kleidungsstueck_id, bild=None, **felder):
-    daten = {"kleidungsart": "tops", **felder}
+    daten = {"kleidungsart": "shirts", **felder}
     dateien = {"bild": ("neu.jpg", bild)} if bild is not None else None
     return client.put(f"/api/kleidung/{kleidungsstueck_id}", data=daten, files=dateien)
 
@@ -521,12 +521,13 @@ def test_reihenfolge_prueft_ids(client):
     assert client.put("/api/kleidung/reihenfolge", json={"ids": [str(ObjectId())]}).status_code == 204
 
 
-def test_t_shirts_und_socken_anlegen(client):
-    """Neue Kleidungsarten (15.12.2026): T-Shirt mit Tops-Eingabe, Socken mit Sockengröße."""
+def test_shirts_und_socken_anlegen(client):
+    """Shirts (seit 27.12.2026 statt Tops und T-Shirts) und Socken mit Sockengröße."""
     e = client.get("/api/kleidung/eingabe").json()["kleidungsarten"]
-    assert e["t_shirts"]["name"] == "T-Shirts" and e["socken"]["name"] == "Socken"
+    assert "tops" not in e and "t_shirts" not in e
+    assert e["shirts"]["name"] == "Shirts" and e["socken"]["name"] == "Socken"
     assert [m["messpunkt"] for m in e["socken"]["massfelder"]] == ["fusslaenge"]
-    t = hochladen(client, kleidungsart="t_shirts", groesse=json.dumps({"abteilung": "damen", "system": "buchstabe", "wert": "M"}))
+    t = hochladen(client, kleidungsart="shirts", groesse=json.dumps({"abteilung": "damen", "system": "buchstabe", "wert": "M"}))
     assert t.status_code == 201, t.text
     assert t.json()["eigenschaften"]["aermel"] == "kurz"
     s = hochladen(client, kleidungsart="socken", groesse=json.dumps({"system": "socken", "wert": {"von": 39, "bis": 42}}))
@@ -537,7 +538,7 @@ def test_t_shirts_und_socken_anlegen(client):
 
 
 def test_blusen_hemden_und_shorts_anlegen(client):
-    """Neue Kleidungsarten (27.12.2026): Fragen wie Tops bzw. Hosen, passend vorausgewählt."""
+    """Neue Kleidungsarten (27.12.2026): Fragen wie Shirts bzw. Hosen, passend vorausgewählt."""
     e = client.get("/api/kleidung/eingabe").json()["kleidungsarten"]
     assert [e[a]["name"] for a in ("blusen", "hemden", "shorts")] == ["Blusen", "Hemden", "Shorts"]
     assert e["shorts"]["massfelder"] == e["hosen"]["massfelder"]

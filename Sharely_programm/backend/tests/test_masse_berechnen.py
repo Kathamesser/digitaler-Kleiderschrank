@@ -52,7 +52,7 @@ def test_aermel_kragen_und_cropped():
 
 
 def test_hemd_mit_kragenweite():
-    m = als_dict(berechnen("tops", {"abteilung": "herren", "system": "kragenweite", "wert": 40},
+    m = als_dict(berechnen("shirts", {"abteilung": "herren", "system": "kragenweite", "wert": 40},
                            {"schnitt": "tailliert", "aermel": "lang", "kragen": "hemdkragen"}, []))
     assert m["neck-circ"] == (40.0, "groesse")
     assert m["bust-circ"] == (97.5, "groesse")  # 39/40 = M
@@ -143,21 +143,17 @@ def test_standardfiguren_wie_in_der_glb():
 
 
 def test_blusen_hemden_und_shorts_nach_fremden_regeln():
-    """Blusen und Hemden werden wie Tops berechnet, Shorts wie Hosen (Entscheidung Christian, 27.12.2026)."""
+    """Blusen und Hemden werden wie Shirts berechnet, Shorts wie Hosen (Entscheidung Christian, 27.12.2026)."""
     groesse = {"abteilung": "herren", "system": "kragenweite", "wert": 40}
     e = {"schnitt": "tailliert", "aermel": "lang", "kragen": "hemdkragen"}
-    assert berechnen("blusen", groesse, e, []) == berechnen("hemden", groesse, e, []) == berechnen("tops", groesse, e, [])
+    assert berechnen("blusen", groesse, e, []) == berechnen("hemden", groesse, e, []) == berechnen("shirts", groesse, e, [])
     groesse = {"abteilung": "damen", "system": "wl", "wert": {"w": 30}}
     e = {"schnitt": "slim", "beinlaenge": "shorts"}
     assert berechnen("shorts", groesse, e, []) == berechnen("hosen", groesse, e, [])
 
 
-def test_t_shirts_und_socken_nach_fremden_regeln():
-    """T-Shirts werden wie Tops berechnet, Socken wie Schuhe (Entscheidung Christian, 15.12.2026)."""
-    groesse = {"abteilung": "herren", "system": "kragenweite", "wert": 40}
-    e = {"schnitt": "gerade", "kragen": "hemdkragen"}
-    assert berechnen("t_shirts", groesse, e, []) == berechnen("tops", groesse, e, [])
-    assert wl.MESSPUNKTE_JE_KLEIDUNGSART["t_shirts"] == wl.MESSPUNKTE_JE_KLEIDUNGSART["tops"]
+def test_socken_nach_fremden_regeln():
+    """Socken werden wie Schuhe berechnet (Entscheidung Christian, 15.12.2026)."""
     socke = als_dict(berechnen("socken", {"system": "socken", "wert": {"von": 39, "bis": 42}}, {}, []))
     assert set(socke) == {"fusslaenge"} and socke["fusslaenge"][0] == round(40.5 / 1.5, 1)
     assert als_dict(berechnen("socken", {"system": "eu", "wert": 39}, {}, [])) == \

@@ -214,7 +214,7 @@ Das ERM hat Manuel erstellt (`docs/datenmodell/ERM-SHARELY.md`, Diagramme in `ER
 
 Wichtige Designentscheidungen (Begründungen in `ERM-SHARELY.md` Abschnitt 5):
 
-- **Kleidungsart als Pflicht-Einordnung** (feste Liste: Tops, Pullover, Hosen, Röcke, Kleider, Jacken, Schuhe, Unterwäsche, Einteiler, Accessoires). Sie bestimmt die 3D-Vorlage, mehrere Arten können sich eine Vorlage teilen.
+- **Kleidungsart als Pflicht-Einordnung** (feste Liste: Shirts, Blusen, Hemden, Pullover, Hosen, Shorts, Röcke, Kleider, Jacken, Schuhe, Socken, Unterwäsche, Einteiler, Accessoires). Sie bestimmt die 3D-Vorlage, mehrere Arten können sich eine Vorlage teilen.
 - **Kategorien als freie Etiketten:** vorgegebene (Business, Freizeit, Winterkleidung …) und eigene je Nutzer, mehrere je Kleidungsstück oder Outfit. Der Anlass geht darin auf. Jeder Nutzer kann Kategorien für sich ausblenden.
 - **Feste Wertelisten** für Farbe, Material und Saison: im ERM als Wertetabellen (1. Normalform), in MongoDB als Enum im Code.
 - **Maße an den Messbändern des Avatars:** Ein Kleidungsstück speichert seine Maße in cm an denselben 24 Messpunkten wie die Avatar-GLB (22 bis zum 20.10.2026, dann ergänzt um Schulterbreite über den Rücken und Armlänge). Die Passform („passt / eng / weit“) vergleicht Messpunkt für Messpunkt ohne Umrechnung; Größentabellen entfallen.
@@ -306,7 +306,7 @@ Ergebnis: `Sharely_programm/assets/avatar/Avatar_Editorgeruest.glb` mit 114 Morp
 | `GET /api/kleidung/{id}` | ein Teil |
 | `GET /api/kleidung/{id}/bild` | Bild, nur für den Besitzer |
 
-- **Eigenschaften** nach Manuels ERM vom 20.10.2026 (`ERM-SHARELY.md` Abschnitt 3 und 10): Pflicht nur Foto und Kleidungsart (feste Liste: Tops, Pullover, Hosen, Röcke, Kleider, Jacken, Schuhe, Unterwäsche, Einteiler, Accessoires). Optional ein Name (z. B. „Wintermantel“; ohne Namen zeigt die App die Kleidungsart), Favorit, Privat, Farbe (14 Werte) und Material (ein Wert aus 24 + Sonstiges, seit 21.12.2026; vorher 8 + Sonstiges) als feste Listen, Saison als Mehrfachauswahl mit „Ganzjährig“ (nur allein), Preis, Kaufdatum.
+- **Eigenschaften** nach Manuels ERM vom 20.10.2026 (`ERM-SHARELY.md` Abschnitt 3 und 10): Pflicht nur Foto und Kleidungsart (feste Liste: Shirts, Blusen, Hemden, Pullover, Hosen, Shorts, Röcke, Kleider, Jacken, Schuhe, Socken, Unterwäsche, Einteiler, Accessoires). Optional ein Name (z. B. „Wintermantel“; ohne Namen zeigt die App die Kleidungsart), Favorit, Privat, Farbe (14 Werte) und Material (ein Wert aus 24 + Sonstiges, seit 21.12.2026; vorher 8 + Sonstiges) als feste Listen, Saison als Mehrfachauswahl mit „Ganzjährig“ (nur allein), Preis, Kaufdatum.
 - **Vorbereitet, noch ohne eigene Logik:** `kategorie_ids` (Kategorien als freie Etiketten, eigenes Modul folgt; geprüft wird nur das ID-Format), `masse` (je Messpunkt aus `docs/avatar/messpunkte.json` ein Wert in cm; ein Test prüft, dass die Liste im Code zur GLB passt) und `leihvorgang_id` (setzt nur das System).
 - **Statuswerte** nach dem ERM: `im_schrank` („Eigenes“, Standard), `geliehen`, `verliehen`, `wunsch`. Beim Anlegen wählbar sind Eigenes, Geliehen und Wunschartikel; `verliehen` setzt nur das Modul `verleihen`. `verschenkt` entfällt, Verschenken ist ein Besitzwechsel.
 - **Entfallen** gegenüber dem Stand vom 13.10.2026: Kategorie (jetzt Kleidungsart), Anlass (geht in den Kategorien auf), Größe, Marke, Herkunft, Notiz.
@@ -521,6 +521,7 @@ Chronologisch, mit Begründung. Quelle ist jeweils das genannte Dokument bzw. da
 | 22.12.2026 | Kleiderschrank eines Freundes: nur für angenommene Freunde, nur Teile mit `privat = false` und Status „im Schrank“ oder „verliehen“; Freunde sehen weder Preis, Kaufdatum, Favorit noch Kategorien; Fotos werden bei jedem Abruf neu geprüft | Datenschutz (Wunsch Katha: private Teile dürfen nie erscheinen); Wunschartikel und geliehene Teile gehören nicht zum eigenen Schrank | Katha | `docs/api/README.md`, `BRAIN.md` |
 | 22.12.2026 | Fotos (Kleidung, Profilbild) werden ohne Metadaten wie den GPS-Ort gespeichert; Fotos ohne solche Angaben bleiben Byte für Byte unverändert | Datenschutz: der Aufnahmeort kann die Wohnadresse verraten; kein Qualitätsverlust, wo nichts zu entfernen ist | Manuel | `Sharely_programm/backend/README.md`, `BRAIN.md` |
 | 27.12.2026 | Kleidungsarten Blusen, Hemden (Regeln wie Tops) und Shorts (Regeln wie Hosen) ergänzt | Nutzer suchen ein Hemd nicht unter „Tops“; die geplante Bilderkennung (Issue #108) kann genauer einordnen; Größen- und Passformlogik bleibt unverändert | Christian | `docs/datenmodell/MASSEINGABE.md`, `wertelisten.REGELN_WIE` |
+| 27.12.2026 | Kleidungsarten Tops und T-Shirts zu Shirts zusammengelegt | Die beiden sind sich zu ähnlich, Nutzer und Bilderkennung (Issue #108) können sie kaum trennen; Eingabe und Prüfpunkte waren ohnehin gleich | Christian | `docs/datenmodell/MASSEINGABE.md`, `wertelisten.FRUEHERE_KLEIDUNGSARTEN` |
 
 ---
 

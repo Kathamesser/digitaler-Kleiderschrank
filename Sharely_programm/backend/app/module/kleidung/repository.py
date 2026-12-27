@@ -11,6 +11,7 @@ from bson import ObjectId
 from bson.errors import InvalidId
 from pymongo import ReturnDocument, UpdateOne
 
+from app.core import wertelisten as wl
 from app.core.datenbank import get_db
 
 COLLECTION = "kleidungsstuecke"
@@ -30,6 +31,9 @@ def _als_dict(dokument: dict) -> dict:
     dokument["id"] = str(dokument.pop("_id"))
     dokument["nutzer_id"] = str(dokument["nutzer_id"])
     dokument["kategorie_ids"] = [str(k) for k in dokument.get("kategorie_ids", [])]
+    # Teile, die noch unter einer früheren Kleidungsart gespeichert sind (z. B. "tops" → "shirts")
+    art = dokument.get("kleidungsart")
+    dokument["kleidungsart"] = wl.FRUEHERE_KLEIDUNGSARTEN.get(art, art)
     if dokument.get("leihvorgang_id") is not None:
         dokument["leihvorgang_id"] = str(dokument["leihvorgang_id"])
     return dokument
