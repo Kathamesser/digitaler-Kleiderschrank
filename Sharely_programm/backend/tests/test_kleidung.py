@@ -536,6 +536,24 @@ def test_t_shirts_und_socken_anlegen(client):
     assert hochladen(client, kleidungsart="unterwaesche", eigenschaften=json.dumps({"unterart": "socken"})).status_code == 422
 
 
+def test_blusen_hemden_und_shorts_anlegen(client):
+    """Neue Kleidungsarten (27.12.2026): Fragen wie Tops bzw. Hosen, passend vorausgewählt."""
+    e = client.get("/api/kleidung/eingabe").json()["kleidungsarten"]
+    assert [e[a]["name"] for a in ("blusen", "hemden", "shorts")] == ["Blusen", "Hemden", "Shorts"]
+    assert e["shorts"]["massfelder"] == e["hosen"]["massfelder"]
+    m = json.dumps({"abteilung": "damen", "system": "buchstabe", "wert": "M"})
+    bluse = hochladen(client, kleidungsart="blusen", groesse=m).json()["eigenschaften"]
+    assert (bluse["aermel"], bluse["kragen"], bluse["dehnbar"]) == ("lang", "ohne", False)
+    hemd = hochladen(client, kleidungsart="hemden",
+                     groesse=json.dumps({"abteilung": "herren", "system": "kragenweite", "wert": 40})).json()
+    assert (hemd["eigenschaften"]["kragen"], hemd["eigenschaften"]["dehnbar"]) == ("hemdkragen", False)
+    assert "neck-circ" in [x["messpunkt"] for x in hemd["masse"]]
+    kurz = hochladen(client, kleidungsart="shorts", groesse=m).json()
+    assert kurz["eigenschaften"]["beinlaenge"] == "shorts"
+    assert "schrittlaenge" not in [x["messpunkt"] for x in kurz["masse"]]
+    assert hochladen(client, kleidungsart="shorts", eigenschaften='{"beinlaenge": "lang"}').status_code == 422
+
+
 def test_material_als_liste_bleibt_lesbar(client):
     """Vom 21. bis 22.12.2026 wurde Material als Liste gespeichert (höchstens ein Eintrag)."""
     for alt, neu in [(["leder"], "leder"), ([], None), ("leder", "leder"), (None, None)]:
