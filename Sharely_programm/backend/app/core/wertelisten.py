@@ -16,8 +16,7 @@ So bleibt die Datenbank stabil, auch wenn sich mal ein Anzeigename ändert.
 # dieser Reihenfolge in Auswahl und Filter. Liegt zusätzlich als Collection
 # `kleidungsarten` vor, weil daran die 3D-Vorlage hängt.
 KLEIDUNGSARTEN = {
-    "tops": "Tops",
-    "t_shirts": "T-Shirts",
+    "shirts": "Shirts",
     "blusen": "Blusen",
     "hemden": "Hemden",
     "pullover": "Pullover",
@@ -33,15 +32,20 @@ KLEIDUNGSARTEN = {
     "accessoires": "Accessoires",
 }
 
+# Frühere Kleidungsarten und wie sie jetzt heißen. Tops und T-Shirts sind seit 27.12.2026 eine Art,
+# weil sie sich zu ähnlich sind (Entscheidung Christian). Alte Teile zieht
+# `datenbank_einrichten --stammdaten` um; bis dahin übersetzt sie kleidung/repository.py beim Lesen.
+FRUEHERE_KLEIDUNGSARTEN = {"tops": "shirts", "t_shirts": "shirts"}
+
 # Kleidungsarten, die der Nutzer zum Suchen und Zuordnen eigens auswählen kann, die das Backend
 # aber wie eine andere Art behandelt (Messpunkte, Zugaben, Maße berechnen, Passform).
-# Entschieden von Christian (15.12.2026): T-Shirts wie Tops, Socken wie Schuhe (Fußlänge);
-# (27.12.2026): Blusen und Hemden wie Tops, Shorts wie Hosen.
-REGELN_WIE = {"t_shirts": "tops", "blusen": "tops", "hemden": "tops", "shorts": "hosen", "socken": "schuhe"}
+# Entschieden von Christian (15.12.2026): Socken wie Schuhe (Fußlänge);
+# (27.12.2026): Blusen und Hemden wie Shirts, Shorts wie Hosen.
+REGELN_WIE = {"blusen": "shirts", "hemden": "shirts", "shorts": "hosen", "socken": "schuhe"}
 
 
 def regel_art(kleidungsart: str) -> str:
-    """Die Kleidungsart, deren Regeln gelten (z. B. "t_shirts" → "tops"; sonst die Art selbst)."""
+    """Die Kleidungsart, deren Regeln gelten (z. B. "hemden" → "shirts"; sonst die Art selbst)."""
     return REGELN_WIE.get(kleidungsart, kleidungsart)
 
 
@@ -162,7 +166,7 @@ MESSPUNKTE = {
 _OBERTEIL_ARME = {"schulterbreite_ruecken": ("beidseitig", -1, 3), "upperarm-circ": ("nur_eng", 8, None),
                   "armlaenge": ("laenge", -3, 3)}
 MESSPUNKTE_JE_KLEIDUNGSART = {
-    "tops": {
+    "shirts": {
         "bust-circ": ("beidseitig", 4, 15), "waist-circ": ("beidseitig", 3, 25), "hips-circ": ("nur_eng", 0, None),
         **_OBERTEIL_ARME, "neck-circ": ("nur_eng", 2, None),  # Hals nur bei Hemdkragen
     },
@@ -202,7 +206,7 @@ MESSPUNKTE_JE_KLEIDUNGSART = {
 }
 # Gleiche Prüfpunkte wie die Art, deren Regeln gelten (REGELN_WIE); Socken nur die Fußlänge,
 # der Schaft gilt bei Schuhen nur für Stiefel.
-for _art in ("t_shirts", "blusen", "hemden", "shorts"):
+for _art in ("blusen", "hemden", "shorts"):
     MESSPUNKTE_JE_KLEIDUNGSART[_art] = MESSPUNKTE_JE_KLEIDUNGSART[REGELN_WIE[_art]]
 MESSPUNKTE_JE_KLEIDUNGSART["socken"] = {"fusslaenge": MESSPUNKTE_JE_KLEIDUNGSART["schuhe"]["fusslaenge"]}
 PRUEF_RICHTUNGEN = ["beidseitig", "nur_eng", "laenge"]
@@ -329,7 +333,7 @@ EINGABE_JE_KLEIDUNGSART = {
         },
         "dehnbar": True, "zahlen": {"laenge_cm": BEREICHE["laenge_cm_oberteil"]},
     },
-    "tops": {
+    "shirts": {
         "groessen_systeme": ["buchstabe", "zahl", "kragenweite"], "abteilung": "avatar",
         "eigenschaften": {
             "schnitt": _e("tailliert gerade oversize", "gerade", True),
@@ -412,17 +416,15 @@ EINGABE_JE_KLEIDUNGSART = {
     },
     "accessoires": {"groessen_systeme": [], "abteilung": None, "eigenschaften": {}, "dehnbar": None, "zahlen": {}},
 }
-# T-Shirts fragen genau dasselbe wie Tops.
-EINGABE_JE_KLEIDUNGSART["t_shirts"] = EINGABE_JE_KLEIDUNGSART["tops"]
-# Blusen und Hemden fragen dasselbe wie Tops, nur anders vorausgewählt: lange Ärmel, nicht dehnbar,
+# Blusen und Hemden fragen dasselbe wie Shirts, nur anders vorausgewählt: lange Ärmel, nicht dehnbar,
 # Hemden mit Hemdkragen, Blusen in der Abteilung Damen.
 EINGABE_JE_KLEIDUNGSART["blusen"] = {
-    **EINGABE_JE_KLEIDUNGSART["tops"], "abteilung": "damen", "dehnbar": False,
-    "eigenschaften": {**EINGABE_JE_KLEIDUNGSART["tops"]["eigenschaften"], "aermel": _e("lang kurz ohne", "lang")},
+    **EINGABE_JE_KLEIDUNGSART["shirts"], "abteilung": "damen", "dehnbar": False,
+    "eigenschaften": {**EINGABE_JE_KLEIDUNGSART["shirts"]["eigenschaften"], "aermel": _e("lang kurz ohne", "lang")},
 }
 EINGABE_JE_KLEIDUNGSART["hemden"] = {
-    **EINGABE_JE_KLEIDUNGSART["tops"], "dehnbar": False,
-    "eigenschaften": {**EINGABE_JE_KLEIDUNGSART["tops"]["eigenschaften"],
+    **EINGABE_JE_KLEIDUNGSART["shirts"], "dehnbar": False,
+    "eigenschaften": {**EINGABE_JE_KLEIDUNGSART["shirts"]["eigenschaften"],
                       "aermel": _e("lang kurz ohne", "lang"), "kragen": _e("ohne hemdkragen", "hemdkragen")},
 }
 # Shorts fragen dasselbe wie Hosen, als Beinlänge aber nur knielang oder Shorts.

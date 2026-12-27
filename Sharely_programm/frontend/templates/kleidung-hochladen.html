@@ -10,7 +10,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sharely – Kleidungsstück hinzufügen</title>
   <link rel="stylesheet" href="../static/css/stil.css?v=41">
-  <script src="../static/js/gemeinsam.js?v=12"></script>
+  <script src="../static/js/gemeinsam.js?v=13"></script>
   <script src="../static/js/beispieldaten.js?v=6"></script>
 </head>
 <body>
@@ -382,7 +382,7 @@
     alt.textContent = `${unbekannt.length} ältere${unbekannt.length === 1 ? "s Maß passt" : " Maße passen"} nicht zur Kleidungsart und ${unbekannt.length === 1 ? "wird" : "werden"} beim Speichern entfernt.`;
     if (Object.keys(gemessen).length) document.getElementById("genaue-masse").open = true;
 
-    if (["tops", "t_shirts", "blusen", "hemden"].includes(art)) {
+    if (["shirts", "blusen", "hemden"].includes(art)) {
       // Hemdkragen: Hemden sind meist nicht dehnbar
       massBereich.querySelector('[data-eigenschaft="kragen"]').onchange = (ev) => {
         if (ev.target.value === "hemdkragen") massBereich.querySelector('[name="m-dehnbar"]').checked = false;

@@ -21,10 +21,9 @@ Werte in Klammern = Vorauswahl.
 | Kleidungsart | Pflicht (vorausgewählt) | Optional |
 |---|---|---|
 | **Pullover** | Abteilung · Größe (Buchstabe/Zahl) · Schnitt tailliert/(gerade)/oversize | Ärmel (lang)/3/4/ohne · Kragen (normal)/Rollkragen · Länge (normal)/cropped · dehnbar (ja) · fällt aus · genaue Maße |
-| **Tops** | Abteilung · Größe (Buchstabe/Zahl/Kragenweite bei Herren-Hemden) · Schnitt | Ärmel lang/(kurz)/ohne · Kragen (ohne)/Hemdkragen · Länge (normal)/cropped · dehnbar (ja; Hemdkragen → nein) · fällt aus · genaue Maße |
-| **T-Shirts** (seit 15.12.2026) | wie **Tops** (gleiche Eingabe, gleiche Prüfpunkte, gleiche Berechnung) | wie Tops |
-| **Blusen** (seit 27.12.2026) | wie **Tops**, Abteilung (Damen) | wie Tops, aber Ärmel (lang) · dehnbar (nein) |
-| **Hemden** (seit 27.12.2026) | wie **Tops** | wie Tops, aber Ärmel (lang) · Kragen (Hemdkragen) · dehnbar (nein) |
+| **Shirts** (bis 27.12.2026 Tops und T-Shirts) | Abteilung · Größe (Buchstabe/Zahl/Kragenweite bei Herren-Hemden) · Schnitt | Ärmel lang/(kurz)/ohne · Kragen (ohne)/Hemdkragen · Länge (normal)/cropped · dehnbar (ja; Hemdkragen → nein) · fällt aus · genaue Maße |
+| **Blusen** (seit 27.12.2026) | wie **Shirts**, Abteilung (Damen) | wie Shirts, aber Ärmel (lang) · dehnbar (nein) |
+| **Hemden** (seit 27.12.2026) | wie **Shirts** | wie Shirts, aber Ärmel (lang) · Kragen (Hemdkragen) · dehnbar (nein) |
 | **Jacken** (auch Mäntel, Blazer, Westen) | Abteilung · Größe · Schnitt · Länge kurz/(hüftlang)/lang-Mantel | Ärmel (lang)/ohne (Weste) · dehnbar (nein) · fällt aus · genaue Maße |
 | **Hosen** (auch Jeans, Leggings) | Abteilung · Größe (Buchstabe/Zahl/W+L) · Schnitt skinny/slim/(gerade)/weit · Beinlänge (lang)/7/8/knielang/Shorts | Bundhöhe high/(normal)/tief · Kurz-/Langgröße · dehnbar (nein) · fällt aus · genaue Maße |
 | **Shorts** (seit 27.12.2026) | wie **Hosen**, Beinlänge nur knielang/(Shorts) | wie Hosen |
@@ -36,9 +35,11 @@ Werte in Klammern = Vorauswahl.
 | **Socken** (seit 15.12.2026) | Größe als Sockengröße von–bis (39–42) oder einzelne EU-Größe | fällt aus · genaue Maße (nur Fußlänge); geprüft wie **Schuhe** |
 | **Accessoires** | – | – (Bereich „Maße“ ausgeblendet) |
 
-**T-Shirts und Socken (Entscheidung Christian, 15.12.2026):** Für Suche, Filter und Zuordnung eigene Kleidungsarten, im Backend aber nach den Regeln einer anderen Art: T-Shirts wie Tops, Socken wie Schuhe (Prüfpunkt Fußlänge, Umrechnung EU ÷ 1,5; ohne Schuhart und Schaft). Die Zuordnung steht einmal in `wertelisten.REGELN_WIE`; Prüfpunkte und Eingabe werden daraus übernommen, nicht doppelt gepflegt. Ein Pyjama als eigene Art wurde verworfen. Die frühere Unterart „Socken“ der Unterwäsche entfällt; vorhandene Teile zieht `datenbank_einrichten.py --stammdaten` zur Kleidungsart Socken um.
+**Socken (Entscheidung Christian, 15.12.2026):** Für Suche, Filter und Zuordnung eine eigene Kleidungsart, im Backend aber nach den Regeln einer anderen Art: Socken wie Schuhe (Prüfpunkt Fußlänge, Umrechnung EU ÷ 1,5; ohne Schuhart und Schaft). Die Zuordnung steht einmal in `wertelisten.REGELN_WIE`; Prüfpunkte und Eingabe werden daraus übernommen, nicht doppelt gepflegt. Ein Pyjama als eigene Art wurde verworfen. Die frühere Unterart „Socken“ der Unterwäsche entfällt; vorhandene Teile zieht `datenbank_einrichten.py --stammdaten` zur Kleidungsart Socken um.
 
-**Blusen, Hemden und Shorts (Entscheidung Christian, 27.12.2026):** Eigene Kleidungsarten nach demselben Prinzip: Blusen und Hemden nach den Regeln von Tops, Shorts nach denen von Hosen (gleiche Prüfpunkte, gleiche Berechnung). Nur die Vorauswahl passt sich an, siehe Tabelle. Grund: Nutzer suchen ein Hemd nicht unter „Tops“, und die geplante Bilderkennung (Issue #108) kann so genauer vorschlagen. Vorhandene Teile bleiben in ihrer Kleidungsart.
+**Shirts (Entscheidung Christian, 27.12.2026):** Tops und T-Shirts (seit 15.12.2026 getrennt) sind wieder eine Kleidungsart, `shirts`. Grund: Beide sind sich zu ähnlich, Nutzer und Bilderkennung können sie kaum trennen; Eingabe und Prüfpunkte waren ohnehin gleich. Ob ein Teil ärmellos ist, steht weiter bei „Ärmel“. `datenbank_einrichten.py --stammdaten` zieht vorhandene Teile um, bis dahin liest das Backend sie als Shirts.
+
+**Blusen, Hemden und Shorts (Entscheidung Christian, 27.12.2026):** Eigene Kleidungsarten nach demselben Prinzip: Blusen und Hemden nach den Regeln von Shirts, Shorts nach denen von Hosen (gleiche Prüfpunkte, gleiche Berechnung). Nur die Vorauswahl passt sich an, siehe Tabelle. Grund: Nutzer suchen ein Hemd nicht unter „Shirts“, und die geplante Bilderkennung (Issue #108) kann so genauer vorschlagen. Vorhandene Teile bleiben in ihrer Kleidungsart.
 
 ## 3. Welche Körpermaße der Avatar liefert
 
@@ -77,7 +78,7 @@ Jeder Prüfpunkt hat eine **Richtung** und ein **Gewicht**.
 
 Spalte „Wert“: T = Größentabelle/Eingabe (verlässlich), H = hochgerechnet, E = aus der Eingabe abgeleitet.
 
-### Pullover und Tops
+### Pullover und Shirts
 
 | Wo kann es nicht passen? | Körpermaß | Richtung | Wert | Gewicht |
 |---|---|---|---|---|
@@ -169,9 +170,9 @@ Wie Pullover, mit diesen Unterschieden:
 | Schaft geht nicht zu | Wade | nur zu eng, nur Stiefel | T bei cm, sonst Standard | ★ bei cm · ○ bei normal/weit/XL |
 | Zu schmal / zu breit | – | nicht prüfbar (keine Fußbreite am Avatar) | – | – |
 
-### T-Shirts, Blusen, Hemden, Shorts und Socken
+### Blusen, Hemden, Shorts und Socken
 
-T-Shirts, Blusen, Hemden: genau wie Tops. Shorts: genau wie Hosen (ohne Innenbeinlänge, weil nie lang). Socken: wie Schuhe, nur Fußlänge (beidseitig, T aus Sockengröße bzw. EU-Größe; Gewicht ○, Größenbereich ist grob).
+Blusen, Hemden: genau wie Shirts. Shorts: genau wie Hosen (ohne Innenbeinlänge, weil nie lang). Socken: wie Schuhe, nur Fußlänge (beidseitig, T aus Sockengröße bzw. EU-Größe; Gewicht ○, Größenbereich ist grob).
 
 ### Accessoires
 

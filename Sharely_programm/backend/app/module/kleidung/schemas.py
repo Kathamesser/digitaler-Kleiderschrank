@@ -26,8 +26,7 @@ class Kleidungsart(str, Enum):
     """Pflicht-Einordnung, feste Liste (ERM 20.10.2026). Die Anzeigenamen und
     die 3D-Vorlage kommen später aus der Collection `kleidungsarten`."""
 
-    tops = "tops"
-    t_shirts = "t_shirts"
+    shirts = "shirts"
     blusen = "blusen"
     hemden = "hemden"
     pullover = "pullover"

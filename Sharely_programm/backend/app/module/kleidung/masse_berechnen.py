@@ -17,7 +17,7 @@ from app.core import wertelisten as wl
 
 # Welche Größe zum Hochrechnen dient: Oberkörper über die Brust, Unterkörper über die Taille (Bund)
 UNTERKOERPER = {"hosen", "roecke"}
-OBERTEILE = {"tops", "pullover", "jacken"}
+OBERTEILE = {"shirts", "pullover", "jacken"}
 
 
 def _mitte(spanne: tuple[float, float]) -> float:
@@ -75,7 +75,7 @@ def _hochrechnen(messpunkt: str, standard: dict, verhaeltnis: float) -> float:
 def _welche_messpunkte(art: str, e: dict, system: str | None) -> list[str]:
     """Messpunkte der Kleidungsart, die bei diesen Eigenschaften gebraucht werden (Abschnitt 5)."""
     punkte = list(wl.MESSPUNKTE_JE_KLEIDUNGSART[art])
-    art = wl.regel_art(art)  # z. B. Hemden wie Tops, Shorts wie Hosen (wl.REGELN_WIE)
+    art = wl.regel_art(art)  # z. B. Hemden wie Shirts, Shorts wie Hosen (wl.REGELN_WIE)
     weg = set()
     aermel = e.get("aermel")
     if aermel in ("kurz", "dreiviertel", "ohne"):
@@ -84,9 +84,9 @@ def _welche_messpunkte(art: str, e: dict, system: str | None) -> list[str]:
         weg.add("upperarm-circ")
     if art == "pullover" and e.get("kragen") != "rollkragen":
         weg.add("neck-circ")
-    if art == "tops" and e.get("kragen") != "hemdkragen" and system != "kragenweite":
+    if art == "shirts" and e.get("kragen") != "hemdkragen" and system != "kragenweite":
         weg.add("neck-circ")
-    if art in ("tops", "pullover") and e.get("laenge") == "cropped":
+    if art in ("shirts", "pullover") and e.get("laenge") == "cropped":
         weg.add("hips-circ")
     if art == "jacken" and e.get("laenge") == "kurz":
         weg.add("hips-circ")
@@ -120,7 +120,7 @@ def _welche_messpunkte(art: str, e: dict, system: str | None) -> list[str]:
 
 def _aus_groesse(art: str, groesse: dict | None, e: dict, punkte: list[str]) -> dict[str, tuple[float, str]]:
     """Maße an `punkte`, die aus der Größe folgen: messpunkt → (cm, herkunft)."""
-    art = wl.regel_art(art)  # z. B. Hemden wie Tops, Shorts wie Hosen (wl.REGELN_WIE)
+    art = wl.regel_art(art)  # z. B. Hemden wie Shirts, Shorts wie Hosen (wl.REGELN_WIE)
     system = groesse["system"] if groesse else None
     werte: dict[str, tuple[float, str]] = {}
     if groesse and system in ("buchstabe", "zahl", "wl", "kragenweite"):
@@ -140,7 +140,7 @@ def _aus_groesse(art: str, groesse: dict | None, e: dict, punkte: list[str]) -> 
         for mp in punkte:
             if gerade and mp in wie_brust and "bust-circ" in koerper:
                 werte[mp] = (koerper["bust-circ"], "groesse")
-            elif art in ("tops", "pullover") and mp == "hips-circ" and "bust-circ" in koerper:
+            elif art in ("shirts", "pullover") and mp == "hips-circ" and "bust-circ" in koerper:
                 werte[mp] = (koerper["bust-circ"], "groesse")  # Saum eines taillierten Oberteils
             elif mp in koerper:
                 werte[mp] = (koerper[mp], "groesse")
