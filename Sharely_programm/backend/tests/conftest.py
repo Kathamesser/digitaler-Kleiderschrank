@@ -40,6 +40,14 @@ def bilder_im_ordner(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def ohne_bilderkennung(monkeypatch):
+    """Tests laden das Modell der Bilderkennung nicht herunter; test_erkennung.py nutzt eine Attrappe."""
+    from app.core.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "bilderkennung", False)
+
+
+@pytest.fixture(autouse=True)
 def ohne_dns_abfrage(monkeypatch):
     """Tests fragen beim Registrieren nicht im Internet nach, ob es die E-Mail-Domain gibt
     (Issue #17); das prüft test_anmeldung.py mit einer Attrappe."""

@@ -16,12 +16,14 @@ Adressen in dieser Datei (alle mit /api/kleidung davor):
 - GET    ""                 alle eigenen Kleidungsstücke
 - GET    "/eingabe"         was beim Anlegen je Kleidungsart gefragt wird
 - POST   "/eingabe/grenzen" erlaubte Spanne der genauen Maße zur gewählten Größe
+- POST   "/erkennen"       Kleidungsart aus einem Foto vorschlagen (Bilderkennung)
 - GET    "/{id}"            ein Kleidungsstück
 - GET    "/{id}/bild"       das Foto dazu
 POST = anlegen, PUT = komplett ersetzen, PATCH = einen Teil ändern, GET = abrufen, DELETE = löschen.
 „{id}“ ist ein Platzhalter für die Kennung des Kleidungsstücks.
 """
 
+import asyncio
 import json
 from datetime import date
 from typing import Annotated
@@ -35,7 +37,7 @@ from pydantic import BaseModel, Field, ValidationError, field_validator
 from app.core import bildspeicher
 from app.core.config import get_settings
 from app.core.sicherheit import aktueller_nutzer
-from app.module.kleidung import service
+from app.module.kleidung import erkennung, service
 from app.module.kleidung.schemas import (
     Farbe,
     Kleidungsart,
@@ -71,6 +73,29 @@ def grenzen_der_masse(anfrage: GrenzenAnfrage) -> dict:
     """Erlaubte Spanne (ganze cm) je Messpunkt für „Genaue Maße“, passend zur gewählten Größe.
     Ohne oder mit unvollständiger Größe die Spanne aller Größen. Nur Rechnen, ohne Anmeldung."""
     return service.grenzen(anfrage.kleidungsart.value, anfrage.groesse, anfrage.eigenschaften)
+
+
+@router.post("/erkennen")
+async def kleidungsart_erkennen(
+    nutzer_id: Nutzer, bild: Annotated[UploadFile, File(description="Foto, JPEG/PNG/WebP")]
+) -> dict:
+    """Bilderkennung (Issue #108): schlägt zum Foto die Kleidungsart vor. Speichert nichts und
+    schickt das Foto nirgendwohin, das Modell läuft auf diesem Server (erkennung.py)."""
+    daten = await bild.read(get_settings().max_bild_mb * 1024 * 1024 + 1)
+    if len(daten) > get_settings().max_bild_mb * 1024 * 1024:
+        raise HTTPException(
+            status.HTTP_413_CONTENT_TOO_LARGE,
+            f"Das Bild ist zu groß. Erlaubt sind höchstens {get_settings().max_bild_mb} MB.",
+        )
+    try:
+        service.bild_format(daten)
+        # to_thread: Das Rechnen blockiert so nicht das ganze Backend
+        return await asyncio.to_thread(erkennung.vorschlagen, daten)
+    except (service.BildUngueltig, erkennung.BildUnlesbar):
+        raise HTTPException(
+            status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+            "Die Datei ist kein unterstütztes Bild. Erlaubt sind JPEG, PNG und WebP.",
+        )
 
 
 def angaben_aus_formular(

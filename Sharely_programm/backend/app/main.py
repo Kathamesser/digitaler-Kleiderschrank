@@ -27,6 +27,7 @@ from app.core import bildspeicher, datenbank, mail
 from app.core.config import get_settings
 # Jedes Modul (Nutzer, Kleidung, …) hat einen eigenen „Router“: eine Sammlung von Adressen
 # (z. B. /api/kleidung) mit den Funktionen, die dort antworten.
+from app.module.kleidung import erkennung
 from app.module.nutzer.router import router as nutzer_router
 from app.module.kleidung.router import router as kleidung_router
 from app.module.outfits.router import router as outfits_router
@@ -48,6 +49,7 @@ async def lifespan(app: FastAPI):
     # Ebenso beim Mail-Dienst: ohne ihn klappt alles außer dem Versand der Mails
     if meldung := mail.fehlende_einstellungen():
         print(f"HINWEIS: {meldung}", flush=True)
+    erkennung.starten()  # Modell für die Bilderkennung im Hintergrund laden
     yield  # ab hier läuft die App und beantwortet Anfragen
     await datenbank.trennen()  # beim Beenden die Datenbankverbindung sauber schließen
 
