@@ -37,7 +37,8 @@ class Kleidungsart(str, Enum):
     jacken = "jacken"
     schuhe = "schuhe"
     socken = "socken"
-    unterwaesche = "unterwaesche"
+    bhs = "bhs"
+    unterhosen = "unterhosen"
     einteiler = "einteiler"
     accessoires = "accessoires"
 
@@ -214,7 +215,6 @@ class Eigenschaften(BaseModel):
     bundhoehe: _Auswahl["bundhoehe"] | None = None
     groessenvariante: _Auswahl["groessenvariante"] | None = None
     faellt_aus: _Auswahl["faellt_aus"] | None = None
-    unterart: _Auswahl["unterart"] | None = None
     schuhart: _Auswahl["schuhart"] | None = None
     schaftweite: _Auswahl["schaftweite"] | None = None
     dehnbar: bool | None = None
@@ -335,7 +335,7 @@ class KleidungsstueckNeu(KleidungsstueckAngaben):
 
         # Eigenschaften: nur die der Kleidungsart, nur deren Werte; Fehlendes mit Vorauswahl füllen
         erlaubt = set(eingabe["eigenschaften"]) | set(eingabe["zahlen"])
-        if eingabe["dehnbar"] is not None and art != "unterwaesche":
+        if eingabe["dehnbar"] is not None and art not in wl.IMMER_DEHNBAR:
             erlaubt.add("dehnbar")
         for feld, wert in angegeben.items():
             if feld not in erlaubt:
@@ -354,11 +354,9 @@ class KleidungsstueckNeu(KleidungsstueckAngaben):
         if self.eigenschaften.dehnbar is None and eingabe["dehnbar"] is not None:
             self.eigenschaften.dehnbar = eingabe["dehnbar"]
 
-        # Größe: nur Schreibweisen, die die Kleidungsart (bei Unterwäsche: die Unterart) kennt
+        # Größe: nur Schreibweisen, die die Kleidungsart kennt
         if self.groesse is not None:
             systeme = eingabe["groessen_systeme"]
-            if art == "unterwaesche":
-                systeme = wl.GROESSEN_SYSTEME_JE_UNTERART[self.eigenschaften.unterart.value]
             if self.groesse.system.value not in systeme:
                 moeglich = ", ".join(wl.GROESSEN_SYSTEME[s] for s in systeme) or "keine"
                 raise ValueError(f"{wl.GROESSEN_SYSTEME[self.groesse.system.value]} passt nicht zu „{name}“ "

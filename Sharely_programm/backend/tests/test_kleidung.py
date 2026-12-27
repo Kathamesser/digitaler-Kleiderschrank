@@ -235,7 +235,7 @@ def test_groesse_je_schreibweise(client):
     assert k("hosen", groesse(abteilung="herren", system="wl", wert={"w": 32, "l": 32}))["wert"] == {"w": 32, "l": 32}
     assert k("hosen", groesse(abteilung="herren", system="wl", wert={"w": 32}))["wert"] == {"w": 32}
     assert k("shirts", groesse(abteilung="herren", system="kragenweite", wert=40))["wert"] == 40
-    bh = k("unterwaesche", groesse(system="bh", wert={"band": 75, "cup": "B"}), eigenschaften='{"unterart": "bh"}')
+    bh = k("bhs", groesse(system="bh", wert={"band": 75, "cup": "B"}))
     assert bh == {"abteilung": None, "system": "bh", "wert": {"band": 75, "cup": "B"}}
     assert k("socken", groesse(system="socken", wert={"von": 39, "bis": 42}))["wert"] == {"von": 39, "bis": 42}
     assert k("schuhe", groesse(system="eu", wert=38.5))["wert"] == 38.5
@@ -254,9 +254,8 @@ def test_ungueltige_groesse_wird_abgelehnt(client):
     assert status("hosen", groesse(abteilung="damen", system="wl", wert={"w": 30, "l": 25})) == 422
     assert status("hosen", groesse(abteilung="damen", system="wl", wert={"w": 30.5})) == 422
     assert status("shirts", groesse(abteilung="damen", system="kragenweite", wert=38)) == 422
-    assert status("unterwaesche", groesse(system="bh", wert={"band": 77, "cup": "B"}),
-                  eigenschaften='{"unterart": "bh"}') == 422
-    assert status("unterwaesche", groesse(system="bh", wert={"band": 75, "cup": "B"})) == 422  # Vorauswahl: Slip
+    assert status("bhs", groesse(system="bh", wert={"band": 77, "cup": "B"})) == 422
+    assert status("unterhosen", groesse(system="bh", wert={"band": 75, "cup": "B"})) == 422
     assert status("schuhe", groesse(system="eu", wert=38.3)) == 422
     assert status("accessoires", groesse(system="eu", wert=38)) == 422
     assert hochladen(client, groesse="M").status_code == 422  # kein JSON
@@ -277,7 +276,7 @@ def test_eigenschaften_je_kleidungsart(client):
     assert status("hosen", '{"schnitt": "oversize"}') == 422     # Wert passt nicht zu Hosen
     assert status("pullover", '{"schnitt": "quer"}') == 422      # unbekannter Wert
     assert status("roecke", '{"laenge_cm": 10}') == 422          # außerhalb 25 … 120 cm
-    assert status("unterwaesche", '{"dehnbar": false}') == 422   # wird bei Unterwäsche nicht gefragt
+    assert status("unterhosen", '{"dehnbar": false}') == 422     # wird bei Unterwäsche nicht gefragt
     assert status("pullover", "kein json") == 422
 
 
@@ -533,8 +532,7 @@ def test_shirts_und_socken_anlegen(client):
     s = hochladen(client, kleidungsart="socken", groesse=json.dumps({"system": "socken", "wert": {"von": 39, "bis": 42}}))
     assert s.status_code == 201, s.text
     assert hochladen(client, kleidungsart="socken", eigenschaften=json.dumps({"schuhart": "stiefel"})).status_code == 422
-    # Socken sind keine Unterart der Unterwäsche mehr (Entscheidung Christian, 15.12.2026)
-    assert hochladen(client, kleidungsart="unterwaesche", eigenschaften=json.dumps({"unterart": "socken"})).status_code == 422
+    assert hochladen(client, kleidungsart="unterwaesche").status_code == 422  # seit 27.12.2026 BHs und Unterhosen
 
 
 def test_blusen_hemden_und_shorts_anlegen(client):

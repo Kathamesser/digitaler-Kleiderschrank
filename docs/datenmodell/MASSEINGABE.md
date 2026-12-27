@@ -30,7 +30,8 @@ Werte in Klammern = Vorauswahl.
 | **Röcke** | Abteilung (Damen) · Größe · Schnitt eng/gerade/ausgestellt · Rocklänge Mini/(knielang)/Midi/Maxi | Länge in cm · Bundhöhe · dehnbar (nein) · fällt aus · genaue Maße |
 | **Kleider** | Abteilung (Damen) · Größe · Schnitt Etui/A-Linie/Empire/gerade · Kleiderlänge Mini/(knielang)/Midi/Maxi | Länge in cm · Ärmel lang/kurz/(ohne) · dehnbar (nein) · fällt aus · genaue Maße |
 | **Einteiler** (Jumpsuit, Overall, Latzhose, Playsuit) | Abteilung · Größe · Schnitt tailliert/gerade/weit · Beinlänge (lang)/7/8/Shorts | Ärmel lang/kurz/(ohne) · Kurz-/Langgröße · dehnbar · fällt aus · genaue Maße |
-| **Unterwäsche** | Art BH/Slip-Boxershorts/Unterhemd (Socken seit 15.12.2026 eigene Kleidungsart); BH: Unterbrustband + Cup; Slip, Unterhemd: Abteilung + Größe | fällt aus · genaue Maße (dehnbar wird nicht gefragt: immer ja) |
+| **BHs** (seit 27.12.2026) | Unterbrustband + Cup | fällt aus · genaue Maße (dehnbar wird nicht gefragt: immer ja) |
+| **Unterhosen** (seit 27.12.2026: Slips, Boxershorts) | Abteilung · Größe (Buchstabe/Zahl) | wie BHs |
 | **Schuhe** | EU-Größe (oder Innenlänge cm) · Schuhart (Sneaker/Halbschuh)/Sandale/Stiefelette/Stiefel | Schaftweite bei Stiefeln normal/weit/XL oder cm · fällt aus |
 | **Socken** (seit 15.12.2026) | Größe als Sockengröße von–bis (39–42) oder einzelne EU-Größe | fällt aus · genaue Maße (nur Fußlänge); geprüft wie **Schuhe** |
 | **Accessoires** | – | – (Bereich „Maße“ ausgeblendet) |
@@ -38,6 +39,8 @@ Werte in Klammern = Vorauswahl.
 **Socken (Entscheidung Christian, 15.12.2026):** Für Suche, Filter und Zuordnung eine eigene Kleidungsart, im Backend aber nach den Regeln einer anderen Art: Socken wie Schuhe (Prüfpunkt Fußlänge, Umrechnung EU ÷ 1,5; ohne Schuhart und Schaft). Die Zuordnung steht einmal in `wertelisten.REGELN_WIE`; Prüfpunkte und Eingabe werden daraus übernommen, nicht doppelt gepflegt. Ein Pyjama als eigene Art wurde verworfen. Die frühere Unterart „Socken“ der Unterwäsche entfällt; vorhandene Teile zieht `datenbank_einrichten.py --stammdaten` zur Kleidungsart Socken um.
 
 **Shirts (Entscheidung Christian, 27.12.2026):** Tops und T-Shirts (seit 15.12.2026 getrennt) sind wieder eine Kleidungsart, `shirts`. Grund: Beide sind sich zu ähnlich, Nutzer und Bilderkennung können sie kaum trennen; Eingabe und Prüfpunkte waren ohnehin gleich. Ob ein Teil ärmellos ist, steht weiter bei „Ärmel“. `datenbank_einrichten.py --stammdaten` zieht vorhandene Teile um, bis dahin liest das Backend sie als Shirts.
+
+**BHs und Unterhosen (Entscheidung Christian, 27.12.2026):** Unterwäsche ist in zwei Kleidungsarten aufgeteilt, `bhs` und `unterhosen`. Grund: Beide bekommen später eigene Schnitte am Avatar und haben ohnehin verschiedene Größen und Prüfpunkte. Die Eigenschaft `unterart` entfällt damit. Unterhemden zählen zu Shirts (Ärmel: ohne). `datenbank_einrichten.py --stammdaten` zieht vorhandene Teile um; Teile ohne Unterart werden Unterhosen.
 
 **Blusen, Hemden und Shorts (Entscheidung Christian, 27.12.2026):** Eigene Kleidungsarten nach demselben Prinzip: Blusen und Hemden nach den Regeln von Shirts, Shorts nach denen von Hosen (gleiche Prüfpunkte, gleiche Berechnung). Nur die Vorauswahl passt sich an, siehe Tabelle. Grund: Nutzer suchen ein Hemd nicht unter „Shirts“, und die geplante Bilderkennung (Issue #108) kann so genauer vorschlagen. Vorhandene Teile bleiben in ihrer Kleidungsart.
 
@@ -152,7 +155,7 @@ Wie Pullover, mit diesen Unterschieden:
 | Hosenbein | Schrittlänge | wie Hosen | H | ○ |
 | Schulter, Oberarm, Armlänge | wie Pullover (nur mit Ärmeln) | | H | ○ |
 
-### Unterwäsche
+### BHs und Unterhosen
 
 | Art | Wo kann es nicht passen? | Körpermaß | Richtung | Wert | Gewicht |
 |---|---|---|---|---|---|
@@ -160,7 +163,6 @@ Wie Pullover, mit diesen Unterschieden:
 | BH | Cup zu klein / zu groß | Brust | beidseitig | T (Band + Cup) | ★ |
 | Slip / Boxershorts | schneidet ein / rutscht | Hüfte | beidseitig | T | ★ |
 | Boxershorts | Bein schneidet ein | Oberschenkel | nur zu eng | H | ○ |
-| Unterhemd | spannt / schlackert | Brust | beidseitig | T | ★ |
 
 ### Schuhe
 
@@ -212,7 +214,7 @@ groesse: { abteilung: "damen" | "herren" | "unisex" | null,   // nur bei buchsta
            system: "buchstabe" | "zahl" | "wl" | "kragenweite" | "bh" | "socken" | "eu" | "innenlaenge",
            wert: "M" | 40 | {w: 32, l: 32} | {band: 75, cup: "B"} | {von: 39, bis: 42} | 38.5 },   // oder null
 eigenschaften: { schnitt, aermel, kragen, laenge, beinlaenge, bundhoehe, groessenvariante, faellt_aus,
-                 unterart, schuhart, schaftweite, dehnbar, laenge_cm, schaftweite_cm, rumpflaenge_cm },
+                 schuhart, schaftweite, dehnbar, laenge_cm, schaftweite_cm, rumpflaenge_cm },
 masse: [{ messpunkt, wert_cm, herkunft: "groesse" | "hochgerechnet" | "gemessen" }]
 ```
 

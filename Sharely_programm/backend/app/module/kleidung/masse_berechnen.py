@@ -16,7 +16,7 @@ from math import sqrt
 from app.core import wertelisten as wl
 
 # Welche Größe zum Hochrechnen dient: Oberkörper über die Brust, Unterkörper über die Taille (Bund)
-UNTERKOERPER = {"hosen", "roecke"}
+UNTERKOERPER = {"hosen", "roecke", "unterhosen"}
 OBERTEILE = {"shirts", "pullover", "jacken"}
 
 
@@ -109,10 +109,6 @@ def _welche_messpunkte(art: str, e: dict, system: str | None) -> list[str]:
             weg.add("underbust-circ")
     if art == "einteiler" and e.get("beinlaenge") != "lang":
         weg.add("schrittlaenge")
-    if art == "unterwaesche":
-        behalten = {"bh": {"underbust-circ", "bust-circ"}, "slip": {"hips-circ", "thigh-circ"},
-                    "unterhemd": {"bust-circ"}}[e.get("unterart") or "slip"]
-        weg |= set(punkte) - behalten
     if art == "schuhe" and e.get("schuhart") != "stiefel":
         weg.add("calf-circ")
     return [p for p in punkte if p not in weg]
@@ -128,8 +124,7 @@ def _aus_groesse(art: str, groesse: dict | None, e: dict, punkte: list[str]) -> 
         standard = wl.STANDARDFIGUR_DAMEN if abteilung == "damen" else wl.STANDARDFIGUR_HERREN
         verschiebung = wl.FAELLT_AUS_UMFANG_CM[e.get("faellt_aus") or "normal"]
         koerper = {mp: v + (verschiebung if mp.endswith("-circ") else 0) for mp, v in koerper.items()}
-        bezug = "waist-circ" if art in UNTERKOERPER or (art == "unterwaesche" and e.get("unterart") == "slip") \
-            else "bust-circ"
+        bezug = "waist-circ" if art in UNTERKOERPER else "bust-circ"
         verhaeltnis = koerper[bezug] / standard[bezug]
         # Gerader Schnitt (Abschnitt 4): Taille – bei Oberteilen und Kleidern auch Hüfte/Saum – so weit
         # wie die Brust. Beim Empire-Kleid fällt der Stoff ab der Unterbrust, die Taille ebenso.
@@ -221,8 +216,6 @@ def _spanne(messpunkt: str, cm: float) -> tuple[float, float]:
 def _alle_groessen(art: str) -> list[dict]:
     """Kleinste bis größte Größe jeder Schreibweise der Kleidungsart (für die Spanne ohne Größe)."""
     systeme = set(wl.EINGABE_JE_KLEIDUNGSART[art]["groessen_systeme"])
-    if art == "unterwaesche":
-        systeme = {s for liste in wl.GROESSEN_SYSTEME_JE_UNTERART.values() for s in liste}
     groessen = []
     if systeme & {"buchstabe", "zahl", "wl", "kragenweite"}:
         groessen += [{"system": "zahl", "abteilung": abteilung, "wert": zahl}

@@ -176,9 +176,7 @@ def test_eingabe_je_kleidungsart():
             assert set(d["werte"]) <= set(wl.EIGENSCHAFTEN[name]), (art, name)
             assert d["vorauswahl"] in d["werte"], (art, name)
         assert set(e["zahlen"]) <= set(wl.EIGENSCHAFTEN_ZAHL), art
-    for unterart, systeme in wl.GROESSEN_SYSTEME_JE_UNTERART.items():
-        assert set(systeme) <= set(wl.EINGABE_JE_KLEIDUNGSART["unterwaesche"]["groessen_systeme"]), unterart
-    assert set(wl.GROESSEN_SYSTEME_JE_UNTERART) == set(wl.EIGENSCHAFTEN["unterart"])
+    assert all(wl.EINGABE_JE_KLEIDUNGSART[art]["dehnbar"] is True for art in wl.IMMER_DEHNBAR)
 
 
 def test_groessentabellen():
@@ -332,8 +330,18 @@ def test_fruehere_kleidungsarten_werden_shirts():
         assert kleidung_repository._als_dict(teil)["kleidungsart"] == gelesen
 
 
-def test_stammdaten_ziehen_tops_und_t_shirts_um():
-    """`--stammdaten` stellt vorhandene Tops und T-Shirts auf Shirts um und meldet, was veraltet ist."""
+def test_fruehere_unterwaesche_wird_aufgeteilt():
+    """Unterwäsche ist seit 27.12.2026 in BHs und Unterhosen aufgeteilt, Unterhemden sind Shirts."""
+    assert set(wl.UNTERWAESCHE_NACH_UNTERART.values()) <= set(wl.KLEIDUNGSARTEN)
+    for eigenschaften, gelesen in [({"unterart": "bh"}, "bhs"), ({"unterart": "slip"}, "unterhosen"),
+                                   ({"unterart": "unterhemd"}, "shirts"), ({"unterart": "socken"}, "socken"),
+                                   ({}, "unterhosen"), (None, "unterhosen")]:
+        teil = {"_id": ObjectId(), "nutzer_id": ObjectId(), "kleidungsart": "unterwaesche", "eigenschaften": eigenschaften}
+        assert kleidung_repository._als_dict(teil)["kleidungsart"] == gelesen
+
+
+def test_stammdaten_ziehen_fruehere_kleidungsarten_um():
+    """`--stammdaten` stellt vorhandene Teile auf die heutigen Kleidungsarten um und meldet, was veraltet ist."""
     umzuege = []
 
     class Karteikasten:
@@ -353,5 +361,13 @@ def test_stammdaten_ziehen_tops_und_t_shirts_um():
     meldungen = stammdaten_einspielen({n: Karteikasten(n) for n in ("kleidungsarten", "kleidungsstuecke", "kategorien")})
     for alt in ("tops", "t_shirts"):
         assert ("kleidungsstuecke", {"kleidungsart": alt}, {"$set": {"kleidungsart": "shirts"}}) in umzuege
+    ohne_unterart = {"$unset": {"eigenschaften.unterart": ""}}
+    assert [u for u in umzuege if u[1]["kleidungsart"] == "unterwaesche"][1:] == [  # [0] = Socken, seit 15.12.2026
+        ("kleidungsstuecke", {"kleidungsart": "unterwaesche", "eigenschaften.unterart": "bh"},
+         {"$set": {"kleidungsart": "bhs"}, **ohne_unterart}),
+        ("kleidungsstuecke", {"kleidungsart": "unterwaesche", "eigenschaften.unterart": "unterhemd"},
+         {"$set": {"kleidungsart": "shirts", "eigenschaften.aermel": "ohne"}, **ohne_unterart}),
+        ("kleidungsstuecke", {"kleidungsart": "unterwaesche"}, {"$set": {"kleidungsart": "unterhosen"}, **ohne_unterart}),
+    ]
     assert "kleidungsstuecke: 4 Tops und T-Shirts nach Shirts umgezogen" in meldungen
     assert "kleidungsarten: tops werden nicht mehr gebraucht (bleiben unverändert)" in meldungen

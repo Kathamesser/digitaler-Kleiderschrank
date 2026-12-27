@@ -400,7 +400,7 @@ def eingabe() -> dict:
                  "werte": [{"wert": w, "text": wl.EIGENSCHAFTEN[feld][w]} for w in d["werte"]]}
                 for feld, d in e["eigenschaften"].items()
             ],
-            "dehnbar": e["dehnbar"] if art != "unterwaesche" else None,
+            "dehnbar": e["dehnbar"] if art not in wl.IMMER_DEHNBAR else None,
             "zahlen": {feld: {"name": wl.EIGENSCHAFTEN_ZAHL[feld], "von": von, "bis": bis}
                        for feld, (von, bis) in e["zahlen"].items()},
             "massfelder": [massfeld(art, mp) for mp in wl.MESSPUNKTE_JE_KLEIDUNGSART[art]],
@@ -409,7 +409,6 @@ def eingabe() -> dict:
         "kleidungsarten": arten,
         "abteilungen": wl.ABTEILUNGEN,
         "groessen_systeme": wl.GROESSEN_SYSTEME,
-        "groessen_systeme_je_unterart": wl.GROESSEN_SYSTEME_JE_UNTERART,
         "systeme_mit_abteilung": wl.SYSTEME_MIT_ABTEILUNG,
         "eigenschaft_titel": wl.EIGENSCHAFT_TITEL,
         "buchstaben": wl.BUCHSTABENGROESSEN,
