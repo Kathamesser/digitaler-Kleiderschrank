@@ -18,8 +18,11 @@ So bleibt die Datenbank stabil, auch wenn sich mal ein Anzeigename ändert.
 KLEIDUNGSARTEN = {
     "tops": "Tops",
     "t_shirts": "T-Shirts",
+    "blusen": "Blusen",
+    "hemden": "Hemden",
     "pullover": "Pullover",
     "hosen": "Hosen",
+    "shorts": "Shorts",
     "roecke": "Röcke",
     "kleider": "Kleider",
     "jacken": "Jacken",
@@ -32,8 +35,9 @@ KLEIDUNGSARTEN = {
 
 # Kleidungsarten, die der Nutzer zum Suchen und Zuordnen eigens auswählen kann, die das Backend
 # aber wie eine andere Art behandelt (Messpunkte, Zugaben, Maße berechnen, Passform).
-# Entschieden von Christian (15.12.2026): T-Shirts wie Tops, Socken wie Schuhe (Fußlänge).
-REGELN_WIE = {"t_shirts": "tops", "socken": "schuhe"}
+# Entschieden von Christian (15.12.2026): T-Shirts wie Tops, Socken wie Schuhe (Fußlänge);
+# (27.12.2026): Blusen und Hemden wie Tops, Shorts wie Hosen.
+REGELN_WIE = {"t_shirts": "tops", "blusen": "tops", "hemden": "tops", "shorts": "hosen", "socken": "schuhe"}
 
 
 def regel_art(kleidungsart: str) -> str:
@@ -198,7 +202,8 @@ MESSPUNKTE_JE_KLEIDUNGSART = {
 }
 # Gleiche Prüfpunkte wie die Art, deren Regeln gelten (REGELN_WIE); Socken nur die Fußlänge,
 # der Schaft gilt bei Schuhen nur für Stiefel.
-MESSPUNKTE_JE_KLEIDUNGSART["t_shirts"] = MESSPUNKTE_JE_KLEIDUNGSART["tops"]
+for _art in ("t_shirts", "blusen", "hemden", "shorts"):
+    MESSPUNKTE_JE_KLEIDUNGSART[_art] = MESSPUNKTE_JE_KLEIDUNGSART[REGELN_WIE[_art]]
 MESSPUNKTE_JE_KLEIDUNGSART["socken"] = {"fusslaenge": MESSPUNKTE_JE_KLEIDUNGSART["schuhe"]["fusslaenge"]}
 PRUEF_RICHTUNGEN = ["beidseitig", "nur_eng", "laenge"]
 
@@ -409,6 +414,23 @@ EINGABE_JE_KLEIDUNGSART = {
 }
 # T-Shirts fragen genau dasselbe wie Tops.
 EINGABE_JE_KLEIDUNGSART["t_shirts"] = EINGABE_JE_KLEIDUNGSART["tops"]
+# Blusen und Hemden fragen dasselbe wie Tops, nur anders vorausgewählt: lange Ärmel, nicht dehnbar,
+# Hemden mit Hemdkragen, Blusen in der Abteilung Damen.
+EINGABE_JE_KLEIDUNGSART["blusen"] = {
+    **EINGABE_JE_KLEIDUNGSART["tops"], "abteilung": "damen", "dehnbar": False,
+    "eigenschaften": {**EINGABE_JE_KLEIDUNGSART["tops"]["eigenschaften"], "aermel": _e("lang kurz ohne", "lang")},
+}
+EINGABE_JE_KLEIDUNGSART["hemden"] = {
+    **EINGABE_JE_KLEIDUNGSART["tops"], "dehnbar": False,
+    "eigenschaften": {**EINGABE_JE_KLEIDUNGSART["tops"]["eigenschaften"],
+                      "aermel": _e("lang kurz ohne", "lang"), "kragen": _e("ohne hemdkragen", "hemdkragen")},
+}
+# Shorts fragen dasselbe wie Hosen, als Beinlänge aber nur knielang oder Shorts.
+EINGABE_JE_KLEIDUNGSART["shorts"] = {
+    **EINGABE_JE_KLEIDUNGSART["hosen"],
+    "eigenschaften": {**EINGABE_JE_KLEIDUNGSART["hosen"]["eigenschaften"],
+                      "beinlaenge": _e("knielang shorts", "shorts", True)},
+}
 # Socken: geprüft wie Schuhe (Fußlänge), aber ohne Schuhart und Schaftweite; Größe als
 # Sockengröße (39–42) oder einzelne Schuhgröße.
 EINGABE_JE_KLEIDUNGSART["socken"] = {
@@ -525,3 +547,4 @@ MASSFELDER_JE_KLEIDUNGSART = {
     "unterwaesche": {"thigh-circ": ("Beinweite", "Beinabschluss der Boxershorts")},
     "socken": {"fusslaenge": ("Fußlänge", "Länge der Sohle")},
 }
+MASSFELDER_JE_KLEIDUNGSART["shorts"] = MASSFELDER_JE_KLEIDUNGSART["hosen"]

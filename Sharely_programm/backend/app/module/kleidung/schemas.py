@@ -28,8 +28,11 @@ class Kleidungsart(str, Enum):
 
     tops = "tops"
     t_shirts = "t_shirts"
+    blusen = "blusen"
+    hemden = "hemden"
     pullover = "pullover"
     hosen = "hosen"
+    shorts = "shorts"
     roecke = "roecke"
     kleider = "kleider"
     jacken = "jacken"

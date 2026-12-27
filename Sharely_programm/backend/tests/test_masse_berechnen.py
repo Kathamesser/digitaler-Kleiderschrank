@@ -142,6 +142,16 @@ def test_standardfiguren_wie_in_der_glb():
         assert set(punkte) <= set(wl.STANDARDFIGUR_DAMEN) and set(punkte) <= set(wl.MASSFELDER)
 
 
+def test_blusen_hemden_und_shorts_nach_fremden_regeln():
+    """Blusen und Hemden werden wie Tops berechnet, Shorts wie Hosen (Entscheidung Christian, 27.12.2026)."""
+    groesse = {"abteilung": "herren", "system": "kragenweite", "wert": 40}
+    e = {"schnitt": "tailliert", "aermel": "lang", "kragen": "hemdkragen"}
+    assert berechnen("blusen", groesse, e, []) == berechnen("hemden", groesse, e, []) == berechnen("tops", groesse, e, [])
+    groesse = {"abteilung": "damen", "system": "wl", "wert": {"w": 30}}
+    e = {"schnitt": "slim", "beinlaenge": "shorts"}
+    assert berechnen("shorts", groesse, e, []) == berechnen("hosen", groesse, e, [])
+
+
 def test_t_shirts_und_socken_nach_fremden_regeln():
     """T-Shirts werden wie Tops berechnet, Socken wie Schuhe (Entscheidung Christian, 15.12.2026)."""
     groesse = {"abteilung": "herren", "system": "kragenweite", "wert": 40}

@@ -23,8 +23,11 @@ Werte in Klammern = Vorauswahl.
 | **Pullover** | Abteilung · Größe (Buchstabe/Zahl) · Schnitt tailliert/(gerade)/oversize | Ärmel (lang)/3/4/ohne · Kragen (normal)/Rollkragen · Länge (normal)/cropped · dehnbar (ja) · fällt aus · genaue Maße |
 | **Tops** | Abteilung · Größe (Buchstabe/Zahl/Kragenweite bei Herren-Hemden) · Schnitt | Ärmel lang/(kurz)/ohne · Kragen (ohne)/Hemdkragen · Länge (normal)/cropped · dehnbar (ja; Hemdkragen → nein) · fällt aus · genaue Maße |
 | **T-Shirts** (seit 15.12.2026) | wie **Tops** (gleiche Eingabe, gleiche Prüfpunkte, gleiche Berechnung) | wie Tops |
+| **Blusen** (seit 27.12.2026) | wie **Tops**, Abteilung (Damen) | wie Tops, aber Ärmel (lang) · dehnbar (nein) |
+| **Hemden** (seit 27.12.2026) | wie **Tops** | wie Tops, aber Ärmel (lang) · Kragen (Hemdkragen) · dehnbar (nein) |
 | **Jacken** (auch Mäntel, Blazer, Westen) | Abteilung · Größe · Schnitt · Länge kurz/(hüftlang)/lang-Mantel | Ärmel (lang)/ohne (Weste) · dehnbar (nein) · fällt aus · genaue Maße |
-| **Hosen** (auch Jeans, Leggings, Shorts) | Abteilung · Größe (Buchstabe/Zahl/W+L) · Schnitt skinny/slim/(gerade)/weit · Beinlänge (lang)/7/8/knielang/Shorts | Bundhöhe high/(normal)/tief · Kurz-/Langgröße · dehnbar (nein) · fällt aus · genaue Maße |
+| **Hosen** (auch Jeans, Leggings) | Abteilung · Größe (Buchstabe/Zahl/W+L) · Schnitt skinny/slim/(gerade)/weit · Beinlänge (lang)/7/8/knielang/Shorts | Bundhöhe high/(normal)/tief · Kurz-/Langgröße · dehnbar (nein) · fällt aus · genaue Maße |
+| **Shorts** (seit 27.12.2026) | wie **Hosen**, Beinlänge nur knielang/(Shorts) | wie Hosen |
 | **Röcke** | Abteilung (Damen) · Größe · Schnitt eng/gerade/ausgestellt · Rocklänge Mini/(knielang)/Midi/Maxi | Länge in cm · Bundhöhe · dehnbar (nein) · fällt aus · genaue Maße |
 | **Kleider** | Abteilung (Damen) · Größe · Schnitt Etui/A-Linie/Empire/gerade · Kleiderlänge Mini/(knielang)/Midi/Maxi | Länge in cm · Ärmel lang/kurz/(ohne) · dehnbar (nein) · fällt aus · genaue Maße |
 | **Einteiler** (Jumpsuit, Overall, Latzhose, Playsuit) | Abteilung · Größe · Schnitt tailliert/gerade/weit · Beinlänge (lang)/7/8/Shorts | Ärmel lang/kurz/(ohne) · Kurz-/Langgröße · dehnbar · fällt aus · genaue Maße |
@@ -34,6 +37,8 @@ Werte in Klammern = Vorauswahl.
 | **Accessoires** | – | – (Bereich „Maße“ ausgeblendet) |
 
 **T-Shirts und Socken (Entscheidung Christian, 15.12.2026):** Für Suche, Filter und Zuordnung eigene Kleidungsarten, im Backend aber nach den Regeln einer anderen Art: T-Shirts wie Tops, Socken wie Schuhe (Prüfpunkt Fußlänge, Umrechnung EU ÷ 1,5; ohne Schuhart und Schaft). Die Zuordnung steht einmal in `wertelisten.REGELN_WIE`; Prüfpunkte und Eingabe werden daraus übernommen, nicht doppelt gepflegt. Ein Pyjama als eigene Art wurde verworfen. Die frühere Unterart „Socken“ der Unterwäsche entfällt; vorhandene Teile zieht `datenbank_einrichten.py --stammdaten` zur Kleidungsart Socken um.
+
+**Blusen, Hemden und Shorts (Entscheidung Christian, 27.12.2026):** Eigene Kleidungsarten nach demselben Prinzip: Blusen und Hemden nach den Regeln von Tops, Shorts nach denen von Hosen (gleiche Prüfpunkte, gleiche Berechnung). Nur die Vorauswahl passt sich an, siehe Tabelle. Grund: Nutzer suchen ein Hemd nicht unter „Tops“, und die geplante Bilderkennung (Issue #108) kann so genauer vorschlagen. Vorhandene Teile bleiben in ihrer Kleidungsart.
 
 ## 3. Welche Körpermaße der Avatar liefert
 
@@ -164,9 +169,9 @@ Wie Pullover, mit diesen Unterschieden:
 | Schaft geht nicht zu | Wade | nur zu eng, nur Stiefel | T bei cm, sonst Standard | ★ bei cm · ○ bei normal/weit/XL |
 | Zu schmal / zu breit | – | nicht prüfbar (keine Fußbreite am Avatar) | – | – |
 
-### T-Shirts und Socken
+### T-Shirts, Blusen, Hemden, Shorts und Socken
 
-T-Shirts: genau wie Tops. Socken: wie Schuhe, nur Fußlänge (beidseitig, T aus Sockengröße bzw. EU-Größe; Gewicht ○, Größenbereich ist grob).
+T-Shirts, Blusen, Hemden: genau wie Tops. Shorts: genau wie Hosen (ohne Innenbeinlänge, weil nie lang). Socken: wie Schuhe, nur Fußlänge (beidseitig, T aus Sockengröße bzw. EU-Größe; Gewicht ○, Größenbereich ist grob).
 
 ### Accessoires
 

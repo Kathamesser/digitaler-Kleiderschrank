@@ -37,7 +37,7 @@ const FREUND_TEILE_BEISPIEL = [
   { id: "f6", name: "Strickpullover", kleidungsart: "pullover", ton: "ton-gelb", verfuegbarkeit: "verliehen", kategorien: ["Winterkleidung"], saison: ["herbst", "winter"], material: "wolle", farbe: "beige" },
   { id: "f7", name: "Faltenrock", kleidungsart: "roecke", ton: "ton-rosa", verfuegbarkeit: "verfuegbar", kategorien: ["Business"], saison: ["fruehling", "herbst"], material: "polyester", farbe: "grau" },
   { id: "f8", name: "Jeans", kleidungsart: "hosen", ton: "ton-minze", verfuegbarkeit: "verfuegbar", kategorien: ["Freizeit"], saison: ["ganzjaehrig"], material: "jeans", farbe: "blau" },
-  { id: "f9", name: "Bluse", kleidungsart: "tops", ton: "ton-tuerkis", verfuegbarkeit: "verfuegbar", kategorien: ["Business"], saison: ["fruehling", "sommer"], material: "viskose", farbe: "weiss" },
+  { id: "f9", name: "Bluse", kleidungsart: "blusen", ton: "ton-tuerkis", verfuegbarkeit: "verfuegbar", kategorien: ["Business"], saison: ["fruehling", "sommer"], material: "viskose", farbe: "weiss" },
   { id: "f10", name: "Trenchcoat", kleidungsart: "jacken", ton: "ton-beige", verfuegbarkeit: "verliehen", kategorien: ["Business"], saison: ["fruehling", "herbst"], material: "baumwolle", farbe: "beige" },
   { id: "f11", name: "Clutch", kleidungsart: "accessoires", ton: "ton-gelb", verfuegbarkeit: "verfuegbar", kategorien: ["Party", "Abend"], saison: ["ganzjaehrig"], material: "leder", farbe: "gelb" },
   { id: "f12", name: "Ballerinas", kleidungsart: "schuhe", ton: "ton-minze", verfuegbarkeit: "verfuegbar", kategorien: ["Sommerkleidung"], saison: ["fruehling", "sommer"], material: "leder", farbe: "rosa" },
