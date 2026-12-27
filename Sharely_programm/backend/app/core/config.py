@@ -41,10 +41,6 @@ class Settings(BaseSettings):
     max_bild_mb: int = 10
     # Speicher für Bilder je Nutzer (Kleidungsfotos + Profilbild), Vorschlag Christian 24.11.2026
     max_speicher_mb_pro_nutzer: int = 1024
-    # Bilderkennung (Kleidungsart aus dem Foto, app/module/kleidung/erkennung.py). Das Modell (94 MB)
-    # lädt das Backend beim ersten Start in modell_ordner; false = kein Vorschlag, kein Download
-    bilderkennung: bool = True
-    modell_ordner: str = "modelle"
     # Adressen, von denen das Frontend im Browser zugreifen darf (CORS, siehe main.py)
     frontend_urls: list[str] = ["http://localhost:5173"]
     # Höchstdauer einer Anmeldung (danach löscht MongoDB die Sitzung). Das Cookie selbst

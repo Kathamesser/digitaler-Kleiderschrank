@@ -2,7 +2,6 @@
 <!-- Mockup „Desktop · Kleidungsstück hinzufügen (Overlay)“, User Story 8. Speichert über POST /api/kleidung.
      Felder nach Manuels ERM vom 20.10.2026 (docs/datenmodell/ERM-SHARELY.md).
      Größe und Eigenschaften je Kleidungsart seit 08.12.2026 (docs/datenmodell/MASSEINGABE.md).
-     Kleidungsart wird aus dem Foto vorgeschlagen (Bilderkennung, Issue #108, 27.12.2026).
      Mit ?id=… dieselbe Seite zum Bearbeiten (Wunsch Katha, 24.11.2026): Felder vorausgefüllt, Foto freiwillig,
      speichert über PUT /api/kleidung/{id}. -->
 <html lang="de">
@@ -53,7 +52,6 @@
 
         <span class="titel">Kleidungsart</span>
         <div class="pillen pillen-kasten" id="kleidungsarten"></div>
-        <p class="leise" id="erkennung" role="status" style="margin: 8px 0 0" hidden></p>
 
         <span class="titel">Kategorie</span>
         <div class="pillen pillen-kasten" id="kategorien" title="Kommt mit dem Modul Kategorien"></div>
@@ -442,61 +440,6 @@
     return falsch;
   }
 
-  // ---------- Bilderkennung: Kleidungsart aus dem Foto vorschlagen (Issue #108, 27.12.2026) ----------
-  // Das Modell läuft auf unserem eigenen Server (POST /api/kleidung/erkennen), dort wird nichts gespeichert.
-  // Eine selbst gewählte Kleidungsart überschreibt der Vorschlag nie. Klappt etwas nicht, wählt man wie bisher selbst.
-  const erkennungHinweis = document.getElementById("erkennung");
-  let artVomModell = false; // stammt die gewählte Kleidungsart vom Vorschlag?
-  let erkennungNr = 0; // nur die Antwort zum zuletzt gewählten Foto zählt
-
-  // Verkleinert schicken: Das Modell braucht nur ein kleines Bild, und am Handy geht es so viel schneller
-  async function kleinesFoto(datei) {
-    const b = await createImageBitmap(datei);
-    const faktor = Math.min(1, 512 / Math.max(b.width, b.height));
-    const flaeche = Object.assign(document.createElement("canvas"), {
-      width: Math.max(1, Math.round(b.width * faktor)), height: Math.max(1, Math.round(b.height * faktor)),
-    });
-    const stift = flaeche.getContext("2d");
-    stift.fillStyle = "white"; // durchsichtige Stellen weiß statt schwarz
-    stift.fillRect(0, 0, flaeche.width, flaeche.height);
-    stift.drawImage(b, 0, 0, flaeche.width, flaeche.height);
-    return new Promise((fertig) => flaeche.toBlob(fertig, "image/jpeg", 0.9));
-  }
-
-  async function kleidungsartVorschlagen(datei) {
-    const nr = ++erkennungNr;
-    if (formular.kleidungsart.value && !artVomModell) return; // schon selbst gewählt
-    erkennungHinweis.textContent = "Kleidungsart wird erkannt …";
-    erkennungHinweis.hidden = false;
-    let ergebnis = null;
-    try {
-      const daten = new FormData();
-      daten.append("bild", await kleinesFoto(datei), "foto.jpg");
-      const antwort = await api("/kleidung/erkennen", { method: "POST", body: daten });
-      if (antwort.ok) ergebnis = await antwort.json();
-    } catch {
-      // kein Vorschlag, der Nutzer wählt selbst
-    }
-    if (nr !== erkennungNr || (formular.kleidungsart.value && !artVomModell)) return;
-    if (artVomModell) { // Vorschlag zum vorigen Foto zurücknehmen
-      for (const f of formular.querySelectorAll('[name="kleidungsart"]')) f.checked = false;
-      artVomModell = false;
-      massBereich.hidden = true;
-    }
-    erkennungHinweis.hidden = !ergebnis?.verfuegbar;
-    if (!ergebnis?.verfuegbar) return;
-    const [erste, zweite] = ergebnis.vorschlaege.map((v) => KLEIDUNGSARTEN[v.kleidungsart]);
-    if (!ergebnis.sicher) {
-      erkennungHinweis.textContent = `Nicht eindeutig erkannt, vielleicht ${erste} oder ${zweite}. Bitte selbst auswählen.`;
-      return;
-    }
-    const feld = formular.querySelector(`[name="kleidungsart"][value="${ergebnis.vorschlaege[0].kleidungsart}"]`);
-    feld.checked = true;
-    artVomModell = true;
-    feld.dispatchEvent(new Event("change", { bubbles: true })); // zeigt die passenden Größenfragen
-    erkennungHinweis.textContent = `Automatisch erkannt: ${erste}. Passt das nicht, wähle einfach eine andere Kleidungsart.`;
-  }
-
   // Bisherige Eingaben merken, damit sie einen Wechsel der Kleidungsart überstehen
   function bisherigeGroesse() {
     if (massBereich.hidden || !massArt) return {};
@@ -505,7 +448,6 @@
   }
 
   document.getElementById("kleidungsarten").addEventListener("change", (e) => {
-    if (e.isTrusted) { artVomModell = false; erkennungHinweis.hidden = true; } // selbst gewählt: gilt
     masseingabeAnzeigen(e.target.value, { groesse: bisherigeGroesse() });
   });
 
@@ -645,7 +587,6 @@
     bild = datei;
     meldung.textContent = "";
     fotoZeigen(URL.createObjectURL(bild));
-    kleidungsartVorschlagen(bild);
   }
 
   // Die sichtbaren Knöpfe „Foto aufnehmen“/„Bild hochladen“ klicken unsichtbare Datei-Felder an;

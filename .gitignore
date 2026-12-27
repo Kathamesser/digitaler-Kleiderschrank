@@ -12,9 +12,6 @@ instance/
 # mit BILDSPEICHER=ordner (z. B. ohne Netz) und wird nie committet
 Sharely_programm/uploads/
 
-# Modell der Bilderkennung, lädt das Backend selbst herunter
-Sharely_programm/backend/modelle/
-
 # Geheimnisse (API-Schlüssel etc.) — niemals committen
 .env
 
