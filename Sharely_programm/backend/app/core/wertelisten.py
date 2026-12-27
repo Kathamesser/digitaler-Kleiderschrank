@@ -27,7 +27,8 @@ KLEIDUNGSARTEN = {
     "jacken": "Jacken",
     "schuhe": "Schuhe",
     "socken": "Socken",
-    "unterwaesche": "Unterwäsche",
+    "bhs": "BHs",
+    "unterhosen": "Unterhosen",
     "einteiler": "Einteiler",
     "accessoires": "Accessoires",
 }
@@ -36,6 +37,18 @@ KLEIDUNGSARTEN = {
 # weil sie sich zu ähnlich sind (Entscheidung Christian). Alte Teile zieht
 # `datenbank_einrichten --stammdaten` um; bis dahin übersetzt sie kleidung/repository.py beim Lesen.
 FRUEHERE_KLEIDUNGSARTEN = {"tops": "shirts", "t_shirts": "shirts"}
+# Unterwäsche ist seit 27.12.2026 aufgeteilt in BHs und Unterhosen, weil beide später eigene
+# Schnitte am Avatar bekommen (Entscheidung Christian). Wohin ein altes Teil gehört, stand in
+# `eigenschaften.unterart`; Slips, Boxershorts und Teile ohne Unterart werden Unterhosen.
+UNTERWAESCHE_NACH_UNTERART = {"bh": "bhs", "unterhemd": "shirts", "socken": "socken"}
+
+
+def heutige_kleidungsart(art: str | None, eigenschaften: dict | None) -> str | None:
+    """Die heutige Kleidungsart zu einer gespeicherten, vielleicht früheren (z. B. "tops" → "shirts")."""
+    if art == "unterwaesche":
+        return UNTERWAESCHE_NACH_UNTERART.get((eigenschaften or {}).get("unterart"), "unterhosen")
+    return FRUEHERE_KLEIDUNGSARTEN.get(art, art)
+
 
 # Kleidungsarten, die der Nutzer zum Suchen und Zuordnen eigens auswählen kann, die das Backend
 # aber wie eine andere Art behandelt (Messpunkte, Zugaben, Maße berechnen, Passform).
@@ -195,11 +208,8 @@ MESSPUNKTE_JE_KLEIDUNGSART = {
         "bust-circ": ("beidseitig", 5, 20), "waist-circ": ("beidseitig", 3, 25), "hips-circ": ("beidseitig", 4, 20),
         "thigh-circ": ("nur_eng", 5, None), "schrittlaenge": ("laenge", -6, 0), **_OBERTEIL_ARME,
     },
-    # BH, Slip, Unterhemd stecken in einer Art (Socken seit 15.12.2026 eigene Art); welche Punkte zählen, folgt aus der Unterart.
-    "unterwaesche": {
-        "underbust-circ": ("beidseitig", -10, 0), "bust-circ": ("beidseitig", -5, 5),
-        "hips-circ": ("beidseitig", -15, 0), "thigh-circ": ("nur_eng", -10, None),
-    },
+    "bhs": {"underbust-circ": ("beidseitig", -10, 0), "bust-circ": ("beidseitig", -5, 5)},
+    "unterhosen": {"hips-circ": ("beidseitig", -15, 0), "thigh-circ": ("nur_eng", -10, None)},
     # Innenlänge Schuh = Fußlänge + 1,5 cm (Pariser Stich)
     "schuhe": {"fusslaenge": ("beidseitig", 1, 2), "calf-circ": ("nur_eng", 0, None)},
     "accessoires": {},
@@ -288,7 +298,6 @@ EIGENSCHAFTEN = {
     "bundhoehe": {"high_waist": "high waist", "normal": "normal", "tief": "tief (hüftig)"},
     "groessenvariante": {"normal": "Normalgröße", "kurz": "Kurzgröße", "lang": "Langgröße"},
     "faellt_aus": {"klein": "fällt klein aus", "normal": "normal", "gross": "fällt groß aus"},
-    "unterart": {"bh": "BH", "slip": "Slip / Boxershorts", "unterhemd": "Unterhemd"},
     "schuhart": {"sneaker": "Sneaker / Halbschuh", "sandale": "Sandale", "stiefelette": "Stiefelette", "stiefel": "Stiefel"},
     "schaftweite": {"normal": "normal", "weit": "weit", "xl": "XL"},
 }
@@ -296,7 +305,7 @@ EIGENSCHAFTEN = {
 EIGENSCHAFT_TITEL = {
     "schnitt": "Schnitt", "aermel": "Ärmel", "kragen": "Kragen", "laenge": "Länge", "beinlaenge": "Beinlänge",
     "bundhoehe": "Bundhöhe", "groessenvariante": "Kurz- oder Langgröße", "faellt_aus": "Fällt aus",
-    "unterart": "Art", "schuhart": "Schuhart", "schaftweite": "Schaftweite", "dehnbar": "Dehnbarer Stoff",
+    "schuhart": "Schuhart", "schaftweite": "Schaftweite", "dehnbar": "Dehnbarer Stoff",
 }
 # Ja/Nein- und Zahlen-Eigenschaften (kein fester Wertevorrat)
 EIGENSCHAFTEN_JA_NEIN = ["dehnbar"]
@@ -396,14 +405,14 @@ EINGABE_JE_KLEIDUNGSART = {
         },
         "dehnbar": False, "zahlen": {"rumpflaenge_cm": BEREICHE["rumpflaenge_cm"]},
     },
-    "unterwaesche": {
-        # Welche Größe passt, hängt an der Unterart (GROESSEN_SYSTEME_JE_UNTERART)
-        "groessen_systeme": ["bh", "buchstabe", "zahl"], "abteilung": "avatar",
-        "eigenschaften": {
-            "unterart": _e("bh slip unterhemd", "slip", True),
-            "faellt_aus": _FAELLT_AUS,
-        },
-        "dehnbar": True, "zahlen": {},  # dehnbar wird nicht gefragt, Unterwäsche ist immer dehnbar
+    # dehnbar wird bei BHs und Unterhosen nicht gefragt (IMMER_DEHNBAR)
+    "bhs": {
+        "groessen_systeme": ["bh"], "abteilung": None,
+        "eigenschaften": {"faellt_aus": _FAELLT_AUS}, "dehnbar": True, "zahlen": {},
+    },
+    "unterhosen": {
+        "groessen_systeme": ["buchstabe", "zahl"], "abteilung": "avatar",
+        "eigenschaften": {"faellt_aus": _FAELLT_AUS}, "dehnbar": True, "zahlen": {},
     },
     "schuhe": {
         "groessen_systeme": ["eu", "innenlaenge"], "abteilung": None,
@@ -439,7 +448,8 @@ EINGABE_JE_KLEIDUNGSART["socken"] = {
     "groessen_systeme": ["socken", "eu"], "abteilung": None,
     "eigenschaften": {"faellt_aus": _FAELLT_AUS}, "dehnbar": None, "zahlen": {},
 }
-GROESSEN_SYSTEME_JE_UNTERART = {"bh": ["bh"], "slip": ["buchstabe", "zahl"], "unterhemd": ["buchstabe", "zahl"]}
+# Hier ist der Stoff immer dehnbar, die Seite fragt nicht danach
+IMMER_DEHNBAR = {"bhs", "unterhosen"}
 # Systeme, bei denen die Abteilung gebraucht wird (sonst bleibt sie leer)
 SYSTEME_MIT_ABTEILUNG = ["buchstabe", "zahl", "wl", "kragenweite"]
 
@@ -546,7 +556,7 @@ MASSFELDER_JE_KLEIDUNGSART = {
     "roecke": {"waist-circ": ("Bundweite", "Bund geschlossen, von Kante zu Kante")},
     "einteiler": {"thigh-circ": ("Oberschenkelweite", "Bein 2 cm unter dem Schritt")},
     "schuhe": {"calf-circ": ("Schaftweite", "Stiefelschaft an der weitesten Stelle")},
-    "unterwaesche": {"thigh-circ": ("Beinweite", "Beinabschluss der Boxershorts")},
+    "unterhosen": {"thigh-circ": ("Beinweite", "Beinabschluss der Boxershorts")},
     "socken": {"fusslaenge": ("Fußlänge", "Länge der Sohle")},
 }
 MASSFELDER_JE_KLEIDUNGSART["shorts"] = MASSFELDER_JE_KLEIDUNGSART["hosen"]

@@ -141,7 +141,18 @@ def stammdaten_einspielen(db: Database) -> list[str]:
     for alt, neu in wl.FRUEHERE_KLEIDUNGSARTEN.items():
         zusammengelegt += db["kleidungsstuecke"].update_many(
             {"kleidungsart": alt}, {"$set": {"kleidungsart": neu}}).modified_count
-    veraltet = [a["_id"] for a in db["kleidungsarten"].find({"_id": {"$in": list(wl.FRUEHERE_KLEIDUNGSARTEN)}}, {"_id": 1})]
+    # Unterwäsche → BHs und Unterhosen (27.12.2026); Unterhemden werden ärmellose Shirts.
+    # Zuletzt alles Übrige: Slips, Boxershorts und Teile ohne Unterart.
+    aufgeteilt = 0
+    for suche, neu in [
+        ({"eigenschaften.unterart": "bh"}, {"kleidungsart": "bhs"}),
+        ({"eigenschaften.unterart": "unterhemd"}, {"kleidungsart": "shirts", "eigenschaften.aermel": "ohne"}),
+        ({}, {"kleidungsart": "unterhosen"}),
+    ]:
+        aufgeteilt += db["kleidungsstuecke"].update_many(
+            {"kleidungsart": "unterwaesche", **suche},
+            {"$set": neu, "$unset": {"eigenschaften.unterart": ""}}).modified_count
+    veraltet = [a["_id"] for a in db["kleidungsarten"].find({"_id": {"$in": [*wl.FRUEHERE_KLEIDUNGSARTEN, "unterwaesche"]}}, {"_id": 1})]
     neu_kategorien = 0
     for kategorie in daten["kategorien"]:
         ergebnis = db["kategorien"].update_one(kategorie, {"$setOnInsert": kategorie}, upsert=True)
@@ -151,6 +162,7 @@ def stammdaten_einspielen(db: Database) -> list[str]:
         f"kategorien (vorgegeben): {neu_kategorien} neu, {len(daten['kategorien']) - neu_kategorien} schon vorhanden",
         *([f"kleidungsstuecke: {umgezogen} Socken von Unterwäsche nach Socken umgezogen"] if umgezogen else []),
         *([f"kleidungsstuecke: {zusammengelegt} Tops und T-Shirts nach Shirts umgezogen"] if zusammengelegt else []),
+        *([f"kleidungsstuecke: {aufgeteilt} Teile Unterwäsche auf BHs, Unterhosen und Shirts verteilt"] if aufgeteilt else []),
         *([f"kleidungsarten: {', '.join(veraltet)} werden nicht mehr gebraucht (bleiben unverändert)"] if veraltet else []),
     ]
 

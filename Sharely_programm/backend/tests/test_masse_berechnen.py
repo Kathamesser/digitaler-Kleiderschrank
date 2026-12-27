@@ -89,11 +89,14 @@ def test_rock_und_kleid_je_schnitt():
     assert etui["hips-circ"] == (97.0, "groesse") and etui["waist-circ"] == (72.5, "groesse")
 
 
-def test_bh_socken_schuhe():
-    bh = als_dict(berechnen("unterwaesche", {"system": "bh", "wert": {"band": 75, "cup": "B"}}, {"unterart": "bh"}, []))
+def test_bh_unterhose_socken_schuhe():
+    bh = als_dict(berechnen("bhs", {"system": "bh", "wert": {"band": 75, "cup": "B"}}, {}, []))
     assert bh == {"underbust-circ": (75.0, "groesse"), "bust-circ": (90.0, "groesse")}
-    aa = als_dict(berechnen("unterwaesche", {"system": "bh", "wert": {"band": 70, "cup": "AA"}}, {"unterart": "bh"}, []))
+    aa = als_dict(berechnen("bhs", {"system": "bh", "wert": {"band": 70, "cup": "AA"}}, {}, []))
     assert aa["bust-circ"] == (81.0, "groesse")
+    hose = als_dict(berechnen("unterhosen", {"abteilung": "damen", "system": "zahl", "wert": 40}, {}, []))
+    assert set(hose) == {"hips-circ", "thigh-circ"}
+    assert (hose["hips-circ"][1], hose["thigh-circ"][1]) == ("groesse", "hochgerechnet")
     socken = als_dict(berechnen("socken", {"system": "socken", "wert": {"von": 39, "bis": 42}}, {}, []))
     assert socken == {"fusslaenge": (27.0, "groesse")}
     schuh = als_dict(berechnen("schuhe", {"system": "eu", "wert": 39}, {"schuhart": "sneaker"}, []))

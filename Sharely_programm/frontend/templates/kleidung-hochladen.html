@@ -10,7 +10,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sharely – Kleidungsstück hinzufügen</title>
   <link rel="stylesheet" href="../static/css/stil.css?v=41">
-  <script src="../static/js/gemeinsam.js?v=13"></script>
+  <script src="../static/js/gemeinsam.js?v=14"></script>
   <script src="../static/js/beispieldaten.js?v=6"></script>
 </head>
 <body>
@@ -229,18 +229,12 @@
   const gewaehlt = (name) => massBereich.querySelector(`[name="${name}"]:checked`)?.value ?? null;
   const feldWert = (name) => massBereich.querySelector(`[name="${name}"]`)?.value ?? "";
 
-  // Die erlaubten Größen-Schreibweisen (bei Unterwäsche hängen sie an der Art: BH, Slip …)
-  function systemeFuer(art) {
-    if (art === "unterwaesche") return EINGABE.groessen_systeme_je_unterart[gewaehlt("m-unterart") || "slip"];
-    return EINGABE.kleidungsarten[art].groessen_systeme;
-  }
-
   // Der Größen-Block: Abteilung (falls nötig), Schreibweise (falls mehrere) und die Eingabe dazu
   function groesseBauen(art, vorher) {
     const box = document.getElementById("mass-groesse");
     box.replaceChildren();
     const info = EINGABE.kleidungsarten[art];
-    const systeme = systemeFuer(art);
+    const systeme = info.groessen_systeme;
     const system = systeme.includes(vorher.system) ? vorher.system : systeme[0];
     const mitAbteilung = EINGABE.systeme_mit_abteilung.includes(system);
     const abteilung = vorher.abteilung || (info.abteilung === "avatar" ? abteilungVomAvatar() : info.abteilung) || "unisex";
@@ -325,20 +319,12 @@
     if (ohneFragen) return;
     const e = vorher.eigenschaften || {};
 
-    // Bei Unterwäsche zuerst die Art (BH, Slip …), weil davon die Größen-Schreibweise abhängt
-    const unterart = info.eigenschaften.find((f) => f.name === "unterart");
-    if (unterart) {
-      const zeile = eigenschaftBauen(unterart, e.unterart);
-      zeile.onchange = () => groesseBauen(art, {});
-      pflicht.append(zeile);
-    }
     const groesse = document.createElement("div");
     groesse.id = "mass-groesse";
     pflicht.append(groesse);
     groesseBauen(art, vorher.groesse || {});
 
     for (const f of info.eigenschaften) {
-      if (f.name === "unterart") continue;
       (f.pflicht ? pflicht : optional).append(eigenschaftBauen(f, e[f.name]));
     }
     // Zahlen-Angaben (Länge in cm, Schaftweite in cm …) unter „Weitere Angaben“
@@ -349,7 +335,7 @@
       wrap.append(zahlFeld(`m-${name}`, { von: z.von, bis: z.bis, schritt: 0.1, wert: e[name], text: `${z.name} (${z.von}–${z.bis})` }));
       optional.append(wrap);
     }
-    // Dehnbar als Schalter (bei Unterwäsche nicht gefragt, die ist immer dehnbar)
+    // Dehnbar als Schalter (bei BHs und Unterhosen nicht gefragt, die sind immer dehnbar)
     if (info.dehnbar !== null) {
       const label = document.createElement("label");
       label.className = "schalter-kasten mass-dehnbar";
@@ -477,7 +463,7 @@
       }
     }
 
-    const system = gewaehlt("m-system") || systemeFuer(massArt)[0];
+    const system = gewaehlt("m-system") || EINGABE.kleidungsarten[massArt].groessen_systeme[0];
     const abteilung = EINGABE.systeme_mit_abteilung.includes(system) ? gewaehlt("m-abteilung") : null;
     let wert = null;
     if (system === "buchstabe") wert = gewaehlt("m-buchstabe");
