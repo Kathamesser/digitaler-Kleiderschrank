@@ -1,8 +1,8 @@
-# Kleidungsart vorschlagen: Verhalten in Sharely
+# Idee für später: Bei unklarem Ergebnis den Nutzer fragen
 
-Entscheidung Christian, 30.12.2026 (Issue #108). Noch nicht gebaut; geplant, sobald das neue Modell mit der Klasse Tops trainiert ist.
+Idee von Christian, 30.12.2026 (Issue #108). Sie kommt in Frage, wird aber erst später angegangen. Nichts davon ist beschlossen oder gebaut.
 
-## Verhalten beim Hinzufügen eines Fotos
+## Mögliches Verhalten beim Hinzufügen eines Fotos
 
 | Ergebnis | Was die Seite zeigt |
 |---|---|
