@@ -17,6 +17,7 @@ So bleibt die Datenbank stabil, auch wenn sich mal ein Anzeigename ändert.
 # `kleidungsarten` vor, weil daran die 3D-Vorlage hängt.
 KLEIDUNGSARTEN = {
     "shirts": "Shirts",
+    "tops": "Tops",
     "blusen": "Blusen",
     "hemden": "Hemden",
     "pullover": "Pullover",
@@ -33,28 +34,37 @@ KLEIDUNGSARTEN = {
     "accessoires": "Accessoires",
 }
 
-# Frühere Kleidungsarten und wie sie jetzt heißen. Tops und T-Shirts sind seit 27.12.2026 eine Art,
-# weil sie sich zu ähnlich sind (Entscheidung Christian). Alte Teile zieht
-# `datenbank_einrichten --stammdaten` um; bis dahin übersetzt sie kleidung/repository.py beim Lesen.
-FRUEHERE_KLEIDUNGSARTEN = {"tops": "shirts", "t_shirts": "shirts"}
+# Frühere Kleidungsarten und wie sie jetzt heißen: T-Shirts sind seit 27.12.2026 Shirts
+# (Entscheidung Christian). Alte Teile zieht `datenbank_einrichten --stammdaten` um; bis dahin
+# übersetzt sie kleidung/repository.py beim Lesen.
+FRUEHERE_KLEIDUNGSARTEN = {"t_shirts": "shirts"}
+# Tops sind seit 30.12.2026 wieder eine eigene Art, jetzt mit klarem Merkmal (Entscheidung Christian):
+# ärmellose Oberteile zum Überziehen, vorne nicht durchgehend zu öffnen. Alles mit Ärmeln ist ein Shirt.
+# Teile von vorher werden nach der Angabe „Ärmel“ einsortiert (siehe heutige_kleidungsart).
+AERMEL_VON_SHIRTS = ["lang", "kurz"]
 # Unterwäsche ist seit 27.12.2026 aufgeteilt in BHs und Unterhosen, weil beide später eigene
 # Schnitte am Avatar bekommen (Entscheidung Christian). Wohin ein altes Teil gehört, stand in
 # `eigenschaften.unterart`; Slips, Boxershorts und Teile ohne Unterart werden Unterhosen.
-UNTERWAESCHE_NACH_UNTERART = {"bh": "bhs", "unterhemd": "shirts", "socken": "socken"}
+UNTERWAESCHE_NACH_UNTERART = {"bh": "bhs", "unterhemd": "tops", "socken": "socken"}
 
 
 def heutige_kleidungsart(art: str | None, eigenschaften: dict | None) -> str | None:
-    """Die heutige Kleidungsart zu einer gespeicherten, vielleicht früheren (z. B. "tops" → "shirts")."""
+    """Die heutige Kleidungsart zu einer gespeicherten, vielleicht früheren (z. B. "t_shirts" → "shirts")."""
     if art == "unterwaesche":
         return UNTERWAESCHE_NACH_UNTERART.get((eigenschaften or {}).get("unterart"), "unterhosen")
+    aermel = (eigenschaften or {}).get("aermel")
+    if art in ("shirts", "t_shirts") and aermel == "ohne":
+        return "tops"
+    if art == "tops" and aermel in AERMEL_VON_SHIRTS:
+        return "shirts"
     return FRUEHERE_KLEIDUNGSARTEN.get(art, art)
 
 
 # Kleidungsarten, die der Nutzer zum Suchen und Zuordnen eigens auswählen kann, die das Backend
 # aber wie eine andere Art behandelt (Messpunkte, Zugaben, Maße berechnen, Passform).
 # Entschieden von Christian (15.12.2026): Socken wie Schuhe (Fußlänge);
-# (27.12.2026): Blusen und Hemden wie Shirts, Shorts wie Hosen.
-REGELN_WIE = {"blusen": "shirts", "hemden": "shirts", "shorts": "hosen", "socken": "schuhe"}
+# (27.12.2026): Blusen und Hemden wie Shirts, Shorts wie Hosen; (30.12.2026): Tops wie Shirts.
+REGELN_WIE = {"tops": "shirts", "blusen": "shirts", "hemden": "shirts", "shorts": "hosen", "socken": "schuhe"}
 
 
 def regel_art(kleidungsart: str) -> str:
@@ -216,7 +226,7 @@ MESSPUNKTE_JE_KLEIDUNGSART = {
 }
 # Gleiche Prüfpunkte wie die Art, deren Regeln gelten (REGELN_WIE); Socken nur die Fußlänge,
 # der Schaft gilt bei Schuhen nur für Stiefel.
-for _art in ("blusen", "hemden", "shorts"):
+for _art in ("tops", "blusen", "hemden", "shorts"):
     MESSPUNKTE_JE_KLEIDUNGSART[_art] = MESSPUNKTE_JE_KLEIDUNGSART[REGELN_WIE[_art]]
 MESSPUNKTE_JE_KLEIDUNGSART["socken"] = {"fusslaenge": MESSPUNKTE_JE_KLEIDUNGSART["schuhe"]["fusslaenge"]}
 PRUEF_RICHTUNGEN = ["beidseitig", "nur_eng", "laenge"]
@@ -346,7 +356,7 @@ EINGABE_JE_KLEIDUNGSART = {
         "groessen_systeme": ["buchstabe", "zahl", "kragenweite"], "abteilung": "avatar",
         "eigenschaften": {
             "schnitt": _e("tailliert gerade oversize", "gerade", True),
-            "aermel": _e("lang kurz ohne", "kurz"),
+            "aermel": _e("lang kurz", "kurz"),  # ärmellos = Tops
             "kragen": _e("ohne hemdkragen", "ohne"),
             "laenge": _e("normal cropped", "normal"),
             "faellt_aus": _FAELLT_AUS,
@@ -424,6 +434,11 @@ EINGABE_JE_KLEIDUNGSART = {
         "dehnbar": None, "zahlen": {"schaftweite_cm": BEREICHE["schaftweite_cm"]},
     },
     "accessoires": {"groessen_systeme": [], "abteilung": None, "eigenschaften": {}, "dehnbar": None, "zahlen": {}},
+}
+# Tops fragen dasselbe wie Shirts, sind aber immer ärmellos (nur ein Wert, die Seite fragt nicht danach).
+EINGABE_JE_KLEIDUNGSART["tops"] = {
+    **EINGABE_JE_KLEIDUNGSART["shirts"],
+    "eigenschaften": {**EINGABE_JE_KLEIDUNGSART["shirts"]["eigenschaften"], "aermel": _e("ohne", "ohne")},
 }
 # Blusen und Hemden fragen dasselbe wie Shirts, nur anders vorausgewählt: lange Ärmel, nicht dehnbar,
 # Hemden mit Hemdkragen, Blusen in der Abteilung Damen.

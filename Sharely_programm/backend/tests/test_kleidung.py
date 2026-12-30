@@ -521,9 +521,9 @@ def test_reihenfolge_prueft_ids(client):
 
 
 def test_shirts_und_socken_anlegen(client):
-    """Shirts (seit 27.12.2026 statt Tops und T-Shirts) und Socken mit Sockengröße."""
+    """Shirts (seit 27.12.2026 statt T-Shirts) und Socken mit Sockengröße."""
     e = client.get("/api/kleidung/eingabe").json()["kleidungsarten"]
-    assert "tops" not in e and "t_shirts" not in e
+    assert "t_shirts" not in e
     assert e["shirts"]["name"] == "Shirts" and e["socken"]["name"] == "Socken"
     assert [m["messpunkt"] for m in e["socken"]["massfelder"]] == ["fusslaenge"]
     t = hochladen(client, kleidungsart="shirts", groesse=json.dumps({"abteilung": "damen", "system": "buchstabe", "wert": "M"}))
@@ -533,6 +533,20 @@ def test_shirts_und_socken_anlegen(client):
     assert s.status_code == 201, s.text
     assert hochladen(client, kleidungsart="socken", eigenschaften=json.dumps({"schuhart": "stiefel"})).status_code == 422
     assert hochladen(client, kleidungsart="unterwaesche").status_code == 422  # seit 27.12.2026 BHs und Unterhosen
+
+
+def test_tops_sind_aermellos(client):
+    """Tops (seit 30.12.2026) = ärmellos, sonst wie Shirts; Shirts haben immer Ärmel."""
+    e = client.get("/api/kleidung/eingabe").json()["kleidungsarten"]
+    assert e["tops"]["name"] == "Tops" and e["tops"]["massfelder"] == e["shirts"]["massfelder"]
+    m = json.dumps({"abteilung": "damen", "system": "buchstabe", "wert": "M"})
+    top = hochladen(client, kleidungsart="tops", groesse=m)
+    assert top.status_code == 201, top.text
+    assert (top.json()["kleidungsart"], top.json()["eigenschaften"]["aermel"]) == ("tops", "ohne")
+    assert not {"armlaenge", "upperarm-circ"} & {x["messpunkt"] for x in top.json()["masse"]}
+    assert hochladen(client, kleidungsart="tops", eigenschaften='{"aermel": "kurz"}').status_code == 422
+    assert hochladen(client, kleidungsart="shirts", eigenschaften='{"aermel": "ohne"}').status_code == 422
+    assert hochladen(client, kleidungsart="blusen", eigenschaften='{"aermel": "ohne"}').status_code == 201
 
 
 def test_blusen_hemden_und_shorts_anlegen(client):

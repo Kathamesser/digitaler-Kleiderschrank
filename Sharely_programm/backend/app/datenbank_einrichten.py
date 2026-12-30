@@ -135,23 +135,31 @@ def stammdaten_einspielen(db: Database) -> list[str]:
         {"kleidungsart": "unterwaesche", "eigenschaften.unterart": "socken"},
         {"$set": {"kleidungsart": "socken"}, "$unset": {"eigenschaften.unterart": ""}},
     ).modified_count
-    # Zusammengelegte Kleidungsarten (Tops und T-Shirts → Shirts, 27.12.2026): Teile umziehen,
+    # Zusammengelegte Kleidungsarten (T-Shirts → Shirts, 27.12.2026): Teile umziehen,
     # Größe, Eigenschaften und Maße bleiben. Alte Einträge in `kleidungsarten` nur melden, nie löschen.
     zusammengelegt = 0
     for alt, neu in wl.FRUEHERE_KLEIDUNGSARTEN.items():
         zusammengelegt += db["kleidungsstuecke"].update_many(
             {"kleidungsart": alt}, {"$set": {"kleidungsart": neu}}).modified_count
-    # Unterwäsche → BHs und Unterhosen (27.12.2026); Unterhemden werden ärmellose Shirts.
+    # Unterwäsche → BHs und Unterhosen (27.12.2026); Unterhemden werden Tops.
     # Zuletzt alles Übrige: Slips, Boxershorts und Teile ohne Unterart.
     aufgeteilt = 0
     for suche, neu in [
         ({"eigenschaften.unterart": "bh"}, {"kleidungsart": "bhs"}),
-        ({"eigenschaften.unterart": "unterhemd"}, {"kleidungsart": "shirts", "eigenschaften.aermel": "ohne"}),
+        ({"eigenschaften.unterart": "unterhemd"}, {"kleidungsart": "tops", "eigenschaften.aermel": "ohne"}),
         ({}, {"kleidungsart": "unterhosen"}),
     ]:
         aufgeteilt += db["kleidungsstuecke"].update_many(
             {"kleidungsart": "unterwaesche", **suche},
             {"$set": neu, "$unset": {"eigenschaften.unterart": ""}}).modified_count
+    # Tops sind seit 30.12.2026 die ärmellosen Shirts: nach der Angabe „Ärmel“ einsortieren.
+    # Teile ohne diese Angabe bleiben, wo sie sind.
+    einsortiert = 0
+    for suche, neu in [
+        ({"kleidungsart": "shirts", "eigenschaften.aermel": "ohne"}, "tops"),
+        ({"kleidungsart": "tops", "eigenschaften.aermel": {"$in": wl.AERMEL_VON_SHIRTS}}, "shirts"),
+    ]:
+        einsortiert += db["kleidungsstuecke"].update_many(suche, {"$set": {"kleidungsart": neu}}).modified_count
     veraltet = [a["_id"] for a in db["kleidungsarten"].find({"_id": {"$in": [*wl.FRUEHERE_KLEIDUNGSARTEN, "unterwaesche"]}}, {"_id": 1})]
     neu_kategorien = 0
     for kategorie in daten["kategorien"]:
@@ -161,8 +169,9 @@ def stammdaten_einspielen(db: Database) -> list[str]:
         f"kleidungsarten: {neu_arten} neu, {len(daten['kleidungsarten']) - neu_arten} schon vorhanden",
         f"kategorien (vorgegeben): {neu_kategorien} neu, {len(daten['kategorien']) - neu_kategorien} schon vorhanden",
         *([f"kleidungsstuecke: {umgezogen} Socken von Unterwäsche nach Socken umgezogen"] if umgezogen else []),
-        *([f"kleidungsstuecke: {zusammengelegt} Tops und T-Shirts nach Shirts umgezogen"] if zusammengelegt else []),
-        *([f"kleidungsstuecke: {aufgeteilt} Teile Unterwäsche auf BHs, Unterhosen und Shirts verteilt"] if aufgeteilt else []),
+        *([f"kleidungsstuecke: {zusammengelegt} T-Shirts nach Shirts umgezogen"] if zusammengelegt else []),
+        *([f"kleidungsstuecke: {aufgeteilt} Teile Unterwäsche auf BHs, Unterhosen und Tops verteilt"] if aufgeteilt else []),
+        *([f"kleidungsstuecke: {einsortiert} Teile nach den Ärmeln in Tops oder Shirts einsortiert"] if einsortiert else []),
         *([f"kleidungsarten: {', '.join(veraltet)} werden nicht mehr gebraucht (bleiben unverändert)"] if veraltet else []),
     ]
 

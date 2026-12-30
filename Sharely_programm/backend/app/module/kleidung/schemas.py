@@ -27,6 +27,7 @@ class Kleidungsart(str, Enum):
     die 3D-Vorlage kommen später aus der Collection `kleidungsarten`."""
 
     shirts = "shirts"
+    tops = "tops"
     blusen = "blusen"
     hemden = "hemden"
     pullover = "pullover"
