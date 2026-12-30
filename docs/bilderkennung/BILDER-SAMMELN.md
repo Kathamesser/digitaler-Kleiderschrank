@@ -1,6 +1,6 @@
 # Bilder für die Kleidungserkennung sammeln
 
-Anleitung für das Team und die Claudes des Teams. Stand 29.12.2026, Ansprechpartner: Christian (Issue #108).
+Anleitung für das Team und die Claudes des Teams. Stand 30.12.2026, Ansprechpartner: Christian (Issue #108).
 
 ## Worum es geht
 
@@ -20,8 +20,9 @@ Ordner bitte nicht umbenennen und keine neuen anlegen: Die Namen müssen genau s
 
 | Ordner | Gehört hinein | Gehört nicht hinein |
 |---|---|---|
-| `shirts` | T-Shirts, Poloshirts, Tanktops, Trägertops, Crop-Tops, Langarmshirts ohne Knopfleiste, Unterhemden | Blusen, Hemden, Pullover |
-| `blusen` | leichte, meist fließende Damenoberteile, auch ohne Kragen | Hemden mit festem Hemdkragen |
+| `shirts` | T-Shirts, Poloshirts, Crop-Tops **mit** Ärmeln (auch ganz kurzen), Langarmshirts ohne Knopfleiste, Unterhemden mit Ärmeln | Ärmelloses (→ `tops`), Blusen, Hemden, Pullover |
+| `tops` | **ärmellose** Oberteile zum Überziehen: Tanktops, Trägertops, Spaghettitops, trägerlose Tops, ärmellose Crop-Tops, ärmellose Unterhemden, ärmellose Blusen ohne durchgehende Knopfleiste | alles mit Ärmeln (→ `shirts`), Bustiers und Sport-BHs (→ `bhs`), Westen (→ `jacken`), Strickwesten (→ `pullover`), Kleider |
+| `blusen` | leichte, meist fließende Damenoberteile, auch ohne Kragen; ärmellose nur mit durchgehender Knopfleiste | ärmellose ohne Knopfleiste (→ `tops`), Hemden mit festem Hemdkragen |
 | `hemden` | festes Oberteil mit Hemdkragen und durchgehender Knopfleiste | Blusen, Hemdjacken (→ `jacken`) |
 | `pullover` | Pullover, Hoodies (auch mit Reißverschluss), Sweatshirts, Cardigans, Strickwesten | Jacken mit Futter |
 | `hosen` | Jeans, Stoffhosen, Leggings, Jogginghosen, 7/8-Hosen | Shorts, Latzhosen (→ `einteiler`) |
@@ -31,8 +32,8 @@ Ordner bitte nicht umbenennen und keine neuen anlegen: Die Namen müssen genau s
 | `jacken` | Jacken, Mäntel, Blazer, Westen | Cardigans, Strickwesten (→ `pullover`) |
 | `schuhe` | Sneaker, Halbschuhe, Sandalen, Stiefeletten, Stiefel, einzeln oder als Paar | Socken |
 | `socken` | Socken, Kniestrümpfe, einzeln oder als Paar | Strumpfhosen |
-| `bhs` | BHs, Bustiers, Sport-BHs | Crop-Tops (→ `shirts`) |
-| `unterhosen` | Slips, enge Boxershorts, Tangas | weite Boxershorts (→ `shorts`), Unterhemden (→ `shirts`) |
+| `bhs` | BHs, Bustiers, Sport-BHs | Crop-Tops (→ `tops` oder `shirts`) |
+| `unterhosen` | Slips, enge Boxershorts, Tangas | weite Boxershorts (→ `shorts`), Unterhemden (→ `tops` oder `shirts`) |
 | `einteiler` | Jumpsuits, Overalls, Latzhosen, Playsuits | Kleider |
 | `accessoires` | Mützen, Gürtel, Schals, Taschen, Schmuck | Schuhe, Socken |
 
@@ -59,6 +60,6 @@ Ordner bitte nicht umbenennen und keine neuen anlegen: Die Namen müssen genau s
 Erster Test der Modelle am 28.12.2026 mit 250 unbekannten Bildern: Gefunden wurde das Teil immer, die Klasse stimmte bei 83 von 120 echten Fotos und bei 118 von 130 Shopbildern. Besonders gebraucht werden:
 
 1. `pullover` (nur 3 von 10 richtig), vor allem Hoodies mit Reißverschluss und Cardigans, sie werden oft für Jacken gehalten
-2. `blusen`, `kleider`, `shirts` und `einteiler`
+2. `tops` (neue Klasse seit 30.12.2026, erst wenige Bilder), dazu `blusen`, `kleider`, `shirts` und `einteiler`
 3. `socken`, `bhs` und `unterhosen` auf echten Untergründen, bisher gibt es fast nur Shopbilder mit weißem Hintergrund
 4. Jeansröcke und karierte Shorts, sie werden mit Shorts bzw. Hemden verwechselt

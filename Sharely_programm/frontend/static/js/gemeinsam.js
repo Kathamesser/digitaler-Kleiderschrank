@@ -50,12 +50,12 @@ document.addEventListener("click", (e) => {
 
 // Werte wie in Sharely_programm/backend/app/module/kleidung/schemas.py (ERM vom 20.10.2026)
 const KLEIDUNGSARTEN = {
-  shirts: "Shirts", blusen: "Blusen", hemden: "Hemden", pullover: "Pullover", hosen: "Hosen", shorts: "Shorts", roecke: "Röcke", kleider: "Kleider",
+  shirts: "Shirts", tops: "Tops", blusen: "Blusen", hemden: "Hemden", pullover: "Pullover", hosen: "Hosen", shorts: "Shorts", roecke: "Röcke", kleider: "Kleider",
   jacken: "Jacken", schuhe: "Schuhe", socken: "Socken", bhs: "BHs", unterhosen: "Unterhosen", einteiler: "Einteiler", accessoires: "Accessoires",
 };
 // Anzeigename, wenn ein Teil keinen Namen hat
 const KLEIDUNGSART_EINZAHL = {
-  shirts: "Shirt", blusen: "Bluse", hemden: "Hemd", pullover: "Pullover", hosen: "Hose", shorts: "Shorts", roecke: "Rock", kleider: "Kleid",
+  shirts: "Shirt", tops: "Top", blusen: "Bluse", hemden: "Hemd", pullover: "Pullover", hosen: "Hose", shorts: "Shorts", roecke: "Rock", kleider: "Kleid",
   jacken: "Jacke", schuhe: "Schuhe", socken: "Socken", bhs: "BH", unterhosen: "Unterhose", einteiler: "Einteiler", accessoires: "Accessoire",
 };
 const SAISONS = { fruehling: "Frühling", sommer: "Sommer", herbst: "Herbst", winter: "Winter", ganzjaehrig: "Ganzjährig" };

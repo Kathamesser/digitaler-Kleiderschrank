@@ -322,19 +322,24 @@ def test_registrierung_speichert_passend(monkeypatch):
 
 
 def test_fruehere_kleidungsarten_werden_shirts():
-    """Tops und T-Shirts sind seit 27.12.2026 Shirts: Alte Teile werden beim Lesen übersetzt."""
-    assert wl.FRUEHERE_KLEIDUNGSARTEN == {"tops": "shirts", "t_shirts": "shirts"}
+    """T-Shirts sind seit 27.12.2026 Shirts, Ärmelloses seit 30.12.2026 Tops: beim Lesen übersetzt."""
+    assert wl.FRUEHERE_KLEIDUNGSARTEN == {"t_shirts": "shirts"}
     assert not set(wl.FRUEHERE_KLEIDUNGSARTEN) & set(wl.KLEIDUNGSARTEN)
-    for gespeichert, gelesen in [("tops", "shirts"), ("t_shirts", "shirts"), ("shirts", "shirts"), ("hosen", "hosen")]:
-        teil = {"_id": ObjectId(), "nutzer_id": ObjectId(), "kleidungsart": gespeichert}
+    for gespeichert, aermel, gelesen in [
+        ("t_shirts", None, "shirts"), ("t_shirts", "ohne", "tops"), ("shirts", None, "shirts"), ("shirts", "kurz", "shirts"),
+        ("shirts", "ohne", "tops"), ("tops", "ohne", "tops"), ("tops", None, "tops"), ("tops", "lang", "shirts"),
+        ("blusen", "ohne", "blusen"), ("hosen", None, "hosen"),
+    ]:
+        teil = {"_id": ObjectId(), "nutzer_id": ObjectId(), "kleidungsart": gespeichert,
+                "eigenschaften": {"aermel": aermel} if aermel else None}
         assert kleidung_repository._als_dict(teil)["kleidungsart"] == gelesen
 
 
 def test_fruehere_unterwaesche_wird_aufgeteilt():
-    """Unterwäsche ist seit 27.12.2026 in BHs und Unterhosen aufgeteilt, Unterhemden sind Shirts."""
+    """Unterwäsche ist seit 27.12.2026 in BHs und Unterhosen aufgeteilt, Unterhemden sind Tops."""
     assert set(wl.UNTERWAESCHE_NACH_UNTERART.values()) <= set(wl.KLEIDUNGSARTEN)
     for eigenschaften, gelesen in [({"unterart": "bh"}, "bhs"), ({"unterart": "slip"}, "unterhosen"),
-                                   ({"unterart": "unterhemd"}, "shirts"), ({"unterart": "socken"}, "socken"),
+                                   ({"unterart": "unterhemd"}, "tops"), ({"unterart": "socken"}, "socken"),
                                    ({}, "unterhosen"), (None, "unterhosen")]:
         teil = {"_id": ObjectId(), "nutzer_id": ObjectId(), "kleidungsart": "unterwaesche", "eigenschaften": eigenschaften}
         assert kleidung_repository._als_dict(teil)["kleidungsart"] == gelesen
@@ -356,18 +361,23 @@ def test_stammdaten_ziehen_fruehere_kleidungsarten_um():
             return SimpleNamespace(modified_count=2 if suche["kleidungsart"] in wl.FRUEHERE_KLEIDUNGSARTEN else 0)
 
         def find(self, suche, felder):
-            return [{"_id": "tops"}]
+            return [{"_id": "t_shirts"}]
 
     meldungen = stammdaten_einspielen({n: Karteikasten(n) for n in ("kleidungsarten", "kleidungsstuecke", "kategorien")})
-    for alt in ("tops", "t_shirts"):
-        assert ("kleidungsstuecke", {"kleidungsart": alt}, {"$set": {"kleidungsart": "shirts"}}) in umzuege
+    assert ("kleidungsstuecke", {"kleidungsart": "t_shirts"}, {"$set": {"kleidungsart": "shirts"}}) in umzuege
+    # Zuletzt nach den Ärmeln: ärmellose Shirts → Tops, Tops mit Ärmeln → Shirts
+    assert umzuege[-2:] == [
+        ("kleidungsstuecke", {"kleidungsart": "shirts", "eigenschaften.aermel": "ohne"}, {"$set": {"kleidungsart": "tops"}}),
+        ("kleidungsstuecke", {"kleidungsart": "tops", "eigenschaften.aermel": {"$in": ["lang", "kurz"]}},
+         {"$set": {"kleidungsart": "shirts"}}),
+    ]
     ohne_unterart = {"$unset": {"eigenschaften.unterart": ""}}
     assert [u for u in umzuege if u[1]["kleidungsart"] == "unterwaesche"][1:] == [  # [0] = Socken, seit 15.12.2026
         ("kleidungsstuecke", {"kleidungsart": "unterwaesche", "eigenschaften.unterart": "bh"},
          {"$set": {"kleidungsart": "bhs"}, **ohne_unterart}),
         ("kleidungsstuecke", {"kleidungsart": "unterwaesche", "eigenschaften.unterart": "unterhemd"},
-         {"$set": {"kleidungsart": "shirts", "eigenschaften.aermel": "ohne"}, **ohne_unterart}),
+         {"$set": {"kleidungsart": "tops", "eigenschaften.aermel": "ohne"}, **ohne_unterart}),
         ("kleidungsstuecke", {"kleidungsart": "unterwaesche"}, {"$set": {"kleidungsart": "unterhosen"}, **ohne_unterart}),
     ]
-    assert "kleidungsstuecke: 4 Tops und T-Shirts nach Shirts umgezogen" in meldungen
-    assert "kleidungsarten: tops werden nicht mehr gebraucht (bleiben unverändert)" in meldungen
+    assert "kleidungsstuecke: 2 T-Shirts nach Shirts umgezogen" in meldungen
+    assert "kleidungsarten: t_shirts werden nicht mehr gebraucht (bleiben unverändert)" in meldungen

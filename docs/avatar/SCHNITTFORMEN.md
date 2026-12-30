@@ -17,7 +17,7 @@ Spalte „Stand“: ☐ = noch nicht gebaut, ☑ = Vorlage fertig und im Konfigu
 |---|---|---|---|---|---|---|---|---|
 | ☑ 21.12.2026 (Sharely-Outfit) | 1 | **Unterhose** | Unterhosen: Slip, Boxershorts | 1 | ZH | Beinlänge (Slip ↔ Boxer) | – | gering |
 | ☑ 21.12.2026 (Sharely-Outfit) | 2 | **BH** | BHs | 1 | ZH | – | – | gering |
-| ☐ | 3 | **Unterhemd** | Shirts: Unterhemd | 1 | ZH | wie 5 (ohne Ärmel) | – | gering |
+| ☐ | 3 | **Unterhemd** | Tops: Unterhemd | 1 | ZH | wie 5 (ohne Ärmel) | – | gering |
 | ☑ 21.12.2026 (Sharely-Outfit) | 4 | **Socken** | Socken | 1 | ZH | Schafthöhe (Sneaker- bis Kniestrumpf) | – | gering |
 | ☑ 21.12.2026 (Sharely-Outfit) | 5 | **Oberteil eng** | T-Shirt, Tops, Pullover · tailliert | 3 | ZH | Ärmel ohne/kurz/3/4/lang · Länge normal/cropped · Rollkragen (Hals mit einschließen) | – | gering |
 | ☐ | 6 | **Oberteil gerade** | T-Shirt, Tops, Pullover · gerade | 3 | ZH, Grenzfall | wie 5 | mehr Abstand zum Körper und an der Taille „aufgefüllt“, damit der Stoff gerade fällt. Sieht das schlecht aus, wird es ein EM | mittel |

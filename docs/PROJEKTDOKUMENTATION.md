@@ -523,6 +523,7 @@ Chronologisch, mit Begründung. Quelle ist jeweils das genannte Dokument bzw. da
 | 27.12.2026 | Kleidungsarten Blusen, Hemden (Regeln wie Tops) und Shorts (Regeln wie Hosen) ergänzt | Nutzer suchen ein Hemd nicht unter „Tops“; die geplante Bilderkennung (Issue #108) kann genauer einordnen; Größen- und Passformlogik bleibt unverändert | Christian | `docs/datenmodell/MASSEINGABE.md`, `wertelisten.REGELN_WIE` |
 | 27.12.2026 | Kleidungsarten Tops und T-Shirts zu Shirts zusammengelegt | Die beiden sind sich zu ähnlich, Nutzer und Bilderkennung (Issue #108) können sie kaum trennen; Eingabe und Prüfpunkte waren ohnehin gleich | Christian | `docs/datenmodell/MASSEINGABE.md`, `wertelisten.FRUEHERE_KLEIDUNGSARTEN` |
 | 27.12.2026 | Kleidungsart Unterwäsche in BHs und Unterhosen aufgeteilt, Unterhemden zählen zu Shirts | BH und Unterhose brauchen später eigene Schnitte am Avatar und haben verschiedene Größen und Prüfpunkte | Christian | `docs/datenmodell/MASSEINGABE.md`, `wertelisten.heutige_kleidungsart` |
+| 30.12.2026 | Kleidungsart Tops wieder eingeführt, abgegrenzt durch „ärmellos“; Unterhemden zählen zu Tops | „Ärmellos“ ist auf dem Foto sichtbar, Nutzer und Bilderkennung können es sicher unterscheiden; ein Teil ohne Ärmel braucht am Avatar einen anderen Schnitt | Christian | `docs/datenmodell/MASSEINGABE.md`, `docs/bilderkennung/BILDER-SAMMELN.md` |
 
 ---
 

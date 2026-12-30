@@ -45,7 +45,7 @@ Umfänge in % des Körpermaßes, Längen in cm. Die Werte sind aus den Quellen o
 
 | Kleidungsart | Pflicht | Optional |
 |---|---|---|
-| Shirts | Brust +4 bis +15 %, Taille +3 bis +25 % | Schulterbreite −1 bis +3 cm, Armlänge −3 bis +3 cm, Hals +2 bis +6 %, Oberarm +8 bis +25 %, Rückenlänge −2 bis +6 cm |
+| Shirts, Tops | Brust +4 bis +15 %, Taille +3 bis +25 % | Schulterbreite −1 bis +3 cm, Armlänge −3 bis +3 cm, Hals +2 bis +6 %, Oberarm +8 bis +25 %, Rückenlänge −2 bis +6 cm |
 | Pullover | Brust +6 bis +25 %, Taille +5 bis +35 % | Schulterbreite −1 bis +6 cm, Armlänge −2 bis +4 cm, Oberarm +10 bis +35 %, Rückenlänge −2 bis +8 cm |
 | Jacken | Brust +10 bis +25 %, Taille +10 bis +35 % | Hüfte +5 bis +25 %, Schulterbreite 0 bis +4 cm, Armlänge 0 bis +4 cm, Oberarm +25 bis +45 % |
 | Hosen | Taille 0 bis +5 %, Hüfte +3 bis +15 % | Schrittlänge −6 bis 0 cm, Oberschenkel +5 bis +30 %, Knöchel 0 bis +100 % |
